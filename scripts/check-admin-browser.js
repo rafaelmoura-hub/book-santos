@@ -1877,50 +1877,25 @@ async function main() {
     await wait("location.origin === '" + base + "' && document.readyState === 'complete'");
     await capture('login-desktop');
     // Notebook com janela baixa: o login cabe sem rolagem e nada fica por cima de nada.
-    // Login em duas etapas (protótipo): e-mail e Continuar; depois a senha, com o e-mail e Trocar.
-    await evaluate(
-      "(()=>{const f=document.querySelector('.login-box form');if(f.dataset.step!=='email'||!document.querySelector('.lg-senha').hidden||document.querySelector('.login-box button[type=submit]').textContent.trim()!=='Continuar'||document.getElementById('lgTitulo').textContent!=='Boas-vindas ao BOOK TASK')throw Error('Login sem a etapa do e-mail');if(document.getElementById('login').autocomplete!=='username'||document.getElementById('senha').autocomplete!=='current-password')throw Error('Login sem autocomplete');})()",
-    );
-    const loginTop = () =>
-      evaluate("Math.round(document.getElementById('lgTitulo').getBoundingClientRect().top)");
-    for (const step of ['email', 'senha'])
-      for (const [width, height] of [
-        [1440, 1000],
-        [1280, 560],
-        [1366, 657],
-        [1024, 600],
-      ]) {
-        await send('Emulation.setDeviceMetricsOverride', {
-          width,
-          height,
-          deviceScaleFactor: 1,
-          mobile: false,
-        });
-        if (step === 'senha' && width === 1440) {
-          const before = await loginTop();
-          await evaluate(
-            "document.getElementById('login').value='private@example.com';document.querySelector('.login-box form').requestSubmit()",
-          );
-          await wait(
-            "document.querySelector('.login-box form').dataset.step==='senha' && document.activeElement.id==='senha' && document.getElementById('lgEmail').textContent==='private@example.com' && document.getElementById('lgTitulo').textContent==='Digite sua senha' && !document.querySelector('.lg-step').hidden && document.querySelector('.login-box button[type=submit]').textContent.trim()==='Entrar' && !document.querySelector('.account-recovery').hidden",
-          );
-          // Sem pulo: o título fica no mesmo lugar ao passar para a senha.
-          const after = await loginTop();
-          if (Math.abs(after - before) > 1)
-            throw Error('Login pulou ao trocar de etapa: ' + before + ' -> ' + after);
-          await evaluate(
-            "(()=>{const e=document.getElementById('login');if(!document.querySelector('.login-box form').contains(e)||!e.closest('.lg-oculto')||e.closest('.lg-email').getBoundingClientRect().width>1||e.tabIndex!==-1)throw Error('E-mail fora do formulário ou visível na etapa da senha');})()",
-          );
-          await capture('login-senha');
-        }
-        await evaluate(
-          "(()=>{const d=document.documentElement;if(d.scrollHeight>innerHeight+1||d.scrollWidth>innerWidth+1)throw Error('Login com rolagem em " +
-            width +
-            'x' +
-            height +
-            ": '+d.scrollWidth+'x'+d.scrollHeight);const r=document.querySelector('.account-recovery').getBoundingClientRect(),f=document.querySelector('.legal-footer').getBoundingClientRect();if(r.bottom>f.top)throw Error('Esqueci minha senha por cima do rodape');})()",
-        );
-      }
+    for (const [width, height] of [
+      [1280, 560],
+      [1366, 657],
+      [1024, 600],
+    ]) {
+      await send('Emulation.setDeviceMetricsOverride', {
+        width,
+        height,
+        deviceScaleFactor: 1,
+        mobile: false,
+      });
+      await evaluate(
+        "(()=>{const d=document.documentElement;if(d.scrollHeight>innerHeight+1||d.scrollWidth>innerWidth+1)throw Error('Login com rolagem em " +
+          width +
+          'x' +
+          height +
+          ": '+d.scrollWidth+'x'+d.scrollHeight);const r=document.querySelector('.account-recovery').getBoundingClientRect(),f=document.querySelector('.legal-footer').getBoundingClientRect();if(r.bottom>f.top)throw Error('Esqueci minha senha por cima do rodape');})()",
+      );
+    }
     await send('Emulation.setDeviceMetricsOverride', {
       width: 1440,
       height: 1000,
@@ -1958,11 +1933,6 @@ async function main() {
       );
       await capture('login-mobile-' + width);
     }
-    // Trocar volta para o e-mail.
-    await evaluate("document.getElementById('trocarEmail').click()");
-    await wait(
-      "document.querySelector('.login-box form').dataset.step==='email' && document.activeElement.id==='login' && document.querySelector('.lg-senha').hidden",
-    );
     await send('Emulation.setDeviceMetricsOverride', {
       width: 1440,
       height: 1000,

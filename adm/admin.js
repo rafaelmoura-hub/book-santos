@@ -163,6 +163,8 @@ iniciarParte('atividade', () => BookActivity.init());
 iniciarParte('avisos', () => BookNotifications.init(sessao));
 // A casca depois das partes que criam botões que ela recolhe (avisos, IA, notas...).
 iniciarParte('casca', () => BookNavigation.init());
+// Mostra a página só com a casca pronta (ou, se ela falhar, com o que houver): sem o pulo no F5.
+document.body.classList.add('casca-ready');
 iniciarParte('setores', () => BookSectors.init());
 window.addEventListener('book:theme', () => {
   if (!document.getElementById('visaoDashboard').hidden) atualizarDashboard();

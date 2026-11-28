@@ -1,3 +1,25 @@
+/* Até a casca ficar pronta (dados carregando, ~2 s), o HTML antigo (topo e menu largo) não aparece:
+   só o fundo e a faixa do trilho. Evita o "pulo" da tela antiga ao dar F5. */
+body[data-screen='admin.js']:not(.casca-ready) > header,
+body[data-screen='admin.js']:not(.casca-ready) > nav,
+body[data-screen='admin.js']:not(.casca-ready) > main,
+body[data-screen='admin.js']:not(.casca-ready) > .sync-toolbar,
+body[data-screen='admin.js']:not(.casca-ready) > .legal-footer {
+  visibility: hidden;
+}
+body[data-screen='admin.js']:not(.casca-ready)::before {
+  content: '';
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: var(--layout-sidebar, 72px);
+  background: var(--n100);
+  border-right: 1px solid var(--n400);
+}
+@media (max-width: 760px) {
+  body[data-screen='admin.js']:not(.casca-ready)::before {
+    display: none;
+  }
+}
 /* Casca do painel igual ao protótipo aprovado (artifacts/sistema/sistema.src.html): trilho de 72 px,
    topo de 56 px por tela, telas de cartões, menu de baixo no celular, avisos e telas de erro.
    Cores dos tokens de assets/brand.css (claro e escuro). */
