@@ -14,6 +14,7 @@
     <link rel="stylesheet" href="/assets/chat.css?v=20261107-ready8" />
     <link rel="stylesheet" href="financeiro.css?v=20261128-p8" />
     <link rel="stylesheet" href="casca.css?v=20261107-ready8" />
+    <link rel="stylesheet" href="bases.css?v=20261128-p6" />
     <script src="../assets/accessibility.js?v=20261107-ready8" defer></script>
     <noscript
       ><style>
@@ -438,22 +439,14 @@
           <aside id="chatInfo" class="info" aria-label="Detalhes da conversa"></aside>
         </div>
       </section>
-      <section id="visaoEstoque" hidden>
-        <div class="titulo-secao">
-          <div>
-            <h2>Estoque de materiais</h2>
-            <p>Edite os valores nas células e aguarde a confirmação de sincronização.</p>
-          </div>
-          <div>
-            <button class="botao-secundario" type="button" data-on-click="adicionarColunaEstoque()">
-              + Coluna
-            </button>
-            <button class="acao-principal" type="button" data-on-click="adicionarLinhaEstoque()">
-              + Material
-            </button>
-          </div>
+      <section id="visaoEstoque" class="bs-tela" hidden>
+        <div class="bs-topo">
+          <h2>Estoque</h2>
+          <span class="bs-grow"></span>
+          <button id="estoqueNovo" class="bs-btn bs-p" type="button">+ Material</button>
         </div>
-        <div class="planilha-wrap"><table id="tabelaEstoque" class="planilha"></table></div>
+        <p id="estoqueStatus" class="bs-status" role="status"></p>
+        <div id="estoqueTabela"></div>
       </section>
       <section id="visaoVistorias" hidden>
         <div class="titulo-secao">
@@ -588,226 +581,16 @@
         </div>
         <div id="areaVistorias"><p class="vazio">Selecione um condomínio para começar.</p></div>
       </section>
-      <section id="visaoCondominios" hidden>
-        <h2>Condomínios</h2>
-        <input
-          class="busca-condominio"
-          type="search"
-          placeholder="Buscar condomínio"
-          aria-label="Buscar condomínio"
-          data-on-input="BookCondominios.filtrarLista('visaoCondominios',this.value)"
-        />
-        <p id="visaoCondominiosVazio" class="vazio" hidden>Nenhum condomínio encontrado.</p>
-        <div class="hoteis">
-          <article
-            class="hotel"
-            data-hotel="Be Urban"
-            role="button"
-            tabindex="0"
-            data-on-click="BookCondominios.mostrarHistorico('Be Urban')"
-            data-on-keydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();BookCondominios.mostrarHistorico('Be Urban')}"
-          >
-            <h2>Be Urban</h2>
-            <p>6 apartamentos</p>
-            <p id="totalBe Urban">0 chamados</p>
-          </article>
-          <article
-            class="hotel"
-            data-hotel="Conde Luciano"
-            role="button"
-            tabindex="0"
-            data-on-click="BookCondominios.mostrarHistorico('Conde Luciano')"
-            data-on-keydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();BookCondominios.mostrarHistorico('Conde Luciano')}"
-          >
-            <h2>Conde Luciano</h2>
-            <p>1 apartamento</p>
-            <p id="totalConde Luciano">0 chamados</p>
-          </article>
-          <article
-            class="hotel"
-            data-hotel="Embaré"
-            role="button"
-            tabindex="0"
-            data-on-click="BookCondominios.mostrarHistorico('Embaré')"
-            data-on-keydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();BookCondominios.mostrarHistorico('Embaré')}"
-          >
-            <h2>Embaré</h2>
-            <p>2 apartamentos</p>
-            <p id="totalEmbaré">0 chamados</p>
-          </article>
-          <article
-            class="hotel"
-            data-hotel="Helbor Stay"
-            role="button"
-            tabindex="0"
-            data-on-click="BookCondominios.mostrarHistorico('Helbor Stay')"
-            data-on-keydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();BookCondominios.mostrarHistorico('Helbor Stay')}"
-          >
-            <h2>Helbor Stay</h2>
-            <p>1 apartamento</p>
-            <p id="totalHelbor Stay">0 chamados</p>
-          </article>
-          <article
-            class="hotel"
-            data-hotel="Housi"
-            role="button"
-            tabindex="0"
-            data-on-click="BookCondominios.mostrarHistorico('Housi')"
-            data-on-keydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();BookCondominios.mostrarHistorico('Housi')}"
-          >
-            <h2>Housi</h2>
-            <p>6 apartamentos</p>
-            <p id="totalHousi">0 chamados</p>
-          </article>
-          <article
-            class="hotel"
-            data-hotel="Houx"
-            role="button"
-            tabindex="0"
-            data-on-click="BookCondominios.mostrarHistorico('Houx')"
-            data-on-keydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();BookCondominios.mostrarHistorico('Houx')}"
-          >
-            <h2>Houx</h2>
-            <p>1 apartamento</p>
-            <p id="totalHoux">0 chamados</p>
-          </article>
-          <article
-            class="hotel"
-            data-hotel="Ipanema"
-            role="button"
-            tabindex="0"
-            data-on-click="BookCondominios.mostrarHistorico('Ipanema')"
-            data-on-keydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();BookCondominios.mostrarHistorico('Ipanema')}"
-          >
-            <h2>Ipanema</h2>
-            <p>1 apartamento</p>
-            <p id="totalIpanema">0 chamados</p>
-          </article>
-          <article
-            class="hotel"
-            data-hotel="Lume Alto da Boa Vista"
-            role="button"
-            tabindex="0"
-            data-on-click="BookCondominios.mostrarHistorico('Lume Alto da Boa Vista')"
-            data-on-keydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();BookCondominios.mostrarHistorico('Lume Alto da Boa Vista')}"
-          >
-            <h2>Lume Alto da Boa Vista</h2>
-            <p>3 apartamentos</p>
-            <p id="totalLume Alto da Boa Vista">0 chamados</p>
-          </article>
-          <article
-            class="hotel"
-            data-hotel="Maralta"
-            role="button"
-            tabindex="0"
-            data-on-click="BookCondominios.mostrarHistorico('Maralta')"
-            data-on-keydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();BookCondominios.mostrarHistorico('Maralta')}"
-          >
-            <h2>Maralta</h2>
-            <p>1 apartamento</p>
-            <p id="totalMaralta">0 chamados</p>
-          </article>
-          <article
-            class="hotel"
-            data-hotel="Marco Aurelio"
-            role="button"
-            tabindex="0"
-            data-on-click="BookCondominios.mostrarHistorico('Marco Aurelio')"
-            data-on-keydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();BookCondominios.mostrarHistorico('Marco Aurelio')}"
-          >
-            <h2>Marco Aurelio</h2>
-            <p>2 apartamentos</p>
-            <p id="totalMarco Aurelio">0 chamados</p>
-          </article>
-          <article
-            class="hotel"
-            data-hotel="Nexone"
-            role="button"
-            tabindex="0"
-            data-on-click="BookCondominios.mostrarHistorico('Nexone')"
-            data-on-keydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();BookCondominios.mostrarHistorico('Nexone')}"
-          >
-            <h2>Nexone</h2>
-            <p>4 apartamentos</p>
-            <p id="totalNexone">0 chamados</p>
-          </article>
-          <article
-            class="hotel"
-            data-hotel="Type"
-            role="button"
-            tabindex="0"
-            data-on-click="BookCondominios.mostrarHistorico('Type')"
-            data-on-keydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();BookCondominios.mostrarHistorico('Type')}"
-          >
-            <h2>Type</h2>
-            <p>9 apartamentos</p>
-            <p id="totalType">0 chamados</p>
-          </article>
-          <article
-            class="hotel"
-            data-hotel="Unique Residence"
-            role="button"
-            tabindex="0"
-            data-on-click="BookCondominios.mostrarHistorico('Unique Residence')"
-            data-on-keydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();BookCondominios.mostrarHistorico('Unique Residence')}"
-          >
-            <h2>Unique Residence</h2>
-            <p>42 apartamentos</p>
-            <p id="totalUnique Residence">0 chamados</p>
-          </article>
-          <article
-            class="hotel"
-            data-hotel="Universo Palace"
-            role="button"
-            tabindex="0"
-            data-on-click="BookCondominios.mostrarHistorico('Universo Palace')"
-            data-on-keydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();BookCondominios.mostrarHistorico('Universo Palace')}"
-          >
-            <h2>Universo Palace</h2>
-            <p>2 apartamentos</p>
-            <p id="totalUniverso Palace">0 chamados</p>
-          </article>
-          <article
-            class="hotel"
-            data-hotel="Unlimited"
-            role="button"
-            tabindex="0"
-            data-on-click="BookCondominios.mostrarHistorico('Unlimited')"
-            data-on-keydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();BookCondominios.mostrarHistorico('Unlimited')}"
-          >
-            <h2>Unlimited</h2>
-            <p>43 apartamentos</p>
-            <p id="totalUnlimited">0 chamados</p>
-          </article>
-          <article
-            class="hotel"
-            data-hotel="VN Melo"
-            role="button"
-            tabindex="0"
-            data-on-click="BookCondominios.mostrarHistorico('VN Melo')"
-            data-on-keydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();BookCondominios.mostrarHistorico('VN Melo')}"
-          >
-            <h2>VN Melo</h2>
-            <p>1 apartamento</p>
-            <p id="totalVN Melo">0 chamados</p>
-          </article>
-          <article
-            class="hotel"
-            data-hotel="Xangô"
-            role="button"
-            tabindex="0"
-            data-on-click="BookCondominios.mostrarHistorico('Xangô')"
-            data-on-keydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();BookCondominios.mostrarHistorico('Xangô')}"
-          >
-            <h2>Xangô</h2>
-            <p>1 apartamento</p>
-            <p id="totalXangô">0 chamados</p>
-          </article>
+      <section id="visaoCondominios" class="bs-tela" hidden>
+        <div class="bs-topo">
+          <h2>Condomínios</h2>
+          <span class="bs-grow"></span>
+          <button id="condominiosNovo" class="bs-btn bs-p" type="button" hidden>
+            + Condomínio
+          </button>
         </div>
-        <section id="historico" aria-live="polite">
-          <h2>Hist&oacute;rico</h2>
-          <p>Selecione um condomínio e um apartamento para visualizar chamados e cards.</p>
-        </section>
+        <p id="condominiosStatus" class="bs-status" role="status"></p>
+        <div id="condominiosTabela"></div>
       </section>
       <section id="visaoFinanceiro" class="fin-tela" hidden>
         <div class="fin-topo">

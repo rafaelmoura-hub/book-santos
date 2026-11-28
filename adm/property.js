@@ -201,61 +201,35 @@ window.BookProperty = (() => {
       node.append(retry);
     }
   }
-  function removeForm() {
-    const section = el('visaoOnboarding'),
-      form = document.createElement('form');
-    form.id = 'removePropertyForm';
-    form.className = 'onboarding-catalog';
-    form.innerHTML =
-      '<h3>Remover imóvel da operação</h3><p>Retira o imóvel do catálogo ativo. Cards, vistorias e informações já salvas permanecem no histórico.</p><label>Condomínio<select id="removePropertyHotel" required></select></label><label>O que remover?<select id="removePropertyKind"><option value="apartment">Um apartamento</option><option value="condominium">O condomínio inteiro</option></select></label><label id="removePropertyUnitLabel">Apartamento<select id="removePropertyUnit" required></select></label><button type="submit" class="botao-secundario">Remover imóvel</button><p id="removePropertyStatus" role="status"></p>';
-    section.append(form);
-    const hotel = el('removePropertyHotel'),
-      unit = el('removePropertyUnit'),
-      kind = el('removePropertyKind');
-    const units = () => {
-      const previous = unit.value;
-      unit.replaceChildren(new Option('Selecione', ''));
-      BookStore.apartments(hotel.value).forEach((a) => unit.append(new Option(a, a)));
-      unit.value = previous;
-    };
-    const catalog = () => {
-      const previous = hotel.value;
-      hotel.replaceChildren(new Option('Selecione', ''));
-      BookCatalog.hotels.forEach((h) => hotel.append(new Option(h, h)));
-      hotel.value = previous;
-      units();
-    };
-    catalog();
-    window.addEventListener('book:catalog', catalog);
-    hotel.onchange = units;
-    kind.onchange = () => {
-      const apartment = kind.value === 'apartment';
-      el('removePropertyUnitLabel').hidden = !apartment;
-      unit.required = apartment;
-    };
-    form.onsubmit = async (event) => {
-      event.preventDefault();
-      const button = form.querySelector('[type=submit]');
-      if (button.disabled) return;
-      const apartment = kind.value === 'apartment' ? unit.value : null,
-        site = hotel.value,
-        target = site + (apartment ? ' / ' + apartment : '');
-      if (!confirm('Remover ' + target + ' do catálogo ativo? O histórico será preservado.'))
-        return;
-      button.disabled = true;
-      try {
-        await request('/api/onboarding/remove', { hotel: site, apartment, confirm: target });
-        el('removePropertyStatus').textContent = 'Remoção salva. Atualizando catálogo…';
-        await BookStore.refreshCatalog();
-        el('removePropertyStatus').textContent =
-          'Imóvel removido do catálogo ativo. Histórico preservado.';
-        refreshInspections();
-      } catch (error) {
-        el('removePropertyStatus').textContent = error.message;
-      } finally {
-        button.disabled = false;
-      }
-    };
+  // Pacote P6 (Bases): remover da operação sai do Onboarding e fica na leitura do apartamento e no
+  // Editar do condomínio. Retira do catálogo ativo; cards, vistorias e informações ficam no
+  // histórico. Devolve true quando removeu.
+  async function remove(hotel, apartment, button) {
+    const target = hotel + (apartment ? ' / ' + apartment : '');
+    if (
+      !confirm(
+        'Remover ' +
+          target +
+          ' da operação? Sai do catálogo ativo; cards, vistorias e informações ficam no histórico.',
+      )
+    )
+      return false;
+    if (button) button.disabled = true;
+    try {
+      await request('/api/onboarding/remove', {
+        hotel,
+        apartment: apartment || null,
+        confirm: target,
+      });
+      await BookStore.refreshCatalog().catch(() => {});
+      refreshInspections();
+      return true;
+    } catch (error) {
+      alert(error.message);
+      return false;
+    } finally {
+      if (button?.isConnected) button.disabled = false;
+    }
   }
   function decorateInspections(hotel) {
     if (hotel && hotel !== selectedHotel) selectedDetail = null;
@@ -449,7 +423,6 @@ window.BookProperty = (() => {
     refreshInspections();
   }
   function init() {
-    if (BookWorkspace.can('onboarding')) removeForm();
     if (BookWorkspace.can('vistorias')) {
       const section = el('visaoVistorias'),
         button = document.createElement('button');
@@ -470,6 +443,7 @@ window.BookProperty = (() => {
   return {
     init,
     openInfo,
+    remove,
     refreshInspections,
     decorateInspections,
     decorateDetail,

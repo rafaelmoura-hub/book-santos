@@ -184,7 +184,10 @@ test('servidor Supabase protege sessão, perfis, arquivos e saída', async (t) =
   assert.match(await catalogScript.text(), /Lume Alto da Boa Vista/);
   const adminPage = await req('/adm/admin.html', 'GET', undefined, cookie);
   assert.equal(adminPage.headers.get('cache-control'), 'no-store');
-  assert.equal((await adminPage.text()).match(/class="hotel"\s+data-hotel=/g).length, 17);
+  // Condomínios em tabela (pacote P6): a lista vem do banco, não de cartões fixos no HTML.
+  const adminHtml = await adminPage.text();
+  assert.match(adminHtml, /id="condominiosTabela"/);
+  assert.equal(/class="hotel"\s+data-hotel=/.test(adminHtml), false);
   assert.equal((await req('/api/users', 'GET', undefined, cookie)).status, 200);
   assert.equal((await req('/api/finance?payer=Airbnb', 'GET', undefined, cookie)).status, 200);
   const period = await (

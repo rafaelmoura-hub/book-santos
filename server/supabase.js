@@ -1065,6 +1065,66 @@ function createSupabase({ url, key, secretKey, fetchImpl = fetch }) {
         body: { entry_kind: input.kind, site_name: input.hotel, units: input.apartments },
       });
     },
+    // ---- Pacote P6 (Bases), migração 44: tabela Condomínios, apartamentos com bloco, quartos,
+    // hóspedes, pet e fechadura eletrônica (só sim ou não, sem senha), cadastro de um apartamento
+    // pelo Onboarding e edição desses campos. A leitura passa pela RLS do condomínio.
+    condominiumSummary(token) {
+      return request('/rest/v1/rpc/book_condominium_summary', {
+        token,
+        method: 'POST',
+        body: {},
+        timeoutMs: 30000,
+      });
+    },
+    async apartmentProfiles(token) {
+      const rows = await request(
+        '/rest/v1/book_apartments?select=hotel,apartment,block,bedrooms,guests,accepts_pet,electronic_lock,created_at,profile_version&order=hotel,apartment&limit=10000',
+        { token },
+      );
+      return rows.map((r) => ({
+        hotel: r.hotel,
+        apartment: r.apartment,
+        block: r.block,
+        bedrooms: r.bedrooms,
+        guests: r.guests,
+        pet: r.accepts_pet,
+        lock: r.electronic_lock,
+        createdAt: r.created_at,
+        version: r.profile_version,
+      }));
+    },
+    registerApartment(token, input) {
+      return request('/rest/v1/rpc/book_apartment_register', {
+        token,
+        method: 'POST',
+        body: {
+          site: input.hotel,
+          unit: input.apartment,
+          unit_block: input.block,
+          unit_bedrooms: input.bedrooms,
+          unit_guests: input.guests,
+          unit_pet: input.pet,
+          unit_lock: input.lock,
+        },
+      });
+    },
+    saveApartmentProfile(token, input) {
+      return request('/rest/v1/rpc/book_apartment_profile_save', {
+        token,
+        method: 'POST',
+        body: {
+          site: input.hotel,
+          unit: input.apartment,
+          expected_version: input.version,
+          unit_block: input.block,
+          unit_bedrooms: input.bedrooms,
+          unit_guests: input.guests,
+          unit_pet: input.pet,
+          unit_lock: input.lock,
+        },
+      });
+    },
+    // ---- fim do bloco P6 (Bases).
     async ready({ release = false } = {}) {
       await request('/auth/v1/settings');
       if (

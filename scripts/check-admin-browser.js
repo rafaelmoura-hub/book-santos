@@ -36,7 +36,9 @@ async function main() {
   const addedCatalog = new Map(),
     removedHotels = new Set(),
     removedUnits = new Set(),
-    apartmentInfoRows = new Map();
+    apartmentInfoRows = new Map(),
+    apartmentProfileRows = new Map(),
+    catalogTimes = new Map();
   const uploaded = new Map();
   const noteRows = new Map(),
     supportRows = new Map(),
@@ -1214,6 +1216,8 @@ async function main() {
       )
         throw Object.assign(Error('Apartamento já cadastrado'), { status: 409 });
       addedCatalog.set(input.hotel, [...existing, ...input.apartments]);
+      for (const a of input.apartments)
+        catalogTimes.set(input.hotel + '/' + a, new Date().toISOString());
       return { hotel: input.hotel, created: input.apartments.length };
     },
     async apartments(token) {
@@ -1225,6 +1229,73 @@ async function main() {
             .filter((apartment) => !removedUnits.has(hotel + '/' + apartment))
             .map((apartment) => ({ hotel, apartment })),
         );
+    },
+    // Pacote P6 (Bases, migração 44): resumo da tabela Condomínios e campos do apartamento,
+    // calculados a partir dos mesmos dados simulados (catálogo, cards e vistorias).
+    async condominiumSummary(token) {
+      const visible = (await provider.condominiums(token)).map((r) => r.name),
+        apartments = await provider.apartments(token),
+        coverage = await provider.inspectionCoverage(token);
+      return {
+        cards: true,
+        inspections: true,
+        rows: visible.map((hotel) => ({
+          hotel,
+          apartments: apartments.filter((a) => a.hotel === hotel).length,
+          openCards: [...records.entries()].filter(
+            ([key, row]) =>
+              key.startsWith('ordensServico/') &&
+              row.data.hotel === hotel &&
+              !['Finalizada', 'Recusada'].includes(row.data.status),
+          ).length,
+          overdueInspections: coverage.rows.filter(
+            (r) => r.hotel === hotel && r.status === 'overdue',
+          ).length,
+        })),
+      };
+    },
+    async apartmentProfiles(token) {
+      return (await provider.apartments(token)).map(
+        (a) =>
+          apartmentProfileRows.get(a.hotel + '/' + a.apartment) || {
+            ...a,
+            block: null,
+            bedrooms: null,
+            guests: null,
+            pet: null,
+            lock: null,
+            createdAt: catalogTimes.get(a.hotel + '/' + a.apartment) || null,
+            version: 0,
+          },
+      );
+    },
+    async registerApartment(token, input) {
+      const existing = [
+        ...(Catalog.apartments[input.hotel] || []),
+        ...(addedCatalog.get(input.hotel) || []),
+      ];
+      if (existing.includes(input.apartment))
+        throw Object.assign(Error('Esse apartamento já está cadastrado.'), { status: 409 });
+      addedCatalog.set(input.hotel, [...(addedCatalog.get(input.hotel) || []), input.apartment]);
+      const row = {
+        ...input,
+        createdAt: new Date().toISOString(),
+        version: 0,
+      };
+      apartmentProfileRows.set(input.hotel + '/' + input.apartment, row);
+      return row;
+    },
+    async saveApartmentProfile(token, input) {
+      const key = input.hotel + '/' + input.apartment,
+        old = (await provider.apartmentProfiles(token)).find(
+          (r) => r.hotel === input.hotel && r.apartment === input.apartment,
+        );
+      if (!old) throw Object.assign(Error('Apartamento indisponível.'), { status: 400 });
+      if (old.version !== input.version)
+        throw Object.assign(Error('Apartamento alterado por outra pessoa.'), { status: 409 });
+      const row = { ...old, ...input, version: old.version + 1 };
+      apartmentProfileRows.set(key, row);
+      return row;
     },
     async records(token, collection) {
       return {
@@ -2033,14 +2104,8 @@ async function main() {
     }
     await evaluate("mostrarAba('condominios')");
     await capture('condominios-mobile');
-    await evaluate(
-      `(() => {const search=document.querySelector('.busca-condominio');search.value='embare';search.dispatchEvent(new Event('input',{bubbles:true}));})()`,
-    );
     await wait(
-      "document.querySelectorAll('#visaoCondominios [data-hotel]:not([hidden])').length === 1",
-    );
-    await evaluate(
-      "if(document.querySelector('#visaoCondominios [data-hotel]:not([hidden])').dataset.hotel!=='Embaré')throw Error('Busca por condomínio sem acento');BookCondominios.filtrarLista('visaoCondominios','impossivel');if(document.getElementById('visaoCondominiosVazio').hidden)throw Error('Aviso de busca vazia');document.querySelector('.busca-condominio').value='';BookCondominios.filtrarLista('visaoCondominios','');",
+      "document.querySelectorAll('#condominiosTabela tbody tr').length===BookCatalog.hotels.length",
     );
     await send('Emulation.setDeviceMetricsOverride', {
       width: 1440,
@@ -2423,29 +2488,123 @@ async function main() {
       abrirFormularioOS(101);if(hotel.value!=='Be Urban'||ap.value!=='214')throw Error('Card pelo chamado');
       abrirFormularioOS('','Lume Alto da Boa Vista','194A');if(ap.value!=='194A')throw Error('Card pela vistoria');
       document.getElementById('osModal').style.display='none';
-      mostrarAba('condominios');
-      for(const name of BookCatalog.hotels){BookCondominios.mostrarHistorico(name);if(document.querySelectorAll('#historico .apartamento-opcao').length!==BookCatalog.apartments[name].length)throw Error('Histórico: '+name);}
       return {condominiums:BookCatalog.hotels.length,apartments:Object.values(BookCatalog.apartments).flat().length};
     })()`);
+    // ---- Pacote P6 (Bases): Condomínios em tabela, "+ Condomínio", leitura, Editar e apartamento.
+    const basesSize = (width, height, mobile = false) =>
+      send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile });
+    // Sem rolagem lateral, sem texto cortado e nada fora da tela (tela e janela lateral).
+    const basesLayout = (label) =>
+      evaluate(`(()=>{
+        const w=innerWidth;
+        if(document.documentElement.scrollWidth>w+1)throw Error('Rolagem lateral em ${label}: '+document.documentElement.scrollWidth);
+        const sel=['main .bs-tela:not([hidden]) .bs-topo > *','main .bs-tela:not([hidden]) .bs-tbl th','main .bs-tela:not([hidden]) .bs-tbl td','main .bs-tela:not([hidden]) .bs-rw .t b','main .bs-tela:not([hidden]) .bs-f > label','main .bs-tela:not([hidden]) .bs-btn','main .bs-tela:not([hidden]) .bs-panel','#bsSheet[open] .bs-dh h2','#bsSheet[open] dt','#bsSheet[open] dd','#bsSheet[open] .bs-btn','#bsSheet[open] .bs-f > label','#bsSheet[open] .bs-in'];
+        for(const n of document.querySelectorAll(sel.join(','))){
+          if(!n.getClientRects().length)continue;
+          const r=n.getBoundingClientRect();
+          if(getComputedStyle(n).display!=='inline'&&n.scrollWidth>n.clientWidth+1)throw Error('Texto cortado em ${label}: '+n.textContent.trim().slice(0,60));
+          if(r.width&&(r.left<-1||r.right>w+1))throw Error('Fora da tela em ${label}: '+n.textContent.trim().slice(0,60));
+        }
+        if(document.querySelector('main .bs-tela:not([hidden]) .dictation-button, #bsSheet[open] .dictation-button'))throw Error('Botão de ditado nos campos das bases em ${label}');
+        const s=document.getElementById('bsSheet');
+        if(s?.open){const r=s.getBoundingClientRect();const c=document.documentElement.clientWidth;if((Math.abs(r.right-w)>1&&Math.abs(r.right-c)>1)||r.width>Math.min(440,w)+1)throw Error('Janela lateral fora do lugar em ${label}: '+r.right+'/'+w+'/'+c+' largura '+r.width);}
+      })()`);
+    const sheetFill = (values) =>
+      evaluate(
+        `(()=>{const f=document.querySelector('#bsSheetBody form');const v=${JSON.stringify(values)};for(const [k,x] of Object.entries(v)){const e=f.elements[k];if(e.type==='checkbox')e.checked=x;else e.value=x;e.dispatchEvent(new Event('input',{bubbles:true}));}f.requestSubmit();})()`,
+      );
+    await basesSize(1440, 1000);
+    await evaluate("mostrarAba('condominios')");
+    await wait(
+      "document.querySelectorAll('#condominiosTabela tbody tr').length===BookCatalog.hotels.length && !document.getElementById('condominiosStatus').textContent",
+    );
+    const basesSummary = await evaluate("BookAPI.request('/api/bases/condominiums')");
+    await evaluate(`(()=>{
+      const heads=[...document.querySelectorAll('#condominiosTabela thead th')].map(t=>t.textContent).join('|');
+      if(heads!=='Condomínio|Apartamentos|Cards abertos|Vistorias vencidas')throw Error('Colunas: '+heads);
+      const linhas=[...document.querySelectorAll('#condominiosTabela tbody tr')];
+      for(const r of ${JSON.stringify(basesSummary.rows)}){
+        const tr=linhas.find(l=>l.dataset.key===r.hotel);if(!tr)throw Error('Linha ausente: '+r.hotel);
+        const c=[...tr.cells].map(td=>td.textContent.trim()).join('|');
+        if(c!==[r.hotel,r.apartments,r.openCards,r.overdueInspections].join('|'))throw Error('Linha '+r.hotel+': '+c);
+        if(BookStore.apartments(r.hotel).length!==r.apartments)throw Error('Apartamentos divergem: '+r.hotel);
+      }
+      if(document.getElementById('condominiosNovo').hidden)throw Error('+ Condomínio escondido para o mestre');
+    })()`);
+    // Vencidas em vermelho e "—" sem acesso: resumo trocado só nesta conferência.
+    await evaluate(`(async()=>{
+      const original=BookAPI.request;
+      BookAPI.request=async(url,...rest)=>url==='/api/bases/condominiums'?{cards:false,inspections:true,rows:[{hotel:'Be Urban',apartments:6,openCards:null,overdueInspections:2}]}:original(url,...rest);
+      try{
+        await BookCondominios.carregar();
+        const tr=document.querySelector('#condominiosTabela tbody tr');
+        if(tr.cells[2].textContent.trim()!=='—'||tr.cells[3].querySelector('.bs-lb.red')?.textContent!=='2')throw Error('Vencidas em vermelho ou vazio sem acesso');
+      }finally{BookAPI.request=original;}
+      await BookCondominios.carregar();
+    })()`);
+    await wait(
+      "document.querySelectorAll('#condominiosTabela tbody tr').length===BookCatalog.hotels.length",
+    );
+    for (const [width, height] of [
+      [1440, 1000],
+      [1366, 657],
+      [1280, 560],
+    ]) {
+      await basesSize(width, height);
+      await basesLayout('Condomínios ' + width + 'x' + height);
+      await capture('condominios-' + width + 'x' + height);
+    }
+    await basesSize(1440, 1000);
+    await evaluate("document.getElementById('condominiosNovo').click()");
+    await wait(
+      "document.getElementById('bsSheet')?.open && document.getElementById('bsSheetTitle').textContent==='Novo condomínio'",
+    );
+    await basesLayout('Novo condomínio');
+    await capture('condominios-criar');
+    await sheetFill({ n: 'EMBARE' });
+    await wait(
+      "document.querySelector('#bsSheetBody [data-f=\"n\"] .bs-erro')?.textContent==='Esse condomínio já existe'",
+    );
+    await sheetFill({ n: 'Condomínio Teste Novo', a: '101, 194a' });
+    await wait(
+      "!document.getElementById('bsSheet').open && BookStore.apartments('Condomínio Teste Novo').length===2 && [...document.querySelectorAll('#condominiosTabela tbody tr')].some(tr=>tr.dataset.key==='Condomínio Teste Novo') && document.getElementById('bsToast').textContent.includes('Condomínio criado')",
+    );
     await evaluate(
-      "mostrarAba('onboarding');document.getElementById('onboardingName').value='Condomínio Teste Novo';document.getElementById('onboardingApartments').value='101, 194a';document.getElementById('onboardingCatalog').requestSubmit()",
+      "[...document.querySelectorAll('#condominiosTabela tbody tr')].find(tr=>tr.dataset.key==='Condomínio Teste Novo').click()",
     );
     await wait(
-      "document.getElementById('onboardingStatus').textContent.includes('salvo em Condomínios') && BookStore.apartments('Condomínio Teste Novo').length===2",
+      "document.getElementById('bsSheetTitle').textContent==='Condomínio Teste Novo' && document.querySelectorAll('#bsCondoUnits .bs-rw').length===2",
+    );
+    await basesLayout('Leitura do condomínio');
+    await capture('condominios-abrir');
+    await evaluate("document.querySelector('#bsSheetBody [data-bs-edit]').click()");
+    await wait("document.querySelector('#bsSheetBody form [name=n]')?.disabled");
+    await basesLayout('Editar condomínio');
+    await capture('condominios-editar');
+    await sheetFill({ a: '101' });
+    await wait(
+      "document.querySelector('#bsSheetBody [data-f=\"a\"] .bs-erro')?.textContent==='Um dos apartamentos já está cadastrado'",
+    );
+    await sheetFill({ a: '102' });
+    await wait(
+      "BookStore.apartments('Condomínio Teste Novo').length===3 && document.querySelectorAll('#bsCondoUnits .bs-rw').length===3",
     );
     await evaluate(
-      "document.getElementById('onboardingKind').value='apartments';document.getElementById('onboardingKind').dispatchEvent(new Event('change'));document.getElementById('onboardingExisting').value='Condomínio Teste Novo';document.getElementById('onboardingApartments').value='102';document.getElementById('onboardingCatalog').requestSubmit()",
+      "BookBases.closeSheet();if(!document.getElementById('usuarioCondomínio Teste Novo'))throw Error('Cadastro ausente nas permissões');selecionarHotelVistoria('Condomínio Teste Novo');if(document.querySelectorAll('#areaVistorias .apartamentos-vistoria button').length!==3)throw Error('Vistorias sem novo catálogo');abrirFormularioOS('','Condomínio Teste Novo','194A');if(document.getElementById('osApartamento').value!=='194A')throw Error('Card sem apartamento novo');document.getElementById('osModal').style.display='none';mostrarAba('condominios');BookCondominios.abrir('Condomínio Teste Novo')",
+    );
+    await wait("document.querySelectorAll('#bsCondoUnits .bs-rw').length===3");
+    await evaluate(
+      "[...document.querySelectorAll('#bsCondoUnits .bs-rw')].find(r=>r.dataset.apt==='101').click()",
     );
     await wait(
-      "BookStore.apartments('Condomínio Teste Novo').length===3 && document.getElementById('onboardingCatalog').getAttribute('aria-busy')==='false'",
+      "document.getElementById('bsSheetTitle').textContent==='Condomínio Teste Novo · 101'",
     );
     await evaluate(
-      "mostrarAba('condominios');BookCondominios.mostrarHistorico('Condomínio Teste Novo');if(document.querySelectorAll('#historico .apartamento-opcao').length!==3)throw Error('Onboarding não atualizou Condomínios');if(!document.getElementById('usuarioCondomínio Teste Novo'))throw Error('Cadastro ausente nas permissões');selecionarHotelVistoria('Condomínio Teste Novo');if(document.querySelectorAll('#areaVistorias .apartamentos-vistoria button').length!==3)throw Error('Vistorias sem novo catálogo');abrirFormularioOS('','Condomínio Teste Novo','194A');if(document.getElementById('osApartamento').value!=='194A')throw Error('Card sem apartamento novo');document.getElementById('osModal').style.display='none'",
+      "(()=>{const t=document.getElementById('bsSheetBody').textContent;for(const s of ['Bloco','Quartos','Hóspedes','Aceita pet','Fechadura eletrônica','Cadastrado em','Ativo'])if(!t.includes(s))throw Error('Falta '+s);if(/senha/i.test(t))throw Error('Senha na leitura do apartamento');})()",
     );
-
-    await evaluate(
-      "BookCondominios.mostrarHistorico('Condomínio Teste Novo');BookCondominios.selecionarApartamento('101');[...document.querySelectorAll('#opcoesApartamento button')].find(b=>b.textContent==='Informações').click()",
-    );
+    await basesLayout('Leitura do apartamento');
+    await capture('condominios-apartamento');
+    await evaluate("document.querySelector('#bsSheetBody [data-bs-info]').click()");
     await wait("document.querySelector('#apartmentInfoDialog form')");
     await evaluate(
       "(() => {if(!document.querySelector('.apartment-info-state')?.textContent.includes('Nenhuma informação'))throw Error('Estado vazio ausente');const form=document.querySelector('#apartmentInfoDialog form');if(!form.elements.lockPassword.readOnly||form.elements.lockPassword.type!=='password'||getComputedStyle(form.elements.accessNotes).display!=='none')throw Error('Senha exposta');[...form.querySelectorAll('button')].find(b=>b.textContent==='Editar informações').click();form.elements.lockPassword.value='000123';form.elements.wifiName.value='Rede simulada';form.requestSubmit();})()",
@@ -2460,9 +2619,74 @@ async function main() {
     await wait(
       "document.querySelector('#apartmentInfoDialog [name=lockPassword]')?.value==='000123'",
     );
-    await evaluate(
-      "document.getElementById('apartmentInfoDialog').close();mostrarAba('vistorias');BookProperty.openOverview()",
+    await evaluate("document.getElementById('apartmentInfoDialog').close()");
+    // Editar o apartamento: bloco, quartos, hóspedes, pet e fechadura (só sim ou não).
+    await wait(
+      "document.getElementById('bsSheet').open && document.querySelector('#bsSheetBody [data-bs-edit]')",
     );
+    await evaluate("document.querySelector('#bsSheetBody [data-bs-edit]').click()");
+    await wait("document.querySelector('#bsSheetBody form [name=b]')");
+    await evaluate(
+      "(()=>{const f=document.querySelector('#bsSheetBody form');if(!f.elements.a.disabled)throw Error('Número do apartamento editável');if(f.querySelector('input[type=password]')||/senha/i.test(f.textContent))throw Error('Campo de senha no apartamento');})()",
+    );
+    await basesLayout('Editar apartamento');
+    await capture('condominios-apartamento-editar');
+    await sheetFill({ b: 'b', q: '3', h: '6', pet: true, lock: false });
+    await wait(
+      "document.getElementById('bsSheetTitle').textContent==='Condomínio Teste Novo · Bloco B · 101' && !document.querySelector('#bsSheetBody form')",
+    );
+    await evaluate(
+      "(()=>{const kv=Object.fromEntries([...document.querySelectorAll('#bsSheetBody dt')].map(d=>[d.textContent,d.nextElementSibling.textContent]));if(kv.Bloco!=='B'||kv.Quartos!=='3'||kv['Hóspedes']!=='6'||kv['Aceita pet']!=='Sim'||kv['Fechadura eletrônica']!=='Não')throw Error('Apartamento não salvou: '+JSON.stringify(kv));})()",
+    );
+    // Remover da operação (apartamento 102), com confirmação.
+    await evaluate(
+      "BookBases.openApartment('Condomínio Teste Novo','102');document.querySelector('#bsSheetBody [data-bs-remove]').click()",
+    );
+    await wait(
+      "BookStore.apartments('Condomínio Teste Novo').length===2 && !document.getElementById('bsSheet').open",
+    );
+    if (!dialogs.at(-1)?.startsWith('Remover ')) throw Error('Confirmacao de remocao ausente');
+    dialogs.pop();
+    // Onboarding: Cadastrar apartamento e Últimos cadastrados.
+    await evaluate("mostrarAba('onboarding')");
+    await wait(
+      "document.getElementById('onbForm') && !document.getElementById('onbStatus').textContent",
+    );
+    await evaluate(
+      "(()=>{const t=[...document.querySelectorAll('#visaoOnboarding .bs-panel h3')].map(h=>h.textContent).join('|');if(t!=='Cadastrar apartamento|Últimos cadastrados')throw Error('Painéis: '+t);const labels=[...document.querySelectorAll('#onbForm label')].map(l=>l.textContent.replace(/\\s+/g,' ').trim()).join('|');if(labels!=='Condomínio|Número|Bloco opcional|Quartos|Hóspedes|Aceita pet|Fechadura eletrônica')throw Error('Campos: '+labels);if(document.querySelector('#onbForm input[type=password]'))throw Error('Senha no Onboarding');})()",
+    );
+    for (const [width, height] of [
+      [1440, 1000],
+      [1366, 657],
+      [1280, 560],
+    ]) {
+      await basesSize(width, height);
+      await basesLayout('Onboarding ' + width + 'x' + height);
+      await capture('onboarding-' + width + 'x' + height);
+    }
+    await basesSize(1440, 1000);
+    await evaluate(
+      "(()=>{const f=document.getElementById('onbForm');f.elements.c.value='Condomínio Teste Novo';f.elements.c.dispatchEvent(new Event('change'));f.elements.n.value='101';f.requestSubmit();})()",
+    );
+    await wait(
+      "document.querySelector('#onbForm [data-f=\"n\"] .bs-erro')?.textContent==='Esse apartamento já está cadastrado'",
+    );
+    await evaluate(
+      "(()=>{const f=document.getElementById('onbForm');f.elements.n.value='1410';f.elements.n.dispatchEvent(new Event('input',{bubbles:true}));f.requestSubmit();})()",
+    );
+    await wait(
+      "BookStore.apartments('Condomínio Teste Novo').includes('1410') && document.querySelector('#onbLista .bs-rw b')?.textContent==='Condomínio Teste Novo · 1410' && document.querySelector('#onbLista .bs-rw small')?.textContent==='hoje' && document.getElementById('onbForm').elements.n.value===''",
+    );
+    await evaluate("document.querySelector('#onbLista .bs-rw').click()");
+    await wait(
+      "document.getElementById('bsSheetTitle').textContent==='Condomínio Teste Novo · 1410'",
+    );
+    await evaluate(
+      "(()=>{const kv=Object.fromEntries([...document.querySelectorAll('#bsSheetBody dt')].map(d=>[d.textContent,d.nextElementSibling.textContent]));if(kv.Quartos!=='2'||kv['Hóspedes']!=='4'||kv['Aceita pet']!=='Sim'||kv['Fechadura eletrônica']!=='Não'||kv['Cadastrado em']!==new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date()))throw Error('Cadastro do Onboarding: '+JSON.stringify(kv));})()",
+    );
+    await basesLayout('Leitura do Onboarding');
+    await capture('onboarding-abrir');
+    await evaluate("BookBases.closeSheet();mostrarAba('vistorias');BookProperty.openOverview()");
     await wait("document.querySelector('#inspectionOverviewTable tbody tr')");
     await evaluate(
       "document.getElementById('inspectionOverviewHotel').value='Condomínio Teste Novo';document.getElementById('inspectionOverviewHotel').dispatchEvent(new Event('change'))",
@@ -2476,18 +2700,14 @@ async function main() {
     await evaluate(
       "if(document.querySelector('#visaoVistorias .inspection-badge'))throw Error('Contador de vistoria deve estar removido')",
     );
-    await evaluate(
-      "mostrarAba('onboarding');document.getElementById('removePropertyHotel').value='Condomínio Teste Novo';document.getElementById('removePropertyHotel').dispatchEvent(new Event('change'));document.getElementById('removePropertyUnit').value='102';document.getElementById('removePropertyForm').requestSubmit()",
-    );
-    await wait(
-      "BookStore.apartments('Condomínio Teste Novo').length===2 && !document.querySelector('#removePropertyForm [type=submit]').disabled",
-    );
-    if (!dialogs.at(-1)?.startsWith('Remover ')) throw Error('Confirmacao de remocao ausente');
     dialogs.pop();
-    await evaluate(
-      "document.getElementById('removePropertyKind').value='condominium';document.getElementById('removePropertyKind').dispatchEvent(new Event('change'));document.getElementById('removePropertyForm').requestSubmit()",
+    // Remover o condomínio inteiro da operação, pelo Editar do condomínio.
+    await evaluate("mostrarAba('condominios');BookCondominios.editar('Condomínio Teste Novo')");
+    await wait("document.querySelector('#bsSheetBody [data-bs-remove]')");
+    await evaluate("document.querySelector('#bsSheetBody [data-bs-remove]').click()");
+    await wait(
+      "!BookCatalog.hotels.includes('Condomínio Teste Novo') && !document.getElementById('bsSheet').open",
     );
-    await wait("!BookCatalog.hotels.includes('Condomínio Teste Novo')");
     if (!dialogs.at(-1)?.startsWith('Remover ')) throw Error('Confirmacao de remocao ausente');
     dialogs.pop();
     await evaluate(`(async()=>{
@@ -2541,7 +2761,6 @@ async function main() {
       } finally { if(release)release(); BookAPI.request=originalRequest; }
       await saving;
       const inspection=JSON.parse(BookStore.getItem('vistorias'))[0];if(inspection.fotos.length!==1||inspection.fotos[0].nome!=='vistoria.png'||inspection.tipo!=='Simplificada'||inspection.checklist['Eletrônicos']?.['Secador de cabelo']!=='Em ordem'||inspection.checklist.Sacada||inspection.responsavel!=='Mestre'||inspection.responsavelLogin!=='master@example.com'||inspection.apartamento!=='194A'||!inspection.fotos[0].dados.startsWith('/api/files/'))throw Error('Salvar vistoria com foto, ambientes e administrador');
-      mostrarAba('estoque');await adicionarLinhaEstoque();if(JSON.parse(BookStore.getItem('estoqueBookSantos')).itens.length!==1)throw Error('Adicionar estoque');
       mostrarAba('dashboard');atualizarDashboard();
     })()`);
 
@@ -2553,12 +2772,6 @@ async function main() {
     );
     await wait(
       "document.querySelector('#detalheApartamentoVistoria .inspection-next-date')?.textContent.includes(BookProcesses.nextInspection(BookPeriods.today()).split('-').reverse().join('/'))",
-    );
-    await evaluate(
-      "mostrarAba('condominios');BookCondominios.mostrarHistorico('Lume Alto da Boa Vista');BookCondominios.selecionarApartamento('194A')",
-    );
-    await wait(
-      "document.querySelector('#condominiumInspectionDates .inspection-next-date')?.textContent.startsWith('Próxima vistoria: ')",
     );
     await capture('apartamento-ultima-proxima');
     await send('Emulation.setDeviceMetricsOverride', {
@@ -2574,12 +2787,117 @@ async function main() {
       deviceScaleFactor: 1,
       mobile: false,
     });
+    // ---- Pacote P6 (Bases): Estoque em tabela, "+ Material", leitura, Editar e Apagar.
+    const stockRows = () =>
+      evaluate(
+        "[...document.querySelectorAll('#estoqueTabela tbody tr')].map(tr=>[...tr.cells].map(td=>td.textContent.replace(/\\u00a0/g,' ').trim()).join('|'))",
+      );
+    await evaluate("mostrarAba('estoque')");
+    await wait("document.querySelector('#estoqueTabela .bs-vazio')");
+    await evaluate("document.getElementById('estoqueNovo').click()");
+    await wait("document.getElementById('bsSheetTitle')?.textContent==='Novo material'");
     await evaluate(
-      "mostrarAba('estoque');const minimum=document.querySelector('#tabelaEstoque input[aria-label^=\"Estoque mínimo\"]');minimum.value='3';minimum.dispatchEvent(new Event('change'))",
+      "(()=>{const l=[...document.querySelectorAll('#bsSheetBody form .bs-f > label')].map(l=>l.textContent.replace(/\\s+/g,' ').trim()).join('|');if(l!=='Material|Quantidade|Mínimo|Preço opcional')throw Error('Campos do material: '+l);})()",
+    );
+    await basesLayout('Novo material');
+    await capture('estoque-criar');
+    await evaluate("document.querySelector('#bsSheetBody form').requestSubmit()");
+    await wait("document.querySelectorAll('#bsSheetBody .bs-ruim').length===3");
+    await sheetFill({ n: 'Lâmpada LED 9W', q: '3', m: '10', p: '12,90' });
+    await wait(
+      "!document.getElementById('bsSheet').open && JSON.parse(BookStore.getItem('estoqueBookSantos')).itens.length===1 && !BookStore.pending",
+    );
+    await evaluate(
+      "(()=>{const i=JSON.parse(BookStore.getItem('estoqueBookSantos')).itens[0];if(i.nome!=='Lâmpada LED 9W'||i.quantidade!==3||i.minimo!==10||Number(i.valor)!==12.9)throw Error('Material salvo: '+JSON.stringify(i));})()",
+    );
+    await evaluate("document.getElementById('estoqueNovo').click()");
+    await wait("document.getElementById('bsSheetTitle')?.textContent==='Novo material'");
+    await sheetFill({ n: 'Copo de vidro', q: '24', m: '12', p: '8' });
+    await wait(
+      "!document.getElementById('bsSheet').open && JSON.parse(BookStore.getItem('estoqueBookSantos')).itens.length===2 && !BookStore.pending",
+    );
+    let stock = await stockRows();
+    if (
+      JSON.stringify(stock) !==
+      JSON.stringify(['Copo de vidro|24|12|R$ 8,00|OK', 'Lâmpada LED 9W|3|10|R$ 12,90|Repor'])
+    )
+      throw Error('Tabela do estoque: ' + JSON.stringify(stock));
+    await evaluate(
+      "(()=>{const h=[...document.querySelectorAll('#estoqueTabela thead th')].map(t=>t.textContent).join('|');if(h!=='Material|Quantidade|Mínimo|Preço|Situação')throw Error('Colunas: '+h);if(document.querySelector('#visaoEstoque [data-on-click^=\"adicionarColuna\"]')||/\\+ Coluna/.test(document.getElementById('visaoEstoque').textContent))throw Error('+ Coluna continua na tela');})()",
+    );
+    for (const [width, height] of [
+      [1440, 1000],
+      [1366, 657],
+      [1280, 560],
+    ]) {
+      await basesSize(width, height);
+      await basesLayout('Estoque ' + width + 'x' + height);
+      await capture('estoque-' + width + 'x' + height);
+    }
+    await basesSize(1440, 1000);
+    await evaluate(
+      "[...document.querySelectorAll('#estoqueTabela tbody tr')].find(tr=>tr.cells[0].textContent==='Lâmpada LED 9W').click()",
+    );
+    await wait("document.getElementById('bsSheetTitle').textContent==='Lâmpada LED 9W'");
+    await basesLayout('Leitura do material');
+    await capture('estoque-abrir');
+    await evaluate("document.querySelector('#bsSheetBody [data-bs-edit]').click()");
+    await wait("document.querySelector('#bsSheetBody form [name=q]')");
+    await capture('estoque-editar');
+    // Regra atual (decisão R17): repor quando a quantidade é menor ou igual ao mínimo.
+    await sheetFill({ q: '10' });
+    await wait("!document.querySelector('#bsSheetBody form') && !BookStore.pending");
+    stock = await stockRows();
+    if (!stock.includes('Lâmpada LED 9W|10|10|R$ 12,90|Repor'))
+      throw Error('Igual ao mínimo deve pedir reposição: ' + JSON.stringify(stock));
+    await evaluate("document.querySelector('#bsSheetBody [data-bs-edit]').click()");
+    await wait("document.querySelector('#bsSheetBody form [name=q]')");
+    await sheetFill({ q: '11' });
+    await wait("!document.querySelector('#bsSheetBody form') && !BookStore.pending");
+    stock = await stockRows();
+    if (!stock.includes('Lâmpada LED 9W|11|10|R$ 12,90|OK'))
+      throw Error('Acima do mínimo deve ficar OK: ' + JSON.stringify(stock));
+    // Apagar material pelo Editar, com confirmação.
+    await evaluate(
+      "BookBases.closeSheet();[...document.querySelectorAll('#estoqueTabela tbody tr')].find(tr=>tr.cells[0].textContent==='Copo de vidro').click();document.querySelector('#bsSheetBody [data-bs-edit]').click();document.querySelector('#bsSheetBody [data-bs-remove]').click()",
     );
     await wait(
-      "JSON.parse(BookStore.getItem('estoqueBookSantos')).itens[0].minimo===3 && !BookStore.pending",
+      "JSON.parse(BookStore.getItem('estoqueBookSantos')).itens.length===1 && !document.getElementById('bsSheet').open && !BookStore.pending",
     );
+    if (dialogs.pop() !== 'Apagar este material do estoque?')
+      throw Error('Confirmação de apagar material ausente');
+    // Celular: tabela vira cartões, janela lateral ocupa a tela, sem rolagem lateral.
+    for (const width of [320, 360, 390, 430]) {
+      await basesSize(width, 800, true);
+      for (const tela of ['condominios', 'onboarding', 'estoque']) {
+        await evaluate(`mostrarAba('${tela}')`);
+        if (tela === 'condominios')
+          await wait(
+            "document.querySelectorAll('#condominiosTabela tbody tr').length===BookCatalog.hotels.length",
+          );
+        if (tela === 'onboarding') await wait("document.getElementById('onbForm')");
+        await basesLayout(tela + ' ' + width + 'px');
+        if (width === 320 || width === 390) await capture(tela + '-mobile-' + width);
+      }
+      await evaluate(
+        "mostrarAba('condominios');[...document.querySelectorAll('#condominiosTabela tbody tr')].find(tr=>tr.dataset.key==='Be Urban').click()",
+      );
+      await wait("document.querySelectorAll('#bsCondoUnits .bs-rw').length===6");
+      await basesLayout('Leitura do condomínio ' + width + 'px');
+      if (width === 320 || width === 390) await capture('condominios-abrir-mobile-' + width);
+      await evaluate("document.getElementById('condominiosNovo').click()");
+      await wait("document.getElementById('bsSheetTitle').textContent==='Novo condomínio'");
+      await basesLayout('Novo condomínio ' + width + 'px');
+      if (width === 390) await capture('condominios-criar-mobile-' + width);
+      await evaluate(
+        "BookBases.closeSheet();mostrarAba('estoque');document.querySelector('#estoqueTabela tbody tr').click();document.querySelector('#bsSheetBody [data-bs-edit]').click()",
+      );
+      await wait("document.querySelector('#bsSheetBody form [name=q]')");
+      await basesLayout('Editar material ' + width + 'px');
+      if (width === 390) await capture('estoque-editar-mobile-' + width);
+      await evaluate('BookBases.closeSheet()');
+    }
+    await basesSize(1440, 1000);
     await evaluate('BookFinance.load()');
     await evaluate("mostrarAba('os')");
     await wait('!quadroOS.carregando && quadroOS.carregado');
@@ -3537,7 +3855,7 @@ async function main() {
       "document.getElementById('fechamentoValorMaterial').value='12.34';renderizarMateriaisOS([]);if(document.getElementById('fechamentoValorMaterial').value!=='12.34')throw Error('manual material erased');document.getElementById('materiaisOS').dataset.hadMaterials='true';atualizarMateriaisOS();if(document.getElementById('fechamentoValorMaterial').value!=='0.00')throw Error('material reset');",
     );
     await evaluate(
-      "mostrarAba('condominios');BookCondominios.mostrarHistorico('Unlimited');BookCondominios.selecionarApartamento('1111');BookCondominios.mostrarDadosApartamento('chamados');document.getElementById('abaEstoque').click();if(document.getElementById('visaoEstoque').hidden)throw Error('navigation');",
+      "mostrarAba('condominios');BookCondominios.abrir('Unlimited');BookBases.closeSheet();document.getElementById('abaEstoque').click();if(document.getElementById('visaoEstoque').hidden)throw Error('navigation');",
     );
     await evaluate('BookUsers.load()');
     await evaluate(
@@ -4322,6 +4640,7 @@ async function main() {
         ownerApprovalAndAdvance: true,
         financeByPayer: true,
         teamUsersAndSectors: true,
+        basesP6: ['condominios', 'onboarding', 'estoque'],
         cardWindowLowLaptop: ['1366x657', '1280x560'],
         cardWindowKeyboard: true,
         chatNoPageScroll: ['1440x1000', '1366x657', '1280x560', 320, 360, 390, 430],
