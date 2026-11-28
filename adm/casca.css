@@ -271,38 +271,113 @@ body[data-screen='admin.js'] > header .casca-pipesel:hover {
 .casca-tools:empty {
   display: none;
 }
-/* Barra de sincronização (Atualizado, Atualizar, Opções) no topo, compacta. */
-body[data-screen='admin.js'] > header > .sync-toolbar {
-  position: static !important;
-  top: auto !important;
-  right: auto !important;
-  order: 1;
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  font-size: 12px;
+/* Sincronização fora do topo (como no protótipo): as ações estão no menu da conta e a barra só
+   aparece como aviso flutuante quando há erro (gravação ou atualização), até dar certo de novo. */
+body[data-screen='admin.js'] > .sync-toolbar.casca-sync {
+  display: none !important;
 }
-body[data-screen='admin.js'] > header > .sync-toolbar button,
-body[data-screen='admin.js'] > header > .sync-toolbar summary {
+body[data-screen='admin.js'] > .sync-toolbar.casca-sync.casca-sync-error {
+  position: fixed !important;
+  top: auto !important;
+  right: 16px !important;
+  bottom: 16px;
+  left: auto;
+  z-index: 71;
+  box-sizing: border-box;
+  width: min(380px, calc(100vw - var(--layout-sidebar) - 32px));
+  margin: 0;
+  padding: 12px 12px 12px 14px;
+  display: flex !important;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-height: 0;
+  background: var(--n100);
+  border: 1px solid var(--n400);
+  border-left: 3px solid var(--late);
+  border-radius: 6px;
+  box-shadow: 0 12px 32px rgba(16, 24, 32, 0.16);
+  color: var(--n1000);
+  font: 500 13px/1.4 var(--font);
+}
+body[data-screen='admin.js'] > .sync-toolbar.casca-sync > span {
+  flex: 1 1 200px;
+  max-width: none;
+  overflow-wrap: anywhere;
+}
+body[data-screen='admin.js'] > .sync-toolbar.casca-sync .casca-sync-retry {
+  flex: none;
   min-height: 32px;
-  padding: 5px 10px;
+  padding: 5px 12px;
   border: 1px solid var(--n400);
   border-radius: var(--r);
   background: var(--n100);
-  color: var(--n900);
-  font-size: 12px;
-  font-weight: 500;
+  color: var(--n1000);
+  font: 600 12px/1 var(--font);
+  cursor: pointer;
 }
-body[data-screen='admin.js'] > header > .sync-toolbar button:hover,
-body[data-screen='admin.js'] > header > .sync-toolbar summary:hover {
+body[data-screen='admin.js'] > .sync-toolbar.casca-sync .casca-sync-retry:hover {
   background: var(--n200);
-  transform: none;
+}
+/* Links legais (nav): sem o visual de barra que as regras antigas dão a todo nav. */
+body[data-screen='admin.js'] nav.layout-account-legal,
+body[data-screen='admin.js'] nav.casca-legal-links {
+  position: static;
+  width: auto;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  justify-content: flex-start;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+/* Links legais no pé do menu da conta (o antigo rodapé). */
+body[data-screen='admin.js'] #layoutAccount nav.layout-account-legal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin-top: 4px;
+  padding: 8px 10px 4px;
+  border-top: 1px solid var(--borda);
+  font-size: 12px;
+}
+#layoutAccount .layout-account-legal a {
+  padding: 2px 0;
+  color: var(--n900);
+  text-underline-offset: 3px;
+}
+/* Ajustes > Privacidade e termos. */
+body[data-screen='admin.js'] > main .casca-legal h2 {
+  margin: 22px 0 12px;
+  color: var(--n900);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.45;
+}
+body[data-screen='admin.js'] nav.casca-legal-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.casca-legal-links a {
+  box-sizing: border-box;
+  min-height: 36px;
+  padding: 8px 14px;
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--n400);
+  border-radius: var(--r);
+  background: var(--n100);
+  color: var(--n1000);
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+}
+.casca-legal-links a:hover {
+  background: var(--n200);
 }
 /* Avatar redondo: sem o recuo e a borda que as regras antigas de botão do topo davam. */
 body[data-screen='admin.js'] > header > .layout-account-button {
@@ -324,6 +399,10 @@ body[data-screen='admin.js'] > header > .layout-account-button:hover {
 }
 #layoutAccount .layout-search-button {
   cursor: pointer;
+}
+/* Ações da sincronização no menu da conta: o texto quebra em vez de rolar para o lado. */
+#layoutAccount .layout-account-data button {
+  white-space: normal;
 }
 #layoutAccount .layout-search-button kbd {
   margin-left: auto;
@@ -646,9 +725,11 @@ html[data-theme='dark'] body[data-screen='admin.js'] .casca-rail .casca-item[ari
   body[data-screen='admin.js'] > .casca-rail {
     display: none;
   }
+  /* Topo só com título e avatar (protótipo): 52 px, sem a linha da sincronização nem os 100 px
+     que a regra antiga do ui.css força em todo topo no celular. */
   body[data-screen='admin.js'] > header.casca-top {
-    height: auto;
-    min-height: 52px;
+    height: auto !important;
+    min-height: 52px !important;
     margin: 0;
     padding: env(safe-area-inset-top, 0px) 12px 0;
     flex-wrap: wrap;
@@ -665,24 +746,12 @@ html[data-theme='dark'] body[data-screen='admin.js'] .casca-rail .casca-item[ari
     height: 40px;
     min-height: 40px;
   }
-  /* A sincronização fica numa linha fina embaixo do topo. */
-  body[data-screen='admin.js'] > header > .sync-toolbar {
-    order: 3;
-    flex: 1 0 100%;
-    justify-content: flex-end;
-    flex-wrap: wrap;
-    gap: 6px;
-    padding: 0 0 6px;
-    font-size: 11px;
-  }
-  body[data-screen='admin.js'] > header > .sync-toolbar > span {
-    margin-right: auto;
-  }
-  body[data-screen='admin.js'] > header > .sync-toolbar button,
-  body[data-screen='admin.js'] > header > .sync-toolbar summary {
-    min-height: 30px;
-    padding: 4px 9px;
-    font-size: 11px;
+  body[data-screen='admin.js'] > .sync-toolbar.casca-sync.casca-sync-error {
+    top: calc(8px + env(safe-area-inset-top, 0px)) !important;
+    right: 8px !important;
+    bottom: auto;
+    left: 8px;
+    width: auto;
   }
   body[data-screen='admin.js'] > main {
     padding: 12px 12px 28px;

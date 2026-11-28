@@ -1791,25 +1791,50 @@ async function main() {
     await wait("location.origin === '" + base + "' && document.readyState === 'complete'");
     await capture('login-desktop');
     // Notebook com janela baixa: o login cabe sem rolagem e nada fica por cima de nada.
-    for (const [width, height] of [
-      [1280, 560],
-      [1366, 657],
-      [1024, 600],
-    ]) {
-      await send('Emulation.setDeviceMetricsOverride', {
-        width,
-        height,
-        deviceScaleFactor: 1,
-        mobile: false,
-      });
-      await evaluate(
-        "(()=>{const d=document.documentElement;if(d.scrollHeight>innerHeight+1||d.scrollWidth>innerWidth+1)throw Error('Login com rolagem em " +
-          width +
-          'x' +
-          height +
-          ": '+d.scrollWidth+'x'+d.scrollHeight);const r=document.querySelector('.account-recovery').getBoundingClientRect(),f=document.querySelector('.legal-footer').getBoundingClientRect();if(r.bottom>f.top)throw Error('Esqueci minha senha por cima do rodape');})()",
-      );
-    }
+    // Login em duas etapas (protótipo): e-mail e Continuar; depois a senha, com o e-mail e Trocar.
+    await evaluate(
+      "(()=>{const f=document.querySelector('.login-box form');if(f.dataset.step!=='email'||!document.querySelector('.lg-senha').hidden||document.querySelector('.login-box button[type=submit]').textContent.trim()!=='Continuar'||document.getElementById('lgTitulo').textContent!=='Boas-vindas ao BOOK TASK')throw Error('Login sem a etapa do e-mail');if(document.getElementById('login').autocomplete!=='username'||document.getElementById('senha').autocomplete!=='current-password')throw Error('Login sem autocomplete');})()",
+    );
+    const loginTop = () =>
+      evaluate("Math.round(document.getElementById('lgTitulo').getBoundingClientRect().top)");
+    for (const step of ['email', 'senha'])
+      for (const [width, height] of [
+        [1440, 1000],
+        [1280, 560],
+        [1366, 657],
+        [1024, 600],
+      ]) {
+        await send('Emulation.setDeviceMetricsOverride', {
+          width,
+          height,
+          deviceScaleFactor: 1,
+          mobile: false,
+        });
+        if (step === 'senha' && width === 1440) {
+          const before = await loginTop();
+          await evaluate(
+            "document.getElementById('login').value='private@example.com';document.querySelector('.login-box form').requestSubmit()",
+          );
+          await wait(
+            "document.querySelector('.login-box form').dataset.step==='senha' && document.activeElement.id==='senha' && document.getElementById('lgEmail').textContent==='private@example.com' && document.getElementById('lgTitulo').textContent==='Digite sua senha' && !document.querySelector('.lg-step').hidden && document.querySelector('.login-box button[type=submit]').textContent.trim()==='Entrar' && !document.querySelector('.account-recovery').hidden",
+          );
+          // Sem pulo: o título fica no mesmo lugar ao passar para a senha.
+          const after = await loginTop();
+          if (Math.abs(after - before) > 1)
+            throw Error('Login pulou ao trocar de etapa: ' + before + ' -> ' + after);
+          await evaluate(
+            "(()=>{const e=document.getElementById('login');if(!document.querySelector('.login-box form').contains(e)||!e.closest('.lg-oculto')||e.closest('.lg-email').getBoundingClientRect().width>1||e.tabIndex!==-1)throw Error('E-mail fora do formulário ou visível na etapa da senha');})()",
+          );
+          await capture('login-senha');
+        }
+        await evaluate(
+          "(()=>{const d=document.documentElement;if(d.scrollHeight>innerHeight+1||d.scrollWidth>innerWidth+1)throw Error('Login com rolagem em " +
+            width +
+            'x' +
+            height +
+            ": '+d.scrollWidth+'x'+d.scrollHeight);const r=document.querySelector('.account-recovery').getBoundingClientRect(),f=document.querySelector('.legal-footer').getBoundingClientRect();if(r.bottom>f.top)throw Error('Esqueci minha senha por cima do rodape');})()",
+        );
+      }
     await send('Emulation.setDeviceMetricsOverride', {
       width: 1440,
       height: 1000,
@@ -1847,6 +1872,11 @@ async function main() {
       );
       await capture('login-mobile-' + width);
     }
+    // Trocar volta para o e-mail.
+    await evaluate("document.getElementById('trocarEmail').click()");
+    await wait(
+      "document.querySelector('.login-box form').dataset.step==='email' && document.activeElement.id==='login' && document.querySelector('.lg-senha').hidden",
+    );
     await send('Emulation.setDeviceMetricsOverride', {
       width: 1440,
       height: 1000,
@@ -1920,7 +1950,7 @@ async function main() {
     );
     await evaluate("mostrarAba('chamados')");
     await wait(
-      "!!document.querySelector('#quadroChamados .kb-card[data-id=\"101\"]') && document.querySelectorAll('.legal-footer a').length===6",
+      "!!document.querySelector('#quadroChamados .kb-card[data-id=\"101\"]') && !document.querySelector('.legal-footer') && document.querySelectorAll('#layoutAccount .layout-account-legal a').length===6",
     );
     await evaluate(
       `(async()=>{const row=document.querySelector('#quadroChamados .kb-card');await BookStore.refresh();await BookProcessos.motor('chamados').carregar();if(row!==document.querySelector('#quadroChamados .kb-card'))throw Error('Uma resposta idêntica reconstruiu o quadro');})()`,
@@ -1969,9 +1999,24 @@ async function main() {
       if(document.querySelector('body > nav.casca-registry').getClientRects().length)throw Error('Menu antigo visível');
       if(document.querySelector('.nav-group,.layout-breadcrumb,.layout-menu-toggle,.mobile-more-tools'))throw Error('Peças da casca antiga');
       const shown=[...document.querySelectorAll('body > header > *')].filter(n=>n.getClientRects().length).map(n=>n.className).join();
-      if(shown!=='casca-top-main,sync-toolbar,layout-account-button')throw Error('Topo diferente: '+shown);
+      if(shown!=='casca-top-main,layout-account-button')throw Error('Topo diferente: '+shown);
+      const sync=document.querySelector('body > .sync-toolbar');if(!sync||sync.getClientRects().length)throw Error('Barra de sincronização à vista sem problema');
+      const data=[...document.querySelectorAll('#layoutAccount .layout-account-data button')].map(b=>b.textContent.trim());if(!data.includes('Atualizar dados')||!data.includes('Exportar dados antigos'))throw Error('Ações da sincronização fora do menu da conta: '+data);
+      if(document.querySelector('.sync-tools'))throw Error('Opções antigas da sincronização');const menu=document.getElementById('layoutAccount');menu.showPopover();const wide=menu.scrollWidth>menu.clientWidth+1;menu.hidePopover();if(wide)throw Error('Menu da conta com rolagem lateral');
       if(Math.round(document.querySelector('body > header').getBoundingClientRect().height)!==56)throw Error('Topo sem 56 px');
     })()`);
+    // Erro de gravação ou atualização: a barra volta como aviso flutuante e fica até dar certo.
+    await evaluate(
+      "(()=>{const st=document.querySelector('body > .sync-toolbar [role=status]');st.dataset.state='error';st.textContent='Falha de teste';})()",
+    );
+    await wait(
+      "(()=>{const b=document.querySelector('body > .sync-toolbar');const r=b.getBoundingClientRect();return b.getClientRects().length&&getComputedStyle(b).position==='fixed'&&r.right<=innerWidth&&r.bottom<=innerHeight&&b.textContent.includes('Falha de teste')&&!!b.querySelector('.casca-sync-retry')&&!b.closest('header')})()",
+    );
+    await capture('sync-erro');
+    await evaluate(
+      "(()=>{const st=document.querySelector('body > .sync-toolbar [role=status]');st.dataset.state='ok';st.textContent='Atualizado';})()",
+    );
+    await wait("!document.querySelector('body > .sync-toolbar').getClientRects().length");
     // Início: Processos e Bases de dados, com os números da rota GET /api/home.
     await evaluate("location.hash='#inicio'");
     await wait(
@@ -1981,9 +2026,9 @@ async function main() {
     await evaluate(`(() => {
       const home=${JSON.stringify(home)};
       const heads=[...document.querySelectorAll('#visaoInicio h2')].map(h=>h.textContent).join();
-      if(heads!=='Processos,Bases de dados')throw Error('Seções do Início: '+heads);
+      if(heads!=='Processos,Bases de dados,Gestão')throw Error('Seções do Início: '+heads);
       const titles=[...document.querySelectorAll('#visaoInicio .casca-tile b')].map(b=>b.textContent).join();
-      if(titles!=='Solicitação de serviço,Chamados,Vistorias,Quebras,Feedbacks,Condomínios,Onboarding,Estoque')throw Error('Cartões do Início: '+titles);
+      if(titles!=='Solicitação de serviço,Chamados,Vistorias,Quebras,Feedbacks,Condomínios,Onboarding,Estoque,Painel do gestor')throw Error('Cartões do Início: '+titles);
       const has=(tab,...parts)=>{const t=document.querySelector('[data-count="'+tab+'"]').textContent;for(const p of parts)if(!t.includes(p))throw Error('Número do cartão '+tab+': "'+t+'" sem "'+p+'"');};
       has('os',home.services.open+' abert',...(home.services.overdue?[home.services.overdue+' vencid']:[]));
       has('chamados',home.tickets.open+' abert');
@@ -1996,7 +2041,7 @@ async function main() {
       if(home.tickets.open!==1||home.unavailable.length)throw Error('Rota do Início: '+JSON.stringify(home));
       if(document.querySelector('.casca-rail [aria-current="page"]').dataset.casca!=='inicio')throw Error('Início apagado no trilho');
       if(document.querySelector('header .casca-title').textContent!=='Início')throw Error('Título do topo do Início');
-      if(!document.querySelector('header .casca-tools a[href="#dashboard"]'))throw Error('Painel do gestor fora do Início');
+      if(!document.querySelector('#visaoInicio .casca-tile[data-tab="dashboard"]')||document.querySelector('header .casca-tools a'))throw Error('Painel do gestor fora do cartão do Início');
     })()`);
     // Os números do cartão são os da rota: outra resposta muda o cartão.
     await evaluate(`(async () => {
@@ -2042,7 +2087,7 @@ async function main() {
       "!document.getElementById('visaoAjustes').hidden && !!document.querySelector('#visaoAjustes [data-count=\"backup\"]')",
     );
     await evaluate(
-      "(()=>{const titles=[...document.querySelectorAll('#visaoAjustes .casca-tile b')].map(b=>b.textContent).join();if(titles!=='Suporte,Backup')throw Error('Ajustes: '+titles);document.querySelector('#visaoAjustes .casca-tile[data-tab=\"suporte\"]').click();})()",
+      "(()=>{const titles=[...document.querySelectorAll('#visaoAjustes .casca-tile b')].map(b=>b.textContent).join();if(titles!=='Suporte,Backup')throw Error('Ajustes: '+titles);if(document.querySelector('#visaoAjustes .casca-legal h2')?.textContent!=='Privacidade e termos'||document.querySelectorAll('#visaoAjustes .casca-legal-links a').length!==6)throw Error('Ajustes sem Privacidade e termos');document.querySelector('#visaoAjustes .casca-tile[data-tab=\"suporte\"]').click();})()",
     );
     await wait("!document.getElementById('visaoSuporte').hidden && location.hash==='#suporte'");
     await evaluate("location.hash='#ajustes'");
@@ -2249,7 +2294,7 @@ async function main() {
       });
       for (const screen of ['inicio', 'bases', 'mais', 'os', 'chamados']) {
         await evaluate(
-          `mostrarAba('${screen}');(()=>{if(document.documentElement.scrollWidth>innerWidth+1)throw Error('Rolagem lateral em ${width}px (${screen})');for(const node of document.querySelectorAll('body > header *, .casca-bottom a:not([hidden]), .casca-tile b, .casca-tile .cnt, .casca-hubrow b')){if(!node.getClientRects().length||node.closest('#layoutAccount, .casca-pmenu, .sync-tools'))continue;const r=node.getBoundingClientRect();if(r.width&&(r.left<-1||r.right>innerWidth+1))throw Error('Fora da tela em ${width}px (${screen}): '+node.className);if(!node.children.length&&getComputedStyle(node).clipPath==='none'&&node.scrollWidth>node.clientWidth+1)throw Error('Texto cortado em ${width}px (${screen}): '+node.textContent.trim())}})()`,
+          `mostrarAba('${screen}');(()=>{if(document.documentElement.scrollWidth>innerWidth+1)throw Error('Rolagem lateral em ${width}px (${screen})');if(Math.round(document.querySelector('body > header').getBoundingClientRect().height)>53)throw Error('Topo do celular maior que o protótipo em ${width}px (${screen})');for(const node of document.querySelectorAll('body > header *, .casca-bottom a:not([hidden]), .casca-tile b, .casca-tile .cnt, .casca-hubrow b')){if(!node.getClientRects().length||node.closest('#layoutAccount, .casca-pmenu, .sync-tools'))continue;const r=node.getBoundingClientRect();if(r.width&&(r.left<-1||r.right>innerWidth+1))throw Error('Fora da tela em ${width}px (${screen}): '+node.className);if(!node.children.length&&getComputedStyle(node).clipPath==='none'&&node.scrollWidth>node.clientWidth+1)throw Error('Texto cortado em ${width}px (${screen}): '+node.textContent.trim())}})()`,
         );
         if (screen === 'inicio') await capture('casca-mobile-' + width);
       }
@@ -5097,7 +5142,7 @@ async function main() {
     )
       throw Error('Rota do Início com número sem permissão: ' + JSON.stringify(limitedHome));
     await evaluate(
-      "(()=>{const labels=[...document.querySelectorAll('.casca-rail .casca-item')].filter(n=>n.getClientRects().length).map(n=>n.querySelector('.nl').textContent.trim()).join();if(labels!=='Início,Escuro,Sair')throw Error('Trilho com item sem permissão: '+labels);if(document.querySelector('.casca-rail .casca-sep').getClientRects().length)throw Error('Traço sem itens');const titles=[...document.querySelectorAll('#visaoInicio .casca-tile b')].map(b=>b.textContent).join();if(titles!=='Vistorias'||document.querySelectorAll('#visaoInicio h2').length!==1)throw Error('Início com cartão sem permissão: '+titles);if(document.querySelector('header .casca-tools a[href=\"#dashboard\"]'))throw Error('Painel do gestor sem permissão');})()",
+      "(()=>{const labels=[...document.querySelectorAll('.casca-rail .casca-item')].filter(n=>n.getClientRects().length).map(n=>n.querySelector('.nl').textContent.trim()).join();if(labels!=='Início,Escuro,Sair')throw Error('Trilho com item sem permissão: '+labels);if(document.querySelector('.casca-rail .casca-sep').getClientRects().length)throw Error('Traço sem itens');const titles=[...document.querySelectorAll('#visaoInicio .casca-tile b')].map(b=>b.textContent).join();if(titles!=='Vistorias'||document.querySelectorAll('#visaoInicio h2').length!==1)throw Error('Início com cartão sem permissão: '+titles);if(document.querySelector('#visaoInicio .casca-tile[data-tab=\"dashboard\"]'))throw Error('Painel do gestor sem permissão');})()",
     );
     await capture('permissoes-inicio');
     await evaluate("location.hash='#financeiro'");

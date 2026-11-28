@@ -12,7 +12,10 @@
       skip.addEventListener('click', () => main.focus());
       document.body.prepend(skip);
     }
-    if (!document.querySelector('.legal-footer')) {
+    // Painel admin e portal do cliente: sem rodapé (como no protótipo). Os links ficam no menu da
+    // conta e, no admin, em Ajustes > Privacidade e termos. O login traz o próprio rodapé no HTML.
+    const app = ['admin.js', 'cliente.js'].includes(document.body.dataset.screen);
+    if (!app && !document.querySelector('.legal-footer')) {
       const footer = document.createElement('footer');
       footer.className = 'legal-footer';
       const nav = document.createElement('nav');

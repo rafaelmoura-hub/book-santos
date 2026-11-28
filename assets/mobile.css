@@ -96,6 +96,47 @@ body.login-page .account-recovery {
   color: var(--texto);
   font: inherit;
 }
+/* Links legais (o antigo rodapé) no menu da conta do portal do cliente. */
+nav.mobile-account-legal {
+  position: static;
+  width: auto;
+  height: auto;
+  min-height: 0;
+  margin: 16px 0 0;
+  padding: 12px 0 0;
+  justify-content: flex-start;
+  border: 0;
+  border-top: 1px solid var(--borda);
+  background: none;
+  box-shadow: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 13px;
+}
+.mobile-account-legal a {
+  padding: 4px 0;
+  color: var(--texto);
+  text-underline-offset: 3px;
+}
+/* No computador o portal do cliente também mostra o avatar (menu da conta com os links legais). */
+@media (min-width: 761px) {
+  body[data-screen='cliente.js'] > header > .mobile-profile {
+    display: block;
+    flex: none;
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--brand-action);
+    color: #fff;
+    font-weight: 700;
+    cursor: pointer;
+  }
+}
 .mobile-notification-label {
   display: inline;
 }

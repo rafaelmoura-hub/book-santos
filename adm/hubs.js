@@ -21,6 +21,7 @@ window.BookHubs = (() => {
   function meta(tab) {
     if (tab === 'onboarding') return ['Cadastrar apartamento'];
     if (tab === 'avaliacoes') return ['Mural e planos da equipe'];
+    if (tab === 'dashboard') return ['Números da operação'];
     if (tab === 'backup') {
       let last = null;
       try {
@@ -122,6 +123,8 @@ window.BookHubs = (() => {
     const bases = nav().groups.bases.filter(nav().allowed);
     if (pipes.length) wrap.append(el('h2', '', 'Processos'), grid(pipes));
     if (bases.length) wrap.append(el('h2', '', 'Bases de dados'), grid(bases));
+    // Painel do gestor (a antiga Visão geral): cartão no Início, fora do topo, para quem tem acesso.
+    if (nav().allowed('dashboard')) wrap.append(el('h2', '', 'Gestão'), grid(['dashboard']));
     if (!pipes.length && !bases.length) {
       const empty = el('div', 'casca-empty');
       empty.append(
@@ -135,24 +138,21 @@ window.BookHubs = (() => {
       wrap.append(empty);
     }
     host.replaceChildren(wrap);
-    // Painel do gestor (a antiga Visão geral) fica no topo do Início, para quem tem acesso.
-    const tools = nav().tools('inicio');
-    tools.replaceChildren();
-    if (nav().allowed('dashboard')) {
-      const panel = el('a', 'casca-btn');
-      panel.href = '#dashboard';
-      panel.setAttribute('aria-label', 'Painel do gestor');
-      panel.title = 'Painel do gestor';
-      panel.append(
-        nav().icon('kanban', 'casca-icon casca-icon-sm'),
-        el('span', '', 'Painel do gestor'),
-      );
-      tools.append(panel);
-    }
   }
   function renderGroup(group) {
     const host = section('visao' + group[0].toUpperCase() + group.slice(1));
-    if (host) host.replaceChildren(grid(nav().groups[group]));
+    if (!host) return;
+    const parts = [grid(nav().groups[group])];
+    // Ajustes: os links legais que saíram do rodapé, numa seção Privacidade e termos.
+    if (group === 'ajustes') {
+      const legal = el('section', 'casca-legal');
+      const title = el('h2', '', 'Privacidade e termos');
+      title.id = 'cascaLegalTitle';
+      legal.setAttribute('aria-labelledby', title.id);
+      legal.append(title, nav().legalLinks('casca-legal-links'));
+      parts.push(legal);
+    }
+    host.replaceChildren(...parts);
   }
   function hubRow(tab) {
     const row = el('a', 'casca-hubrow');

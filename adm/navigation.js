@@ -258,9 +258,76 @@ window.BookNavigation = (() => {
     header.classList.add('casca-top');
     header.querySelector(':scope > .brand-heading')?.setAttribute('hidden', '');
     top = el('div', 'casca-top-main');
-    const sync = document.querySelector('body > .sync-toolbar');
     header.prepend(top);
-    if (sync) header.append(sync);
+  }
+  /* ---------- sincronização: fora do topo, como no protótipo ----------
+     Os botões criados por assets/store.js (Atualizar, Carregar mais, Exportar) vão para o menu da
+     conta, com as mesmas funções. A barra fica só com o estado e aparece como aviso flutuante quando
+     há problema (erro ao gravar ou ao atualizar), até a próxima atualização dar certo. */
+  function takeSync() {
+    const sync = document.querySelector('body > .sync-toolbar');
+    if (!sync) return [];
+    sync.classList.add('casca-sync');
+    const status = sync.querySelector(':scope > [role="status"]');
+    const moved = [...sync.querySelectorAll(':scope > button')];
+    const old = sync.querySelector(':scope > .sync-tools');
+    const exportButton = [...(old?.querySelectorAll(':scope > button') || [])].find((b) =>
+      b.textContent.includes('Exportar'),
+    );
+    if (exportButton) moved.push(exportButton);
+    // O resto das Opções (Segurança da conta) já está no menu da conta.
+    old?.remove();
+    for (const button of moved) {
+      const text = button.textContent.trim();
+      const [glyph, label] =
+        text === 'Atualizar'
+          ? ['refresh', 'Atualizar dados']
+          : text === 'Carregar mais'
+            ? ['down', 'Carregar registros anteriores']
+            : ['drive', 'Exportar dados antigos'];
+      if (text.startsWith('Exportar')) button.title = 'Exportar dados antigos deste navegador';
+      if (text === 'Carregar mais')
+        button.title =
+          'Filtros e gráficos usam os registros carregados. Use para consultar o histórico anterior.';
+      button.replaceChildren(
+        icon(glyph, 'layout-menu-icon'),
+        el('span', 'layout-menu-label', label),
+      );
+    }
+    // No aviso de erro, um atalho para tentar de novo (o mesmo Atualizar do menu).
+    const retry = el('button', 'casca-sync-retry', 'Tentar de novo');
+    retry.type = 'button';
+    retry.onclick = () => moved[0]?.click();
+    sync.replaceChildren(...[status].filter(Boolean), retry);
+    if (status) {
+      const show = () =>
+        sync.classList.toggle('casca-sync-error', status.dataset.state === 'error');
+      new MutationObserver(show).observe(status, {
+        attributes: true,
+        attributeFilter: ['data-state'],
+      });
+      show();
+    }
+    return moved;
+  }
+  const LEGAL = [
+    ['privacidade', 'Privacidade'],
+    ['termos', 'Termos'],
+    ['cookies', 'Cookies'],
+    ['reembolso', 'Reembolso'],
+    ['lgpd', 'Direitos LGPD'],
+    ['empresa', 'Empresa'],
+  ];
+  // Links legais (o antigo rodapé): no menu da conta e na seção Privacidade e termos de Ajustes.
+  function legalLinks(className) {
+    const box = el('nav', className);
+    box.setAttribute('aria-label', 'Privacidade e termos');
+    for (const [path, text] of LEGAL) {
+      const link = el('a', '', text);
+      link.href = '/legal/' + path;
+      box.append(link);
+    }
+    return box;
   }
   function pipeMenu(tab) {
     const wrap = el('div', 'casca-pipe');
@@ -432,7 +499,13 @@ window.BookNavigation = (() => {
     );
     search.onclick = openCommand;
     bottomTools.append(search);
+    const data = el('div', 'layout-account-bottom layout-account-data');
+    data.setAttribute('role', 'group');
+    data.setAttribute('aria-label', 'Dados');
+    data.append(...takeSync());
     account.append(who, tools, bottomTools);
+    if (data.children.length) account.append(data);
+    account.append(legalLinks('layout-account-legal'));
     header.append(accountButton, account);
     accountButton.setAttribute('popovertarget', account.id);
     account.addEventListener('toggle', (event) => {
@@ -749,6 +822,7 @@ window.BookNavigation = (() => {
     pipes: PIPES,
     hash: hashFor,
     icon,
+    legalLinks,
     showUpdate: checkVersion,
     offline,
   };

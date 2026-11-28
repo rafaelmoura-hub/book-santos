@@ -1,6 +1,47 @@
+// Login em duas etapas, como no protótipo: primeiro o e-mail e Continuar; depois a senha, com o
+// e-mail mostrado e Trocar. O envio no fim é o mesmo POST /api/login de antes.
+const loginForm = document.querySelector('.login-box form');
+const emailInput = document.getElementById('login');
+const passwordInput = document.getElementById('senha');
+const show = (node, visible) => {
+  if (node && 'hidden' in node) node.hidden = !visible;
+};
+function passo(step, focus = true) {
+  if (!loginForm?.dataset) return;
+  const senha = step === 'senha';
+  loginForm.dataset.step = step;
+  // O e-mail fica no formulário nas duas etapas (só some da vista), para o gerenciador de senhas.
+  const emailBox = loginForm.querySelector('.lg-email');
+  emailBox?.classList.toggle('lg-oculto', senha);
+  emailInput.tabIndex = senha ? -1 : 0;
+  if (senha) emailBox?.setAttribute('aria-hidden', 'true');
+  else emailBox?.removeAttribute('aria-hidden');
+  show(loginForm.querySelector('.lg-step'), senha);
+  show(loginForm.querySelector('.lg-senha'), senha);
+  passwordInput.required = senha;
+  const shown = document.getElementById('lgEmail');
+  if (shown) shown.textContent = emailInput.value.trim();
+  const title = document.getElementById('lgTitulo');
+  if (title) title.textContent = senha ? 'Digite sua senha' : 'Boas-vindas ao BOOK TASK';
+  const submit = loginForm.querySelector('button[type="submit"]');
+  if (submit) submit.textContent = senha ? 'Entrar' : 'Continuar';
+  const mensagem = document.getElementById('mensagem');
+  if (mensagem) mensagem.textContent = '';
+  if (focus) (senha ? passwordInput : emailInput).focus();
+}
 async function entrar(event) {
   event.preventDefault();
   const mensagem = document.getElementById('mensagem');
+  // Etapa do e-mail: confere o e-mail e mostra a senha. Se o navegador já preencheu a senha,
+  // entra direto (preenchimento automático e gerenciador de senhas).
+  if (loginForm?.dataset && loginForm.dataset.step !== 'senha' && !passwordInput.value) {
+    if (emailInput.checkValidity && !emailInput.checkValidity()) {
+      emailInput.reportValidity();
+      return;
+    }
+    passo('senha');
+    return;
+  }
   const button = event.target.querySelector('button[type="submit"]');
   if (button.disabled) return;
   button.disabled = true;
@@ -10,8 +51,8 @@ async function entrar(event) {
     const usuario = await BookAPI.request('/api/login', {
       method: 'POST',
       body: JSON.stringify({
-        login: document.getElementById('login').value.trim(),
-        senha: document.getElementById('senha').value,
+        login: emailInput.value.trim(),
+        senha: passwordInput.value,
       }),
     });
     if (usuario.mfaRequired || usuario.mfaEnrollRequired) {
@@ -36,9 +77,10 @@ if (location.protocol === 'file:') {
   document.getElementById('mensagem').textContent =
     'Abra pelo servidor: execute npm.cmd start na pasta do projeto e acesse http://127.0.0.1:3000. O arquivo HTML sozinho não conecta ao sistema.';
 }
+const trocar = document.getElementById('trocarEmail');
+if (trocar && 'onclick' in trocar) trocar.onclick = () => passo('email');
 // Keep the password manager field and submission flow intact.
 // O botão de mostrar senha já vem no HTML (não aparece depois da tela pronta); cria só se faltar.
-const passwordInput = document.getElementById('senha');
 let revealPassword = document.getElementById('mostrarSenha');
 if (!revealPassword?.setAttribute) {
   const passwordWrap = document.createElement('div');

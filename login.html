@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="/assets/brand.css?v=20261107-ready8" />
     <link rel="stylesheet" href="/assets/layout.css?v=20261107-ready8" />
     <link rel="stylesheet" href="/assets/mobile.css?v=20261107-ready8" />
-    <link rel="stylesheet" href="login.css?v=20261128-lg1" />
+    <link rel="stylesheet" href="login.css?v=20261128-lg2" />
     <script src="assets/accessibility.js?v=20261107-ready8" defer></script>
     <script src="assets/events.js?v=20261107-ready8" defer></script>
   </head>
@@ -27,41 +27,57 @@
             decoding="async"
           /><span aria-hidden="true">BOOK <span class="brand-task">TASK</span></span>
         </h1>
-        <form data-on-submit="entrar(event)">
-          <label for="login">E-mail</label>
-          <input
-            type="email"
-            id="login"
-            placeholder="seu@email.com"
-            maxlength="254"
-            autocomplete="username"
-            required
-          />
-          <label for="senha">Senha</label>
-          <div class="password-field">
+        <h2 id="lgTitulo" tabindex="-1">Boas-vindas ao BOOK TASK</h2>
+        <!-- Duas etapas como no protótipo: e-mail e Continuar; depois a senha com o e-mail e Trocar.
+             O campo de e-mail fica no formulário nas duas etapas (escondido na segunda) para o
+             gerenciador de senhas e o preenchimento automático continuarem funcionando. -->
+        <form data-on-submit="entrar(event)" data-step="email" aria-labelledby="lgTitulo">
+          <div class="lg-email">
+            <label for="login">E-mail</label>
             <input
-              type="password"
-              id="senha"
-              placeholder="Sua senha"
-              maxlength="100"
-              autocomplete="current-password"
+              type="email"
+              id="login"
+              placeholder="seu@email.com"
+              maxlength="254"
+              autocomplete="username"
               required
             />
-            <button
-              type="button"
-              class="password-reveal"
-              id="mostrarSenha"
-              aria-label="Mostrar senha"
-              aria-controls="senha"
-              aria-pressed="false"
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z" />
-                <circle cx="12" cy="12" r="3" />
-              </svg>
-            </button>
           </div>
-          <button type="submit">Entrar</button>
+          <div class="lg-step" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <circle cx="9" cy="8.2" r="3.7" />
+              <path d="M2.8 20a6.2 6.2 0 0 1 12.4 0" />
+              <path d="M15.6 4.8a3.7 3.7 0 0 1 0 6.9M18 14.3a6.2 6.2 0 0 1 3.2 5.7" />
+            </svg>
+            <span id="lgEmail"></span>
+            <button type="button" id="trocarEmail" aria-label="Trocar e-mail">Trocar</button>
+          </div>
+          <div class="lg-senha" hidden>
+            <label for="senha">Senha</label>
+            <div class="password-field">
+              <input
+                type="password"
+                id="senha"
+                placeholder="Sua senha"
+                maxlength="100"
+                autocomplete="current-password"
+              />
+              <button
+                type="button"
+                class="password-reveal"
+                id="mostrarSenha"
+                aria-label="Mostrar senha"
+                aria-controls="senha"
+                aria-pressed="false"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+              </button>
+            </div>
+          </div>
+          <button type="submit">Continuar</button>
         </form>
         <button type="button" class="account-recovery">Esqueci minha senha</button>
         <p id="mensagem" role="status" aria-live="polite"></p>
@@ -98,6 +114,6 @@
     >
     <script src="assets/api.js?v=20261107-ready8"></script>
     <script src="assets/auth.js?v=20261107-ready8"></script>
-    <script src="login.js?v=20261107-ready8"></script>
+    <script src="login.js?v=20261128-lg2"></script>
   </body>
 </html>

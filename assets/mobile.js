@@ -76,7 +76,24 @@ window.BookMobile = (() => {
         profileDialog.close();
         document.querySelector('button[data-on-click="sair()"]')?.click();
       });
-    profileDialog.append(title, person, email, close, logout);
+    // Links legais (o antigo rodapé do portal) ficam no menu da conta.
+    const legal = document.createElement('nav');
+    legal.className = 'mobile-account-legal';
+    legal.setAttribute('aria-label', 'Privacidade e termos');
+    for (const [path, text] of [
+      ['privacidade', 'Privacidade'],
+      ['termos', 'Termos'],
+      ['cookies', 'Cookies'],
+      ['reembolso', 'Reembolso'],
+      ['lgpd', 'Direitos LGPD'],
+      ['empresa', 'Empresa'],
+    ]) {
+      const link = document.createElement('a');
+      link.href = '/legal/' + path;
+      link.textContent = text;
+      legal.append(link);
+    }
+    profileDialog.append(title, person, email, close, logout, legal);
     document.body.append(profileDialog);
     avatar.onclick = () => profileDialog.showModal();
     node.append(avatar);

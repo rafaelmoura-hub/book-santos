@@ -63,12 +63,77 @@ body.lg-page .login-box h2 {
   line-height: 1.25;
   text-align: left;
 }
+body.lg-page .login-box h2:focus {
+  outline: 0;
+}
 body.lg-page .login-box form {
   display: grid;
   margin: 0;
   padding: 0;
   border: 0;
   background: none;
+}
+/* Etapa da senha: o e-mail continua no formulário (gerenciador de senhas), mas some da vista. */
+body.lg-page .login-box .lg-oculto {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* E-mail escolhido, com Trocar (como no protótipo). */
+body.lg-page .login-box .lg-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  height: 28px;
+  min-width: 0;
+  margin: -12px 0 18px;
+  color: var(--n900);
+  font-size: 14px;
+  line-height: 20px;
+}
+/* Sem pulo ao trocar de etapa: na etapa do e-mail, o espaço da linha do e-mail (28 - 12 + 18 px)
+   fica reservado no pé do quadro, onde não aparece. Assim o título não sai do lugar. */
+body.lg-page .login-box:has(form[data-step='email']) {
+  padding-bottom: 34px;
+}
+body.lg-page .login-box .lg-step[hidden] {
+  display: none;
+}
+body.lg-page .login-box .lg-step svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+body.lg-page .login-box .lg-step span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+body.lg-page .login-box .lg-step button {
+  flex: none;
+  min-height: 0;
+  margin: 0;
+  padding: 4px 2px;
+  border: 0;
+  background: none;
+  color: var(--brand-link);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+body.lg-page .login-box .lg-step button:hover {
+  text-decoration: underline;
 }
 body.lg-page .login-box label {
   display: block;
@@ -345,4 +410,15 @@ html[data-theme='dark'] .lg-mk .lg-mk-r {
   body.lg-page :focus-visible {
     outline: 3px solid Highlight;
   }
+}
+
+/* O título das etapas não aparece na tela (pedido do Arthur): fica só para leitor de tela. */
+body.lg-page #lgTitulo {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
