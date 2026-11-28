@@ -205,7 +205,7 @@ window.BookAccount = (() => {
     button(node, 'Fechar', () => node.close());
   }
   function init() {
-    if (document.body.classList.contains('login-page')) {
+    if (document.body.classList.contains('lg-page')) {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'account-recovery';

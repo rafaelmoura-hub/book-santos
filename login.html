@@ -6,72 +6,75 @@
     <title>BOOK TASK | Login</title>
     <script src="/assets/theme.js?v=20261107-ready8"></script>
     <link rel="icon" href="/assets/book-task-logo.png" type="image/png" />
-    <link rel="stylesheet" href="login.css?v=20261107-ready8" />
     <link rel="stylesheet" href="/assets/brand.css?v=20261107-ready8" />
     <link rel="stylesheet" href="/assets/layout.css?v=20261107-ready8" />
     <link rel="stylesheet" href="/assets/mobile.css?v=20261107-ready8" />
+    <link rel="stylesheet" href="login.css?v=20261128-lg1" />
     <script src="assets/accessibility.js?v=20261107-ready8" defer></script>
     <script src="assets/events.js?v=20261107-ready8" defer></script>
   </head>
-  <body class="login-page">
-    <aside class="login-brand-panel" aria-label="BOOK TASK">
-      <div class="login-brand-copy">
-        <p class="login-brand-name">BOOK <span class="brand-task">TASK</span></p>
-        <p>Gestão operacional dos seus imóveis.<br />Mais organização para o dia a dia.</p>
+  <body class="lg-page">
+    <div class="lg-l">
+      <main class="login-box">
+        <h1 class="lg-brand">
+          <img
+            class="brand-logo"
+            src="/assets/book-task-logo.png"
+            width="128"
+            height="128"
+            alt="BOOK TASK"
+            decoding="async"
+          /><span aria-hidden="true">BOOK <span class="brand-task">TASK</span></span>
+        </h1>
+        <h2>Boas-vindas ao BOOK TASK</h2>
+        <form data-on-submit="entrar(event)">
+          <label for="login">E-mail</label>
+          <input
+            type="email"
+            id="login"
+            placeholder="seu@email.com"
+            maxlength="254"
+            autocomplete="username"
+            required
+          />
+          <label for="senha">Senha</label>
+          <input
+            type="password"
+            id="senha"
+            placeholder="Sua senha"
+            maxlength="100"
+            autocomplete="current-password"
+            required
+          />
+          <button type="submit">Entrar</button>
+        </form>
+        <p id="mensagem" role="status" aria-live="polite"></p>
+      </main>
+      <footer class="legal-footer">
+        <nav aria-label="Privacidade e condições de uso">
+          <a href="/legal/privacidade">Privacidade</a><a href="/legal/termos">Termos</a
+          ><a href="/legal/cookies">Cookies</a><a href="/legal/reembolso">Reembolso</a
+          ><a href="/legal/lgpd">Direitos LGPD</a><a href="/legal/empresa">Empresa</a>
+        </nav>
+        <p>
+          Usamos recursos necessários para acesso e funcionamento. Sem rastreadores publicitários
+          nesta versão.
+        </p>
+      </footer>
+    </div>
+    <aside class="lg-r" aria-hidden="true">
+      <div class="lg-pv">
+        <div class="lg-c lg-c1">
+          <b>Novo</b><i class="lg-k lg-late"></i><i class="lg-k lg-warn"></i>
+        </div>
+        <div class="lg-c lg-c2">
+          <b>Andamento</b><i class="lg-k lg-late"></i><i class="lg-k"></i
+          ><i class="lg-k lg-warn"></i>
+        </div>
+        <div class="lg-c lg-c3"><b>Finalizado</b><i class="lg-k lg-ok"></i></div>
       </div>
-      <img class="login-skyline" src="/assets/login-skyline.svg" alt="" width="600" height="440" />
+      <p>A operação dos seus imóveis, num quadro só.</p>
     </aside>
-    <main class="login-box">
-      <h1 class="brand-heading">
-        <img
-          class="brand-logo"
-          src="/assets/book-task-logo.png"
-          width="128"
-          height="128"
-          alt="BOOK TASK — Gestão Operacional"
-          decoding="async"
-        />
-      </h1>
-      <h2>
-        <span class="login-title-desktop">Bem-vindo ao BOOK TASK</span
-        ><span class="login-title-mobile">Entrar no BOOK TASK</span>
-      </h2>
-      <p>
-        <span class="login-title-desktop">Acesse sua operação.</span
-        ><span class="login-title-mobile">Acesse sua conta</span>
-      </p>
-      <form data-on-submit="entrar(event)">
-        <label for="login"
-          ><svg class="login-field-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M3 5h18v14H3ZM3 5l9 8 9-8" /></svg
-          >E-mail</label
-        >
-        <input
-          type="email"
-          id="login"
-          aria-label="E-mail"
-          placeholder="seu@email.com"
-          maxlength="254"
-          autocomplete="username"
-          required
-        />
-        <label for="senha"
-          ><svg class="login-field-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M5 10h14v11H5ZM8 10V6a4 4 0 0 1 8 0v4" /></svg
-          >Senha</label
-        >
-        <input
-          type="password"
-          id="senha"
-          placeholder="Sua senha"
-          maxlength="100"
-          autocomplete="current-password"
-          required
-        />
-        <button type="submit">Entrar</button>
-      </form>
-      <p id="mensagem" role="status" aria-live="polite"></p>
-    </main>
     <noscript
       >Ative o JavaScript para entrar. Os documentos de
       <a href="/legal/privacidade">privacidade</a> estão disponíveis sem JavaScript.</noscript

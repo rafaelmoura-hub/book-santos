@@ -1018,6 +1018,32 @@ async function main() {
     });
     await wait("location.origin === '" + base + "' && document.readyState === 'complete'");
     await capture('login-desktop');
+    // Notebook com janela baixa: o login cabe sem rolagem e nada fica por cima de nada.
+    for (const [width, height] of [
+      [1280, 560],
+      [1366, 657],
+      [1024, 600],
+    ]) {
+      await send('Emulation.setDeviceMetricsOverride', {
+        width,
+        height,
+        deviceScaleFactor: 1,
+        mobile: false,
+      });
+      await evaluate(
+        "(()=>{const d=document.documentElement;if(d.scrollHeight>innerHeight+1||d.scrollWidth>innerWidth+1)throw Error('Login com rolagem em " +
+          width +
+          'x' +
+          height +
+          ": '+d.scrollWidth+'x'+d.scrollHeight);const r=document.querySelector('.account-recovery').getBoundingClientRect(),f=document.querySelector('.legal-footer').getBoundingClientRect();if(r.bottom>f.top)throw Error('Esqueci minha senha por cima do rodape');})()",
+      );
+    }
+    await send('Emulation.setDeviceMetricsOverride', {
+      width: 1440,
+      height: 1000,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
     await evaluate(
       "document.querySelector('.account-recovery').click();const fields=document.querySelectorAll('.account-dialog input');fields[0].value='recover@example.com';document.querySelector('.account-dialog form button').click()",
     );
@@ -1056,7 +1082,7 @@ async function main() {
       mobile: false,
     });
     await wait(
-      "!!document.getElementById('themeToggle') && document.querySelector('.brand-logo').naturalWidth===256 && document.querySelector('.brand-heading').textContent.trim()==='' ",
+      "!!document.getElementById('themeToggle') && document.querySelector('.brand-logo').naturalWidth===256 && document.querySelector('.lg-brand').textContent.trim()==='BOOK TASK' ",
     );
     await evaluate("document.getElementById('themeToggle').click()");
     await wait("document.documentElement.dataset.theme==='dark'");
