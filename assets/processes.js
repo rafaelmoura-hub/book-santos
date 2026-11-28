@@ -248,7 +248,7 @@
   const urgencyLabel = (value) =>
     ({ Normal: 'Baixa', Alta: 'Média', Urgente: 'Alta' })[value] || 'Baixa';
   const urgencyBadge = (value) =>
-    ({ Normal: '🟢⚠️ Baixa', Alta: '🟡⚠️ Média', Urgente: '🔴⚠️ Alta' })[value] || 'Não informada';
+    ({ Normal: 'Baixa', Alta: 'Média', Urgente: 'Alta' })[value] || 'Não informada';
   function deadlineState(
     data,
     today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date()),

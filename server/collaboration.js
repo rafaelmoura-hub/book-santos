@@ -1,6 +1,9 @@
 const { uuid } = require('./workspace');
 const { hotels } = require('../assets/catalog');
 const fail = (message) => Object.assign(new Error(message), { status: 400 });
+// Categoria e Origem do feedback (migração 46, decisão R5): opcionais aqui; o Grau continua.
+const FEEDBACK_CATEGORIES = ['Reclamação', 'Elogio', 'Sugestão'];
+const FEEDBACK_CHANNELS = ['Airbnb', 'Site', 'WhatsApp', 'Instagram', 'E-mail'];
 function validateCollaboration(kind, input, hotelsAllowed = hotels) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw fail('Dados inválidos.');
   if (kind === 'evaluations') {
@@ -62,6 +65,13 @@ function validateCollaboration(kind, input, hotelsAllowed = hotels) {
     )
   )
     throw fail('Preencha assunto, condomínio, apartamento e grau do feedback.');
+  if (
+    (d.categoria !== undefined &&
+      d.categoria !== '' &&
+      !FEEDBACK_CATEGORIES.includes(d.categoria)) ||
+    (d.origem !== undefined && d.origem !== '' && !FEEDBACK_CHANNELS.includes(d.origem))
+  )
+    throw fail('Categoria ou origem do feedback inválida.');
   return {
     id: input.id,
     version: input.version,
@@ -72,7 +82,9 @@ function validateCollaboration(kind, input, hotelsAllowed = hotels) {
       grau: d.grau,
       observacoes: d.observacoes,
       anexos: d.anexos.map((a) => ({ nome: a.nome, dados: a.dados })),
+      ...(d.categoria ? { categoria: d.categoria } : {}),
+      ...(d.origem ? { origem: d.origem } : {}),
     },
   };
 }
-module.exports = { validateCollaboration };
+module.exports = { validateCollaboration, FEEDBACK_CATEGORIES, FEEDBACK_CHANNELS };

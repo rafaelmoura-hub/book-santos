@@ -1,0 +1,1163 @@
+/* Quadro comum dos processos (adm/quadro.js e adm/processos.js), no desenho do protótipo aprovado:
+   colunas por fase, cartões, Lista, Painéis, ferramentas do topo (Kanban / Lista / Painéis, Buscar,
+   Filtrar e criar), card aberto, formulário de criar e comentários. As regras do quadro dos cards
+   (#listaOS, em layout.css e mobile.css) valem igual aqui para qualquer .kb-host. */
+
+/* ---------- quadro (qualquer processo) ---------- */
+body[data-screen='admin.js'] .kb-host {
+  margin-top: 4px;
+}
+.kb-host .kb-tabs {
+  display: none;
+}
+.kb-host .kb-board {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  overflow-x: auto;
+  padding-bottom: 12px;
+  scrollbar-width: thin;
+}
+.kb-host .kb-board > .kb-phase {
+  flex: 0 1 264px;
+  min-width: 200px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.kb-host .kb-ph {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 2px 6px;
+  border-bottom: 3px solid var(--pc, var(--n500));
+}
+.kb-host .kb-ph h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--texto);
+}
+.kb-host .kb-ph span {
+  display: inline-block;
+  min-width: 2ch;
+  text-align: right;
+  color: var(--suave);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.kb-host .kb-empty,
+.kb-host > .kb-empty {
+  margin: 0;
+  padding: 14px 10px;
+  border: 1px dashed var(--n500);
+  border-radius: var(--r);
+  color: var(--suave);
+  font-size: 12px;
+  text-align: center;
+}
+.kb-host .kb-phase:has(.kb-slot) > .kb-empty {
+  display: none;
+}
+.kb-host .kb-phase.kb-off {
+  border-radius: var(--r);
+  background: var(--n300);
+  outline: 1.5px dashed var(--n700);
+  outline-offset: 4px;
+}
+.kb-host .kb-phase.kb-ok.kb-over {
+  border-radius: var(--r);
+  background: var(--brand-soft);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .kb-host .kb-ph span.kb-inc {
+    animation: kb-cnt-inc 1s cubic-bezier(0, 0, 0.2, 1);
+  }
+  .kb-host .kb-ph span.kb-dec {
+    animation: kb-cnt-dec 1s cubic-bezier(0, 0, 0.2, 1);
+  }
+}
+/* Faixa do cartão: urgência (Alta vermelho, Média laranja, Baixa cinza) ou o tom do processo
+   (Elogio verde, Sugestão azul, Virou card verde, Fechado apagado). */
+.kb-card[data-tone='red'] {
+  --cl: var(--red);
+}
+.kb-card[data-tone='green'] {
+  --cl: var(--ok);
+}
+.kb-card[data-tone='blue'] {
+  --cl: var(--brand);
+}
+.kb-card[data-tone='mute'],
+.kb-card.kb-done[data-tone='mute'] {
+  --cl: var(--n700);
+}
+.pq-lb {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 1px 6px;
+  border-radius: var(--r);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pq-lb.red {
+  color: var(--red);
+  background: var(--red-bg);
+}
+.pq-lb.orange {
+  color: var(--orange);
+  background: var(--orange-bg);
+}
+.pq-lb.yellow {
+  color: var(--yellow);
+  background: var(--yellow-bg);
+}
+.pq-lb.gray {
+  color: var(--n900);
+  background: var(--gray-bg);
+}
+.pq-lb.green {
+  color: var(--green);
+  background: var(--green-bg);
+}
+.pq-lb.blue {
+  color: var(--brand-ink);
+  background: var(--brand-soft);
+}
+.kb-host .kb-pill {
+  background: color-mix(in srgb, var(--pc, var(--n700)) 14%, transparent);
+  color: var(--texto);
+}
+.pq-board-host[hidden],
+.pq-topo-pecas[hidden] {
+  display: none !important;
+}
+/* Aviso de sucesso ("Movido para Fechado", "Chamado criado."); o vermelho fica para o erro. */
+.kb-notice.pq-ok {
+  color: var(--green);
+}
+.pq-resumo {
+  margin: 0 0 8px;
+  color: var(--suave);
+  font-size: 12px;
+}
+.pq-resumo:empty {
+  display: none;
+}
+/* "Nenhum card com essa busca ou filtro" + Limpar, como no protótipo. */
+.pq-none {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0 0 12px;
+  padding: 12px;
+  border: 1px dashed var(--n500);
+  border-radius: var(--r);
+  background: var(--surface);
+  color: var(--n900);
+}
+
+/* ---------- botões ---------- */
+body[data-screen='admin.js'] .pq-btn {
+  box-sizing: border-box;
+  height: 34px;
+  min-height: 0;
+  margin: 0;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid var(--n400);
+  border-radius: var(--r);
+  background: var(--n100);
+  color: var(--n1000);
+  box-shadow: none;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transform: none;
+}
+body[data-screen='admin.js'] .pq-btn:hover {
+  background: var(--n200);
+  transform: none;
+}
+body[data-screen='admin.js'] .pq-btn.pq-primary {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: #fff;
+}
+body[data-screen='admin.js'] .pq-btn.pq-primary:hover {
+  background: var(--brand-h);
+}
+body[data-screen='admin.js'] .pq-btn.pq-icon {
+  width: 34px;
+  padding: 0;
+}
+.book-icon.pq-ico {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+/* ---------- topo: Kanban / Lista / Painéis, Buscar, Filtrar e criar ---------- */
+.casca-slot > .pq-tools {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+}
+.pq-tools .pq-views {
+  display: flex;
+  align-self: stretch;
+  margin-left: 4px;
+}
+body[data-screen='admin.js'] > header .pq-views button {
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--n900);
+  box-shadow: none;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  transform: none;
+}
+body[data-screen='admin.js'] > header .pq-views button:hover {
+  color: var(--n1000);
+  background: transparent;
+}
+body[data-screen='admin.js'] > header .pq-views button[aria-pressed='true'] {
+  color: var(--n1000);
+  border-bottom-color: var(--n1000);
+  font-weight: 600;
+}
+.pq-tools .pq-grow {
+  flex: 1;
+}
+.pq-search {
+  box-sizing: border-box;
+  height: 34px;
+  width: 220px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border: 1px solid var(--n400);
+  border-radius: var(--r);
+  background: var(--n100);
+  color: var(--n700);
+  cursor: text;
+}
+.pq-search:focus-within {
+  border-color: var(--brand);
+}
+body[data-screen='admin.js'] .pq-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--n1000);
+  font-size: 13px;
+}
+body[data-screen='admin.js'] .pq-search input:focus {
+  box-shadow: none;
+}
+.pq-search input::placeholder,
+.pq-in::placeholder {
+  color: var(--n900);
+}
+body[data-screen='admin.js'] > header .pq-search .pq-search-close,
+body[data-screen='admin.js'] > header .pq-lupa {
+  display: none;
+}
+body[data-screen='admin.js'] > header .pq-btn.kb-on {
+  border-color: var(--brand);
+  color: var(--brand-ink);
+}
+.pq-btn .kb-badge {
+  margin-left: 2px;
+}
+.pq-sub {
+  margin: 0 0 12px;
+}
+.pq-sub[hidden] {
+  display: none;
+}
+
+/* ---------- Filtrar (Urgência e Só vencidos) ---------- */
+.pq-pop {
+  position: fixed;
+  z-index: 70;
+  box-sizing: border-box;
+  width: 260px;
+  padding: 14px;
+  background: var(--n100);
+  border: 1px solid var(--n400);
+  border-radius: 6px;
+  box-shadow: 0 12px 32px rgba(16, 24, 32, 0.14);
+}
+.pq-pop h4 {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--n900);
+}
+.pq-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-bottom: 12px;
+}
+body[data-screen='admin.js'] .pq-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  margin: 0;
+  color: var(--n1000);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+body[data-screen='admin.js'] .pq-check input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--brand);
+}
+.pq-acts {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+/* ---------- card aberto (janela central do protótipo) ---------- */
+body[data-screen='admin.js'] dialog.pq-card,
+body[data-screen='admin.js'] dialog.pq-folha {
+  box-sizing: border-box;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--n1000);
+  overflow: visible;
+}
+dialog.pq-card::backdrop,
+dialog.pq-folha::backdrop {
+  background: var(--scrim, rgba(16, 24, 32, 0.35));
+}
+dialog.pq-card[open] {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.pq-card .pq-sheet {
+  position: absolute;
+  top: 4vh;
+  left: 50%;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  width: min(980px, calc(100vw - 32px));
+  max-height: 92vh;
+  overflow: auto;
+  background: var(--n100);
+  border-radius: 8px;
+  box-shadow: var(--sh2);
+}
+@media (prefers-reduced-motion: no-preference) {
+  dialog.pq-card[open] .pq-sheet {
+    animation: pq-in 0.25s cubic-bezier(0.2, 0.9, 0.25, 1);
+  }
+  dialog.pq-folha[open] .pq-sheet {
+    animation: pq-folha 0.3s cubic-bezier(0.2, 0.9, 0.25, 1);
+  }
+}
+@keyframes pq-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 12px) scale(0.985);
+  }
+}
+@keyframes pq-folha {
+  from {
+    transform: translateX(100%);
+  }
+}
+.pq-dh {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 18px 22px 14px;
+  border-bottom: 1px solid var(--n400);
+}
+.pq-dh .pq-t {
+  flex: 1;
+  min-width: 0;
+}
+.pq-dh small {
+  color: var(--n900);
+}
+body[data-screen='admin.js'] .pq-dh h2 {
+  margin: 2px 0 6px;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.pq-crumb {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--n900);
+  font-size: 12px;
+}
+.pq-crumb b {
+  color: var(--n1000);
+  font-weight: 600;
+}
+.pq-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  color: var(--n900);
+}
+.pq-meta > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.pq-late,
+.pq-meta .pq-late {
+  color: var(--late);
+  font-weight: 600;
+}
+.pq-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+}
+.pq-l {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding: 16px 22px 22px;
+  min-width: 0;
+}
+.pq-r {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  padding: 16px 18px;
+  background: var(--n200);
+  border-left: 1px solid var(--n400);
+  min-width: 0;
+}
+.pq-cmf,
+.pq-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 14px;
+}
+.pq-f {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+}
+.pq-f.full,
+.pq-form .full {
+  grid-column: 1 / -1;
+}
+body[data-screen='admin.js'] .pq-f > label {
+  margin: 0;
+  color: var(--n900);
+  font-size: 12px;
+  font-weight: 600;
+}
+.pq-f label i {
+  color: var(--late);
+  font-style: normal;
+}
+.pq-opt {
+  color: var(--n900);
+  font-weight: 500;
+}
+body[data-screen='admin.js'] .pq-in {
+  box-sizing: border-box;
+  width: 100%;
+  height: 38px;
+  min-height: 0;
+  margin: 0;
+  padding: 0 10px;
+  border: 1px solid var(--n500);
+  border-radius: var(--r);
+  background: var(--n100);
+  color: var(--n1000);
+  font-size: 13px;
+  outline: 0;
+}
+body[data-screen='admin.js'] textarea.pq-in {
+  height: auto;
+  min-height: 64px;
+  padding: 8px 10px;
+  resize: vertical;
+  line-height: 1.45;
+}
+body[data-screen='admin.js'] .pq-in:focus {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+body[data-screen='admin.js'] .pq-in:disabled {
+  background: var(--n200);
+  color: var(--n900);
+}
+body[data-screen='admin.js'] .pq-in.pq-file {
+  height: auto;
+  padding: 7px 10px;
+}
+.pq-ro {
+  display: flex;
+  align-items: center;
+  background: var(--n200);
+  color: var(--n1000);
+}
+body[data-screen='admin.js'] .pq-ro.pq-texto {
+  height: auto;
+  min-height: 38px;
+  padding: 9px 10px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+.pq-money {
+  position: relative;
+}
+.pq-money > span {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--n900);
+  pointer-events: none;
+}
+body[data-screen='admin.js'] .pq-money .pq-in {
+  padding-left: 34px;
+}
+.pq-err {
+  margin: 0;
+  color: var(--late);
+  font-size: 12px;
+  font-weight: 500;
+}
+.pq-err[hidden] {
+  display: none;
+}
+.pq-f.pq-bad .pq-in,
+.pq-in.pq-bad {
+  border-color: var(--late);
+}
+.pq-hint {
+  display: block;
+  color: var(--n900);
+  font-size: 11px;
+}
+.pq-muted {
+  margin: 0;
+  color: var(--n900);
+  font-size: 12px;
+}
+.pq-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pq-thumb {
+  width: 72px;
+  height: 54px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--n400);
+  border-radius: var(--r);
+  background: var(--n200);
+  color: var(--n900);
+  font-size: 11px;
+  text-align: center;
+  text-decoration: none;
+}
+.pq-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.pq-thumb.pq-doc {
+  padding: 4px;
+  overflow-wrap: anywhere;
+}
+.pq-checklist {
+  display: grid;
+  gap: 6px;
+}
+.pq-checklist details {
+  border: 1px solid var(--n400);
+  border-radius: var(--r);
+  background: var(--n100);
+}
+.pq-checklist summary {
+  padding: 8px 10px;
+  cursor: pointer;
+}
+.pq-checklist ul {
+  margin: 0;
+  padding: 0 10px 8px;
+  list-style: none;
+}
+.pq-checklist li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+  border-top: 1px solid var(--n300);
+  font-size: 12px;
+}
+/* Etapas clicáveis, Mover para a próxima, Outra fase e ações. */
+.pq-mvbox {
+  display: grid;
+  gap: 10px;
+}
+.pq-stp {
+  display: flex;
+  gap: 4px;
+  margin: 0 0 4px;
+  padding: 0;
+  list-style: none;
+}
+/* Cada etapa ocupa o espaço do nome ("Caixa de entrada" é maior que "Fazendo"). */
+.pq-stp li {
+  flex: 1 1 auto;
+}
+body[data-screen='admin.js'] .pq-stp button {
+  position: relative;
+  width: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 14px 0 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--n900);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  transform: none;
+  opacity: 1;
+}
+.pq-stp button::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 4px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--n400);
+  transition: background 0.2s;
+}
+.pq-stp li.done button::before {
+  background: var(--ok);
+}
+body[data-screen='admin.js'] .pq-stp li.cur button {
+  color: var(--n1000);
+  font-weight: 600;
+  cursor: default;
+}
+.pq-stp li.cur button::before {
+  background: var(--brand);
+}
+.pq-stp button:not([disabled]):hover::before {
+  background: var(--n700);
+}
+body[data-screen='admin.js'] .pq-stp button:disabled {
+  cursor: default;
+}
+body[data-screen='admin.js'] .pq-btn.pq-mvgo {
+  width: 100%;
+  height: 40px;
+  justify-content: space-between;
+}
+body[data-screen='admin.js'] .pq-mvother {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 0;
+  margin: 0;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--n900);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transform: none;
+}
+body[data-screen='admin.js'] .pq-mvother:hover {
+  color: var(--brand);
+  background: none;
+}
+.pq-mvlist {
+  display: grid;
+  overflow: hidden;
+  border: 1px solid var(--n400);
+  border-radius: var(--r);
+  background: var(--n100);
+}
+.pq-mvlist[hidden] {
+  display: none;
+}
+body[data-screen='admin.js'] .pq-mvlist button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  min-height: 0;
+  margin: 0;
+  padding: 0 10px;
+  border: 0;
+  border-top: 1px solid var(--n300);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--n1000);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  transform: none;
+}
+body[data-screen='admin.js'] .pq-mvlist button:first-child {
+  border-top: 0;
+}
+body[data-screen='admin.js'] .pq-mvlist button:hover {
+  background: var(--n200);
+}
+.pq-mvlist i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+.pq-acoes {
+  display: grid;
+  gap: 8px;
+}
+body[data-screen='admin.js'] .pq-acoes .pq-btn {
+  width: 100%;
+  height: 36px;
+}
+/* Comentários: Enter envia, Shift+Enter quebra a linha. */
+.pq-coms h4 {
+  margin: 0 0 8px;
+  color: var(--n900);
+  font-size: 12px;
+  font-weight: 600;
+}
+.pq-cmts {
+  display: grid;
+  gap: 6px;
+  max-height: 280px;
+  overflow: auto;
+}
+.pq-cmt {
+  padding: 8px 10px;
+  border: 1px solid var(--n400);
+  border-radius: var(--r);
+  background: var(--n100);
+}
+.pq-cmt b {
+  font-size: 12px;
+}
+.pq-cmt small {
+  margin-left: 6px;
+  color: var(--n900);
+  font-size: 11px;
+}
+.pq-cmt p {
+  margin: 2px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.pq-cmt.pq-new {
+  border-color: #a8c9ff;
+}
+body[data-screen='admin.js'] .pq-ta {
+  margin-top: 6px;
+}
+
+/* ---------- formulário de criar (gaveta da direita) ---------- */
+dialog.pq-folha[open] {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.pq-folha .pq-sheet {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  box-sizing: border-box;
+  width: min(440px, 100%);
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  background: var(--n100);
+  box-shadow: var(--sh2);
+}
+.pq-folha .pq-dh {
+  padding: 16px 18px;
+}
+.pq-folha .pq-form {
+  padding: 16px 18px;
+  align-content: start;
+}
+.pq-folha .pq-acts {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+/* ---------- painéis ---------- */
+.pq-panels {
+  display: grid;
+  gap: 12px;
+}
+.pq-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pq-bar .pq-grow {
+  flex: 1;
+}
+body[data-screen='admin.js'] a.pq-btn {
+  text-decoration: none;
+}
+.kb-table .kb-av {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--n300);
+  color: var(--n900);
+  font-size: 10px;
+  font-weight: 700;
+}
+.pq-sel {
+  display: inline-flex;
+  align-items: center;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--n400);
+  border-radius: var(--r);
+  background: var(--n100);
+  font-weight: 600;
+}
+.pq-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.pq-panel {
+  padding: 16px;
+  border: 1px solid var(--n400);
+  border-radius: var(--r);
+  background: var(--n100);
+}
+body[data-screen='admin.js'] .pq-panel h2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 12px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.pq-hbars {
+  display: grid;
+  gap: 10px;
+}
+.pq-hb {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr) 48px;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+.pq-hb i {
+  display: block;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--c);
+}
+.pq-hb em {
+  font-style: normal;
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- celular ---------- */
+@media (max-width: 760px) {
+  /* Como no protótipo: Kanban / Lista / Painéis e a busca larga saem; lupa e filtro viram ícones. */
+  .pq-tools .pq-views {
+    display: none;
+  }
+  body[data-screen='admin.js'] > header .pq-lupa {
+    display: inline-flex;
+  }
+  .pq-tools .pq-search {
+    display: none;
+  }
+  .pq-tools.pq-busca-aberta .pq-search {
+    position: fixed;
+    top: 56px;
+    left: 0;
+    right: 0;
+    z-index: 33;
+    display: flex;
+    width: auto;
+    height: 56px;
+    padding: 8px 12px;
+    border: 0;
+    border-bottom: 1px solid var(--n400);
+    border-radius: 0;
+  }
+  body[data-screen='admin.js'] > header .pq-tools.pq-busca-aberta .pq-search .pq-search-close {
+    display: inline-flex;
+  }
+  body[data-screen='admin.js'] .pq-search input {
+    font-size: 16px;
+  }
+  body[data-screen='admin.js'] > header .pq-tools .pq-btn {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    position: relative;
+  }
+  body[data-screen='admin.js'] > header .pq-tools .pq-btn > span {
+    display: none;
+  }
+  .pq-tools .pq-btn .kb-badge {
+    position: absolute;
+    top: 2px;
+    right: 0;
+    min-width: 16px;
+    height: 16px;
+    font-size: 10px;
+  }
+  .pq-tools {
+    gap: 2px;
+  }
+  /* Quadro: uma fase por tela, abas com contador e deslizar (igual ao #listaOS). */
+  body[data-screen='admin.js'] .kb-host .kb-tabs {
+    position: relative;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    background: var(--surface);
+    border: 1px solid var(--borda);
+    border-radius: var(--r) var(--r) 0 0;
+  }
+  body[data-screen='admin.js'] .kb-host .kb-tabs button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    min-width: 0;
+    min-height: 52px;
+    margin: 0;
+    padding: 4px 2px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    background: transparent;
+    color: var(--suave);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.2;
+    text-align: center;
+  }
+  body[data-screen='admin.js'] .kb-host .kb-tabs button b {
+    color: var(--texto);
+    font-size: 16px;
+    font-weight: 700;
+  }
+  body[data-screen='admin.js'] .kb-host .kb-tabs button.on {
+    color: var(--texto);
+    font-weight: 600;
+  }
+  .kb-host .kb-ind {
+    display: block;
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: calc(100% / var(--n, 4));
+    height: 2px;
+    background: var(--texto);
+    will-change: transform;
+  }
+  .kb-host .kb-board {
+    gap: 0;
+    align-items: stretch;
+    padding: 0;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .kb-host .kb-board::-webkit-scrollbar {
+    display: none;
+  }
+  .kb-host .kb-board > .kb-phase {
+    flex: 0 0 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 10px 0 16px;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+  }
+  .kb-host .kb-ph {
+    display: none;
+  }
+  body[data-screen='admin.js'] .kb-host .kb-add {
+    display: none;
+  }
+  body[data-screen='admin.js'] .kb-host .kb-card {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 10px;
+    row-gap: 3px;
+    padding: 11px 12px;
+  }
+  .kb-host .kb-card .kb-lbls {
+    display: none;
+  }
+  .kb-host .kb-card .kb-title {
+    flex: 1 1 100%;
+    font-size: 14.5px;
+    line-height: 1.3;
+  }
+  .kb-host .kb-card .kb-apt {
+    font-size: 12.5px;
+  }
+  .kb-host .kb-card .kb-foot {
+    gap: 0;
+    font-size: 12.5px;
+  }
+  .kb-host .kb-card .kb-foot > span:not(:first-child) {
+    display: none;
+  }
+  .kb-host .kb-card .kb-foot > span:first-child::before {
+    content: '·';
+    margin: 0 8px 0 -2px;
+    color: var(--n700);
+  }
+  .kb-host .kb-card .kb-foot .kb-ico {
+    display: none;
+  }
+  /* Card aberto e formulário ocupam a tela inteira. */
+  .pq-card .pq-sheet {
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    border-radius: 0;
+    transform: none;
+  }
+  @keyframes pq-in {
+    from {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+  }
+  .pq-dh {
+    padding: 14px 16px 12px;
+  }
+  .pq-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pq-l {
+    padding: 14px 16px;
+  }
+  .pq-r {
+    padding: 14px 16px 24px;
+    border-left: 0;
+    border-top: 1px solid var(--n400);
+  }
+  .pq-cmf,
+  .pq-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  body[data-screen='admin.js'] .pq-in {
+    height: 44px;
+    font-size: 16px;
+  }
+  body[data-screen='admin.js'] .pq-btn.pq-icon {
+    width: 40px;
+    height: 40px;
+  }
+  .pq-folha .pq-acts .pq-btn,
+  .pq-pop .pq-acts .pq-btn {
+    flex: 1;
+    height: 44px;
+  }
+  .pq-pop {
+    left: 12px !important;
+    right: 12px;
+    width: auto;
+  }
+  body[data-screen='admin.js'] .pq-check {
+    min-height: 40px;
+  }
+  .pq-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pq-hb {
+    grid-template-columns: 96px minmax(0, 1fr) 40px;
+  }
+}

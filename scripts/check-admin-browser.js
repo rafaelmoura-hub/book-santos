@@ -55,7 +55,8 @@ async function main() {
     evaluationRows = [],
     processRows = new Map(),
     flowMetas = new Map(),
-    flowRows = [];
+    flowRows = [],
+    inspectionTasks = new Map();
   // A conversa do chamado tem id próprio (uuid), como book_support_tickets.
   const ticketUuid = (id) => '00000000-0000-4000-8000-' + String(id).padStart(12, '0').slice(-12);
   let notificationState = { chat: { count: 0 }, support: { count: 0 } },
@@ -342,13 +343,175 @@ async function main() {
         created_at: new Date().toISOString(),
       });
     },
+    // Quadros da migração 46 (chamados, vistorias, quebras e feedbacks), como no banco.
+    async boardPage(token, process, offset, filters) {
+      const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(
+        new Date(),
+      );
+      const comments = (source, id) =>
+        flowRows.filter(
+          (e) => e.source === source && e.record_id === String(id) && e.action === 'Comentário',
+        ).length;
+      let rows = [];
+      if (process === 'chamados')
+        rows = [...records.entries()]
+          .filter(([k]) => k.startsWith('chamados/'))
+          .map(([, r]) => {
+            const card = [...records.entries()].find(
+              ([k, o]) => k.startsWith('ordensServico/') && String(o.data.chamadoId) === r.id,
+            )?.[1];
+            return {
+              id: r.id,
+              hotel: r.data.hotel,
+              apartment: r.data.apartamento,
+              phase:
+                r.data.status === 'Fechado'
+                  ? 'Fechado'
+                  : card
+                    ? 'Virou card'
+                    : r.data.fase === 'Em análise'
+                      ? 'Em análise'
+                      : 'Novo',
+              urgency: r.data.prioridade || null,
+              due: null,
+              cardId: card?.id || null,
+              version: r.version,
+              comments: comments('chamados', r.id),
+              data: r.data,
+              title: r.data.assunto,
+            };
+          });
+      if (process === 'vistorias') {
+        const linked = new Set([...inspectionTasks.values()].map((t) => t.inspection_id));
+        rows = [
+          ...[...inspectionTasks.values()].map((t) => ({
+            id: t.id,
+            kind: 'tarefa',
+            source: 'inspectionTasks',
+            hotel: t.hotel,
+            apartment: t.apartment,
+            phase: t.phase,
+            title: t.titulo,
+            tipo: t.tipo,
+            due: t.prazo,
+            responsavel: t.responsavel,
+            inspectionId: t.inspection_id,
+            urgency: t.phase === 'Concluído' ? null : t.prazo <= today ? 'Urgente' : 'Normal',
+            version: t.version,
+            comments: comments('inspectionTasks', t.id),
+            data: { ...t, registro: records.get('vistorias/' + t.inspection_id)?.data || null },
+          })),
+          ...[...records.entries()]
+            .filter(([k, r]) => k.startsWith('vistorias/') && !linked.has(r.id))
+            .map(([, r]) => ({
+              id: r.id,
+              kind: 'registro',
+              source: 'vistorias',
+              hotel: r.data.hotel,
+              apartment: String(r.data.apartamento),
+              phase: 'Concluído',
+              title: 'Vistoria ' + String(r.data.tipo || 'registrada').toLowerCase(),
+              tipo: r.data.tipo,
+              due: r.data.data,
+              responsavel: r.data.responsavel,
+              inspectionId: r.id,
+              urgency: null,
+              version: r.version,
+              comments: comments('vistorias', r.id),
+              data: r.data,
+            })),
+        ];
+      }
+      if (process === 'danos')
+        rows = [...processRows.values()]
+          .filter((r) => r.kind === 'danos')
+          .map((r) => ({
+            ...r,
+            urgency: r.data.prioridade,
+            due: r.data.prazo || null,
+            comments: comments('process', r.id),
+            title: r.data.titulo,
+          }));
+      if (process === 'feedbacks')
+        rows = [...feedbackRows.values()].map((f) => {
+          const meta = flowMetas.get('feedbacks:' + f.id);
+          return {
+            id: f.id,
+            hotel: f.hotel,
+            apartment: f.data.apartamento,
+            phase: meta?.phase || 'Feedback',
+            urgency: { Crítico: 'Urgente', Razoável: 'Alta', Irrelevante: 'Normal' }[f.data.grau],
+            due: null,
+            category: f.data.categoria || null,
+            channel: f.data.origem || null,
+            serviceId: f.service_id || null,
+            version: f.version,
+            meta: meta?.data || null,
+            metaVersion: meta?.version || 0,
+            createdAt: f.created_at || new Date().toISOString(),
+            comments: comments('feedbacks', f.id),
+            data: f.data,
+            title: f.data.assunto,
+          };
+        });
+      const q = (filters.search || '').toLowerCase();
+      rows = rows.filter(
+        (r) =>
+          (!q ||
+            String(r.title || '')
+              .toLowerCase()
+              .includes(q) ||
+            String(r.apartment || '').includes(q)) &&
+          (!filters.phase || r.phase === filters.phase) &&
+          (!filters.urgency || filters.urgency.includes(r.urgency)) &&
+          (!filters.late ||
+            (r.due && r.due < today && !['Concluído', 'Arquivado', 'Fechado'].includes(r.phase))),
+      );
+      rows.sort((a, b) => String(b.id).localeCompare(String(a.id)));
+      return { rows: rows.slice(offset, offset + 50), total: rows.length };
+    },
+    async saveInspectionTask(token, input) {
+      const previous = inspectionTasks.get(input.id);
+      if ((previous?.version || 0) !== input.version) throw Error('Conflito de vistoria');
+      const row = {
+        ...(previous || { phase: 'Caixa de entrada', inspection_id: null }),
+        id: input.id,
+        hotel: input.data.hotel,
+        apartment: input.data.apartamento,
+        titulo: input.data.titulo,
+        tipo: input.data.tipo,
+        prazo: input.data.prazo,
+        responsavel: input.data.responsavel,
+        observacoes: input.data.observacoes,
+        version: input.version + 1,
+      };
+      inspectionTasks.set(input.id, row);
+      return row;
+    },
+    async moveInspectionTask(token, input) {
+      const row = inspectionTasks.get(input.id);
+      if (!row || row.version !== input.version) throw Error('Conflito de vistoria');
+      if (row.phase === 'Concluído') throw Error('Vistoria concluída não volta de fase.');
+      if (input.phase === 'Concluído' && !records.get('vistorias/' + input.inspection))
+        throw Object.assign(Error('Preencha o checklist da vistoria para concluir.'), {
+          status: 400,
+        });
+      Object.assign(row, {
+        phase: input.phase,
+        inspection_id: input.phase === 'Concluído' ? input.inspection : null,
+        version: row.version + 1,
+      });
+      return row;
+    },
     async flowDetails(token, source, id, before) {
       const row =
         source === 'process'
           ? processRows.get(id)
           : source === 'feedbacks'
             ? feedbackRows.get(id)
-            : records.get(source + '/' + id);
+            : source === 'inspectionTasks'
+              ? inspectionTasks.get(id)
+              : records.get(source + '/' + id);
       if (!row) throw Error('Registro não encontrado');
       return {
         record: row,
@@ -1546,7 +1709,9 @@ async function main() {
       const state = await evaluate(
         'JSON.stringify({url:location.href,ready:document.readyState,text:document.body?.innerText.slice(0,1200)})',
       );
-      throw new Error(`Tempo excedido: ${expression}\n${state}`);
+      throw new Error(
+        `Tempo excedido: ${expression}\n${state}${errors.length ? '\nErros da página: ' + errors.slice(-3).join(' | ') : ''}`,
+      );
     };
     const visualResults = [];
     const capture = async (name) => {
@@ -1728,7 +1893,7 @@ async function main() {
       "mostrarAba('chamados');mostrarAba('os');if(document.getElementById('visaoOS').getAnimations().some(a=>a.id==='book-tab-enter'))throw Error('Movimento reduzido ignorado')",
     );
     await evaluate(
-      "mostrarAba('os');document.querySelector('#visaoOS .acao-principal').focus();abrirFormularioOS()",
+      "mostrarAba('os');document.querySelector('[data-pq-create=\"os\"]').focus();abrirFormularioOS()",
     );
     await wait(
       "document.getElementById('osModal').getAttribute('aria-modal')==='true' && document.activeElement.tagName==='BUTTON'",
@@ -1751,14 +1916,14 @@ async function main() {
       windowsVirtualKeyCode: 27,
     });
     await wait(
-      "document.getElementById('osModal').style.display==='none' && document.activeElement===document.querySelector('#visaoOS .acao-principal')",
+      "document.getElementById('osModal').style.display==='none' && document.activeElement===document.querySelector('[data-pq-create=\"os\"]')",
     );
     await evaluate("mostrarAba('chamados')");
     await wait(
-      "!!document.querySelector('.linha-chamado .card-open') && document.querySelectorAll('.legal-footer a').length===6",
+      "!!document.querySelector('#quadroChamados .kb-card[data-id=\"101\"]') && document.querySelectorAll('.legal-footer a').length===6",
     );
     await evaluate(
-      `(async()=>{const row=document.getElementById('listaChamados').firstElementChild;await BookStore.refresh();if(row!==document.getElementById('listaChamados').firstElementChild)throw Error('Uma resposta idêntica reconstruiu a lista');})()`,
+      `(async()=>{const row=document.querySelector('#quadroChamados .kb-card');await BookStore.refresh();await BookProcessos.motor('chamados').carregar();if(row!==document.querySelector('#quadroChamados .kb-card'))throw Error('Uma resposta idêntica reconstruiu o quadro');})()`,
     );
     await capture('painel-desktop');
     await evaluate('BookAccount.security()');
@@ -2296,15 +2461,33 @@ async function main() {
       "document.getElementById('aiDialog').querySelector('.workspace-heading button').click();if(document.getElementById('aiKey').value)throw Error('Chave de IA permaneceu na tela após fechar');",
     );
     await capture('condominios-desktop');
+    // Feedback novo pelo formulário do quadro (Resumo, Condomínio, Apartamento, Tipo, Canal e Grau).
     await evaluate(
-      "mostrarAba('feedbacks');document.getElementById('feedbackNew').click();document.getElementById('feedbackHotel').value='Be Urban';document.getElementById('feedbackHotel').dispatchEvent(new Event('change'));if(document.getElementById('feedbackApartment').options.length!==7)throw Error('Apartamentos do feedback');document.getElementById('feedbackApartment').value='214';document.getElementById('feedbackSubject').value='Feedback do hóspede';document.getElementById('feedbackGrade').value='Crítico';document.getElementById('feedbackNotes').value='Verificar manutenção';document.getElementById('feedbackCreateService').checked=true",
+      "(()=>{mostrarAba('feedbacks');document.querySelector('[data-pq-create=\"feedbacks\"]').click();const f=document.querySelector('#pqFolha form');f.elements.t.value='Feedback do hóspede';f.elements.c.value='Be Urban';f.elements.c.dispatchEvent(new Event('change'));if(f.elements.a.options.length!==7)throw Error('Apartamentos do feedback');f.elements.a.value='214';f.elements.k.value='Reclamação';f.elements.o.value='Airbnb';f.elements.g.value='Crítico';f.elements.b.value='Verificar manutenção'})()",
     );
+    await capture('feedback-novo');
     await evaluate(
-      `(async()=>{const canvas=document.createElement('canvas');canvas.width=2;canvas.height=2;const blob=await new Promise(r=>canvas.toBlob(r,'image/png'));const files=new DataTransfer();files.items.add(new File([blob],'feedback.png',{type:'image/png'}));document.getElementById('feedbackFiles').files=files.files;document.getElementById('feedbackFiles').dispatchEvent(new Event('change'));document.getElementById('feedbackForm').requestSubmit();})()`,
+      "(()=>{const t=new DataTransfer();t.items.add(new File([Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg=='),c=>c.charCodeAt(0))],'foto.png',{type:'image/png'}));const f=document.querySelector('#pqFolha form');f.elements.f.files=t.files;f.requestSubmit();})()",
     );
     await wait(
-      "!document.getElementById('feedbackDialog').open && document.getElementById('feedbackList').textContent.includes('Feedback do hóspede')",
+      "!document.getElementById('pqFolha').open && document.getElementById('quadroFeedbacks').textContent.includes('Feedback do hóspede')",
     );
+    if ([...feedbackRows.values()][0]?.data.categoria !== 'Reclamação')
+      throw Error('Categoria do feedback não foi gravada');
+    // Card de serviço a partir do card aberto do feedback.
+    await evaluate(
+      "[...document.querySelectorAll('#quadroFeedbacks [data-kb-open]')].find(b=>b.textContent==='Feedback do hóspede').click()",
+    );
+    await wait(
+      "document.getElementById('pqCard')?.open && !!document.querySelector('#pqCard .pq-cmts .pq-muted')",
+    );
+    await evaluate(
+      "[...document.querySelectorAll('#pqCard [data-pq-acao]')].find(b=>b.textContent==='Abrir card de serviço').click()",
+    );
+    await wait(
+      "!document.getElementById('pqCard').open && document.getElementById('osDetalhesModal').style.display==='block'",
+    );
+    await evaluate("document.getElementById('osDetalhesModal').style.display='none'");
     const feedbackRow = [...feedbackRows.values()][0];
     if (!feedbackRow?.service_id || !feedbackRow.data.anexos[0].dados.startsWith('/api/files/'))
       throw Error('Feedback não vinculou foto e card');
@@ -2338,8 +2521,20 @@ async function main() {
     await capture('notificacoes-desktop');
     await evaluate("document.getElementById('notificationsClose').click()");
     notificationState = { chat: { count: 0 }, support: { count: 0 } };
+    // Quebra nova pelo formulário do quadro: sem foto é recusada; com foto entra em Comunicação.
+    await evaluate(
+      "(()=>{mostrarAba('danos');document.querySelector('[data-pq-create=\"danos\"]').click();const f=document.querySelector('#pqFolha form');f.elements.t.value='Rotina danos';f.elements.q.value='1';f.elements.c.value='Be Urban';f.elements.c.dispatchEvent(new Event('change'));f.elements.a.value='214';f.elements.o.value='Vistoria';f.requestSubmit()})()",
+    );
+    await evaluate(
+      "if(!document.getElementById('pqFolha').open||!document.querySelector('#pqFolha [data-f=\"f\"] .pq-err').textContent.includes('foto'))throw Error('Quebra sem foto foi aceita')",
+    );
+    await evaluate(
+      "(()=>{const t=new DataTransfer();t.items.add(new File([Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg=='),c=>c.charCodeAt(0))],'foto.png',{type:'image/png'}));const f=document.querySelector('#pqFolha form');f.elements.f.files=t.files;f.requestSubmit();})()",
+    );
+    await wait(
+      "!document.getElementById('pqFolha').open && document.getElementById('quadroDanos').textContent.includes('Rotina danos · 1 un.')",
+    );
     const routineCases = [
-      ['danos', { item: 'Taça', quantidade: '1', origem: 'Vistoria' }],
       ['desempenho', { funcionario: master.id, inicio: '2026-10-01', fim: '2026-10-28' }],
     ];
     // Quebra nova exige foto: confere o aviso, tenta salvar sem foto (deve ser recusado) e anexa um PNG.
@@ -2469,7 +2664,7 @@ async function main() {
       "!quadroOS.carregando && document.querySelector('#listaOS .kb-phase[data-fase=\"Recusada\"]').textContent.includes('Feedback do hóspede')",
     );
     await evaluate(
-      `(async()=>{await alterarStatusOS(${JSON.stringify(linkedService)},'Em andamento');document.querySelector('#visaoOS .titulo-secao .acao-principal').click();if(document.getElementById('osModal').style.display!=='block'||document.querySelectorAll('#formOS').length!==1)throw Error('Criar pela agenda não reutilizou o formulário');document.getElementById('osModal').style.display='none';})()`,
+      `(async()=>{await alterarStatusOS(${JSON.stringify(linkedService)},'Em andamento');document.querySelector('[data-pq-create="os"]').click();if(document.getElementById('osModal').style.display!=='block'||document.querySelectorAll('#formOS').length!==1)throw Error('Criar pela agenda não reutilizou o formulário');document.getElementById('osModal').style.display='none';})()`,
     );
     await wait(
       "!quadroOS.carregando && document.querySelector('#listaOS .kb-phase[data-fase=\"Em andamento\"]').textContent.includes('Feedback do hóspede')",
@@ -2725,7 +2920,7 @@ async function main() {
       abrirFechamentoOS(order.id);
       document.getElementById('fechamentoTerceiro').value='Não';document.getElementById('fechamentoTipoMaterial').value='Nenhum';atualizarCamposMaterial();
       document.getElementById('fechamentoValorServico').value='12.34';document.getElementById('fechamentoResponsavelPagamento').value='Book Santos';
-      document.getElementById('fechamentoExecutadoPor').value='master@example.com';atualizarCustoTotal();
+      document.getElementById('fechamentoExecutadoPor').value='master@example.com';document.getElementById('fechamentoExecutor').value='Manutenção interna';atualizarCustoTotal();
       document.getElementById('fechamentoData').value='2026-11-02';
       await salvarRascunhoFechamentoOS();
       let savedOrder=JSON.parse(BookStore.getItem('ordensServico')).find(r=>r.id===order.id);if(savedOrder.vencimento!=='2026-11-02'||savedOrder.fechamento.data!=='2026-11-02'||!document.getElementById('osDetalhes').textContent.includes('02/11/2026'))throw Error('Salvar informações não sincronizou fechamento e vencimento');
@@ -3222,7 +3417,7 @@ async function main() {
           mobile: false,
         });
         await evaluate(
-          `(()=>{if(document.documentElement.scrollWidth>innerWidth+1)throw Error('Rolagem lateral no quadro em ${width}x${height}');for(const c of document.querySelectorAll('#listaOS .kb-phase')){const r=c.getBoundingClientRect();if(r.left<0||r.right>innerWidth+1)throw Error('Fase fora da tela em ${width}x${height}: '+c.dataset.fase);}for(const n of document.querySelectorAll('#visaoOS .kb-bar button,#listaOS .kb-ph h3,#listaOS .kb-add'))if(n.scrollWidth>n.clientWidth+1)throw Error('Texto cortado em ${width}x${height}: '+n.textContent.trim());})()`,
+          `(()=>{if(document.documentElement.scrollWidth>innerWidth+1)throw Error('Rolagem lateral no quadro em ${width}x${height}');for(const c of document.querySelectorAll('#listaOS .kb-phase')){const r=c.getBoundingClientRect();if(r.left<0||r.right>innerWidth+1)throw Error('Fase fora da tela em ${width}x${height}: '+c.dataset.fase);}for(const n of document.querySelectorAll('header .pq-tools button,#listaOS .kb-ph h3,#listaOS .kb-add'))if(n.scrollWidth>n.clientWidth+1)throw Error('Texto cortado em ${width}x${height}: '+n.textContent.trim());})()`,
         );
         await capture('quadro-' + width + 'x' + height);
       }
@@ -3695,7 +3890,392 @@ async function main() {
       deviceScaleFactor: 1,
       mobile: false,
     });
+    // Chamados, Vistorias, Quebras e Feedbacks no mesmo quadro (P2 e P3): fases, criar, arrastar,
+    // card aberto com etapas e comentário com Enter, mover pelo card, busca, filtro, Lista, Painéis,
+    // e os tamanhos de notebook e de celular.
+    const processosNoQuadro = async () => {
+      const HOST = {
+        chamados: 'quadroChamados',
+        vistorias: 'quadroVistorias',
+        danos: 'quadroDanos',
+        feedbacks: 'quadroFeedbacks',
+      };
+      const FASES = {
+        chamados: ['Novo', 'Em análise', 'Virou card', 'Fechado'],
+        vistorias: ['Caixa de entrada', 'Fazendo', 'Concluído'],
+        danos: ['Comunicação', 'Aguardando', 'Reposição', 'Arquivado'],
+        feedbacks: ['Feedback', 'Em andamento', 'Concluído'],
+      };
+      const TITULO = {
+        chamados: 'Chamados',
+        vistorias: 'Vistorias',
+        danos: 'Quebras',
+        feedbacks: 'Feedbacks',
+      };
+      const motor = (p) => `BookProcessos.motor(${JSON.stringify(p)})`;
+      const pronto = (p) =>
+        `!!${motor(p)} && ${motor(p)}.estado.carregado && !${motor(p)}.estado.carregando && !${motor(p)}.arrasto() && !${motor(p)}.estado.otimista`;
+      const cartaoNa = (p, titulo, fase) =>
+        `${pronto(p)} && [...document.querySelectorAll('#${HOST[p]} .kb-phase[data-fase=${JSON.stringify(fase)}] .kb-open')].some(b=>b.textContent===${JSON.stringify(titulo)})`;
+      const arrastar = async (p, titulo, fase) => {
+        const from = await evaluate(
+          `(()=>{const c=[...document.querySelectorAll('#${HOST[p]} .kb-card')].find(c=>c.querySelector('.kb-open').textContent===${JSON.stringify(titulo)});c.scrollIntoView({block:'center'});const r=c.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+18};})()`,
+        );
+        const to = await evaluate(
+          `(()=>{const r=document.querySelector('#${HOST[p]} .kb-phase[data-fase=${JSON.stringify(fase)}]').getBoundingClientRect();return {x:r.left+r.width/2,y:Math.min(r.top+70,innerHeight-80)};})()`,
+        );
+        await send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...from });
+        await send('Input.dispatchMouseEvent', {
+          type: 'mousePressed',
+          ...from,
+          button: 'left',
+          buttons: 1,
+          clickCount: 1,
+        });
+        for (let i = 1; i <= 10; i++) {
+          await send('Input.dispatchMouseEvent', {
+            type: 'mouseMoved',
+            x: from.x + ((to.x - from.x) * i) / 10,
+            y: from.y + ((to.y - from.y) * i) / 10,
+            button: 'left',
+            buttons: 1,
+          });
+          await delay(16);
+        }
+        await send('Input.dispatchMouseEvent', {
+          type: 'mouseReleased',
+          ...to,
+          button: 'left',
+          buttons: 0,
+          clickCount: 1,
+        });
+      };
+      const abrirCartao = async (p, titulo) => {
+        await evaluate(
+          `[...document.querySelectorAll('#${HOST[p]} [data-kb-open]')].find(b=>b.textContent===${JSON.stringify(titulo)}).click()`,
+        );
+        await wait(
+          "document.getElementById('pqCard')?.open && !!document.querySelector('#pqCard .pq-cmts') && !document.querySelector('#pqCard .pq-cmts').textContent.includes('Carregando')",
+        );
+      };
+      const etapas = (p, atual) =>
+        `(()=>{const e=[...document.querySelectorAll('#pqCard .pq-stp button')].map(b=>b.textContent);if(JSON.stringify(e)!==${JSON.stringify(JSON.stringify(FASES[p]))})throw Error('Etapas do card: '+e);if(document.querySelector('#pqCard .pq-stp li.cur button').textContent!==${JSON.stringify(atual)})throw Error('Etapa atual');if(!document.querySelector('#pqCard .pq-crumb').textContent.startsWith(${JSON.stringify(TITULO[p])}))throw Error('Caminho do card');})()`;
+      // Enter envia; Shift+Enter não envia (quebra a linha).
+      const comentar = async (source, texto) => {
+        const antes = flowRows.length;
+        await evaluate(
+          `(()=>{const t=document.querySelector('#pqCard .pq-ta');t.value=${JSON.stringify(texto)};t.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',shiftKey:true,bubbles:true,cancelable:true}));if(t.value!==${JSON.stringify(texto)})throw Error('Shift+Enter enviou');t.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));})()`,
+        );
+        await wait(
+          `document.querySelector('#pqCard .pq-cmts').textContent.includes(${JSON.stringify(texto)}) && document.querySelector('#pqCard .pq-ta').value===''`,
+        );
+        const novo = flowRows.slice(antes).find((e) => e.action === 'Comentário');
+        if (novo?.source !== source || novo.body !== texto)
+          throw Error('Comentário não gravou em ' + source);
+      };
+      const fecharCartao = async () => {
+        await evaluate("document.querySelector('#pqCard [data-pq-close]').click()");
+        await wait("!document.getElementById('pqCard').open");
+      };
+      const formulario = (p, valores) =>
+        `(()=>{document.querySelector('header [data-pq-create=${JSON.stringify(p)}]').click();const f=document.querySelector('#pqFolha form');for(const [k,v] of Object.entries(${JSON.stringify(valores)})){f.elements[k].value=v;f.elements[k].dispatchEvent(new Event('change'));}})()`;
+
+      for (const p of Object.keys(FASES)) {
+        await evaluate(`mostrarAba(${JSON.stringify(p)})`);
+        await wait(pronto(p));
+        await evaluate(
+          `(()=>{const n=[...document.querySelectorAll('#${HOST[p]} .kb-ph h3')].map(h=>h.textContent);if(JSON.stringify(n)!==${JSON.stringify(JSON.stringify(FASES[p]))})throw Error('Fases de ${p}: '+n);if(document.querySelector('header .casca-title').textContent!==${JSON.stringify(TITULO[p])})throw Error('Título do topo');for(const v of ['Kanban','Lista','Painéis'])if(![...document.querySelectorAll('header .pq-views button')].some(b=>b.textContent===v))throw Error('Visão '+v);if(!document.querySelector('header .pq-search input')||!document.querySelector('header .pq-filter'))throw Error('Busca e filtro no topo');if(!document.querySelector('#${HOST[p]} .kb-phase:first-child > .kb-add'))throw Error('Criar na primeira fase');if(document.documentElement.scrollWidth>innerWidth+1)throw Error('Rolagem lateral');})()`,
+        );
+      }
+
+      // Chamados: criar (O que aconteceu, Condomínio, Apartamento, Categoria, Urgência).
+      await evaluate("mostrarAba('chamados')");
+      await wait(pronto('chamados'));
+      await evaluate(
+        formulario('chamados', {
+          t: 'Chuveiro sem água quente',
+          c: 'Be Urban',
+          a: '214',
+          k: 'Hidráulica',
+          u: 'Urgente',
+        }),
+      );
+      await capture('chamado-novo');
+      await evaluate("document.querySelector('#pqFolha form').requestSubmit()");
+      await wait(cartaoNa('chamados', 'Chuveiro sem água quente', 'Novo'));
+      const chamadoNovo = [...records.values()].find(
+        (r) => r.data.assunto === 'Chuveiro sem água quente',
+      );
+      if (
+        chamadoNovo?.data.prioridade !== 'Urgente' ||
+        chamadoNovo.data.status !== 'Aberto' ||
+        chamadoNovo.data.categoria !== 'Hidráulica'
+      )
+        throw Error('Chamado novo gravado errado');
+      await capture('chamados-quadro');
+      // Arrastar: Novo para Em análise grava a fase; Virou card abre o card de serviço.
+      await arrastar('chamados', 'Chuveiro sem água quente', 'Em análise');
+      await wait(cartaoNa('chamados', 'Chuveiro sem água quente', 'Em análise'));
+      if (records.get('chamados/' + chamadoNovo.id).data.fase !== 'Em análise')
+        throw Error('Arrastar chamado não gravou a fase');
+      await wait(cartaoNa('chamados', 'Torneira', 'Novo'));
+      await arrastar('chamados', 'Torneira', 'Virou card');
+      await wait(
+        "document.getElementById('osModal').style.display==='block' && document.getElementById('osChamado').value==='101'",
+      );
+      await evaluate("document.getElementById('osModal').style.display='none'");
+      await wait(cartaoNa('chamados', 'Torneira', 'Novo'));
+      // Card aberto: etapas, comentário e Fechar sem card.
+      await abrirCartao('chamados', 'Chuveiro sem água quente');
+      await evaluate(etapas('chamados', 'Em análise'));
+      await comentar('chamados', 'Vou ver amanhã cedo');
+      await capture('chamado-aberto');
+      await evaluate(
+        "[...document.querySelectorAll('#pqCard .pq-mvother')].find(b=>b.textContent==='Fechar sem card').click()",
+      );
+      await wait(
+        "!document.getElementById('pqCard').open && " +
+          cartaoNa('chamados', 'Chuveiro sem água quente', 'Fechado'),
+      );
+      if (records.get('chamados/' + chamadoNovo.id).data.status !== 'Fechado')
+        throw Error('Fechar sem card não gravou');
+      await evaluate(
+        `if(!document.querySelector('#quadroChamados .kb-card[data-id="${chamadoNovo.id}"] .kb-cmts'))throw Error('Contador de comentários no cartão')`,
+      );
+      // Busca, Filtrar (Urgência Alta) e Limpar.
+      await evaluate(
+        "(()=>{const i=document.querySelector('header .pq-search input');i.value='Torneira';i.dispatchEvent(new Event('input',{bubbles:true}));})()",
+      );
+      await wait(
+        `${pronto('chamados')} && document.querySelectorAll('#quadroChamados .kb-card').length===1 && !!document.querySelector('#quadroChamados .kb-card[data-id="101"]')`,
+      );
+      await evaluate(
+        "(()=>{const i=document.querySelector('header .pq-search input');i.value='';i.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('header .pq-filter').click();})()",
+      );
+      await wait('!!document.querySelector(\'.pq-pop [data-u="Alta"]\')');
+      await evaluate(
+        "document.querySelector('.pq-pop [data-u=\"Alta\"]').click();document.querySelector('.pq-pop [data-pq-fapply]').click()",
+      );
+      await wait(
+        `${pronto('chamados')} && document.querySelector('header .pq-filter .kb-badge')?.textContent==='1' && !document.querySelector('#quadroChamados .kb-card[data-id="101"]') && !!document.querySelector('#quadroChamados .kb-card[data-id="${chamadoNovo.id}"]')`,
+      );
+      await evaluate("document.querySelector('header .pq-filter').click()");
+      await capture('chamados-filtro');
+      await evaluate(
+        "if(!document.querySelector('.pq-pop'))document.querySelector('header .pq-filter').click();document.querySelector('.pq-pop [data-pq-fclear]').click()",
+      );
+      await wait(
+        `${pronto('chamados')} && !document.querySelector('header .pq-filter .kb-badge') && !!document.querySelector('#quadroChamados .kb-card[data-id="101"]')`,
+      );
+      // Lista e Painéis do processo.
+      await evaluate(
+        "[...document.querySelectorAll('header .pq-views button')].find(b=>b.textContent==='Lista').click()",
+      );
+      await wait(
+        `${pronto('chamados')} && document.querySelectorAll('#quadroChamados .kb-table tbody tr').length>=2`,
+      );
+      await capture('chamados-lista');
+      await evaluate(
+        "[...document.querySelectorAll('header .pq-views button')].find(b=>b.textContent==='Painéis').click()",
+      );
+      await wait(
+        `${pronto('chamados')} && document.querySelectorAll('#quadroChamados .pq-hb').length===4`,
+      );
+      await capture('chamados-paineis');
+      await evaluate(
+        "[...document.querySelectorAll('header .pq-views button')].find(b=>b.textContent==='Kanban').click()",
+      );
+      await wait(`${pronto('chamados')} && !!document.querySelector('#quadroChamados .kb-board')`);
+
+      // Vistorias: tarefa com prazo; concluir pede o checklist do real (93 itens na completa).
+      await evaluate("mostrarAba('vistorias')");
+      await wait(pronto('vistorias'));
+      await evaluate(
+        formulario('vistorias', {
+          t: 'Vistoria trimestral',
+          c: 'Lume Alto da Boa Vista',
+          a: '194A',
+          r: 'Manutenção',
+        }),
+      );
+      await evaluate(
+        "if(!/^\\d{4}-\\d\\d-\\d\\d$/.test(document.querySelector('#pqFolha form').elements.d.value))throw Error('Prazo padrão da vistoria')",
+      );
+      await capture('vistoria-nova');
+      await evaluate("document.querySelector('#pqFolha form').requestSubmit()");
+      await wait(cartaoNa('vistorias', 'Vistoria trimestral', 'Caixa de entrada'));
+      const tarefa = [...inspectionTasks.values()][0];
+      if (tarefa?.tipo !== 'Completa' || tarefa.responsavel !== 'Manutenção')
+        throw Error('Vistoria nova gravada errada');
+      await capture('vistorias-quadro');
+      await arrastar('vistorias', 'Vistoria trimestral', 'Fazendo');
+      await wait(cartaoNa('vistorias', 'Vistoria trimestral', 'Fazendo'));
+      if (inspectionTasks.get(tarefa.id).phase !== 'Fazendo')
+        throw Error('Arrastar vistoria não gravou');
+      await abrirCartao('vistorias', 'Vistoria trimestral');
+      await evaluate(etapas('vistorias', 'Fazendo'));
+      await evaluate(
+        "if(!document.querySelector('#pqCard [data-pq-checklist]').textContent.includes('93 itens'))throw Error('Checklist do real')",
+      );
+      await comentar('inspectionTasks', 'Levar escada');
+      await capture('vistoria-aberta');
+      await evaluate("document.querySelector('#pqCard [data-pq-main]').click()");
+      await wait(
+        "!document.getElementById('pqCard').open && document.getElementById('vistoriaModal').style.display==='block' && document.querySelectorAll('#gruposVistoria select').length===93 && document.getElementById('vistoriaLocal').textContent.includes('194A')",
+      );
+      await evaluate(
+        "(()=>{for(const s of document.querySelectorAll('#gruposVistoria select'))s.value='Em ordem';const r=document.getElementById('vistoriaResponsavel');r.value=r.options[1].value;document.getElementById('formVistoria').requestSubmit();})()",
+      );
+      await wait(cartaoNa('vistorias', 'Vistoria trimestral', 'Concluído'));
+      if (
+        inspectionTasks.get(tarefa.id).phase !== 'Concluído' ||
+        !records.get('vistorias/' + inspectionTasks.get(tarefa.id).inspection_id)
+      )
+        throw Error('Vistoria não concluiu com o checklist');
+
+      // Quebras: arrastar, editar no card (valor e cobrança) e mover pelo botão.
+      await evaluate("mostrarAba('danos')");
+      await wait(cartaoNa('danos', 'Rotina danos · 1 un.', 'Comunicação'));
+      await capture('quebras-quadro');
+      const quebra = [...processRows.values()].find((r) => r.kind === 'danos');
+      await arrastar('danos', 'Rotina danos · 1 un.', 'Aguardando');
+      await wait(cartaoNa('danos', 'Rotina danos · 1 un.', 'Aguardando'));
+      if (processRows.get(quebra.id).phase !== 'Aguardando')
+        throw Error('Arrastar quebra não gravou');
+      await abrirCartao('danos', 'Rotina danos · 1 un.');
+      await evaluate(etapas('danos', 'Aguardando'));
+      await comentar('process', 'Cobrar do hóspede');
+      await evaluate(
+        "(()=>{const c=document.getElementById('pqCard');c.querySelector('[name=valor]').value='48,00';c.querySelector('[name=cobranca]').value='Pago';[...c.querySelectorAll('[data-pq-acao]')].find(b=>b.textContent==='Salvar alterações').click();})()",
+      );
+      await wait(
+        "document.getElementById('pqCard').open && document.querySelector('#pqCard [name=cobranca]')?.value==='Pago'",
+      );
+      if (
+        processRows.get(quebra.id).data.valor !== '48.00' ||
+        processRows.get(quebra.id).data.cobranca !== 'Pago'
+      )
+        throw Error('Edição da quebra não gravou');
+      await capture('quebra-aberta');
+      await evaluate("document.querySelector('#pqCard [data-pq-main]').click()");
+      await wait(
+        "!document.getElementById('pqCard').open && " +
+          cartaoNa('danos', 'Rotina danos · 1 un.', 'Reposição'),
+      );
+
+      // Feedbacks: arrastar e concluir só com resposta ao cliente e quem resolveu.
+      await evaluate("mostrarAba('feedbacks')");
+      await wait(cartaoNa('feedbacks', 'Feedback do hóspede', 'Feedback'));
+      await capture('feedbacks-quadro');
+      const feedback = [...feedbackRows.values()][0];
+      await arrastar('feedbacks', 'Feedback do hóspede', 'Em andamento');
+      await wait(cartaoNa('feedbacks', 'Feedback do hóspede', 'Em andamento'));
+      if (flowMetas.get('feedbacks:' + feedback.id)?.phase !== 'Em andamento')
+        throw Error('Arrastar feedback não gravou');
+      await abrirCartao('feedbacks', 'Feedback do hóspede');
+      await evaluate(etapas('feedbacks', 'Em andamento'));
+      await evaluate(
+        "if(document.querySelector('#pqCard [name=categoria]').value!=='Reclamação'||document.querySelector('#pqCard [name=origem]').value!=='Airbnb'||document.querySelector('#pqCard [name=grau]').value!=='Crítico')throw Error('Categoria, origem e grau no card')",
+      );
+      await comentar('feedbacks', 'Ligar para o hóspede');
+      await evaluate("document.querySelector('#pqCard [data-pq-main]').click()");
+      await wait(
+        "document.querySelector('#pqCard .pq-mvnote')?.textContent==='Preencha os campos obrigatórios para finalizar.' && document.querySelector('#pqCard [data-cf=respostaCliente]').classList.contains('pq-bad')",
+      );
+      await capture('feedback-obrigatorios');
+      await evaluate(
+        `(()=>{const c=document.getElementById('pqCard');c.querySelector('[name=respostaCliente]').value='Trocamos o filtro do ar.';c.querySelector('[name=resolvidoPor]').value=${JSON.stringify(master.id)};c.querySelector('[data-pq-main]').click();})()`,
+      );
+      await wait(
+        "!document.getElementById('pqCard').open && " +
+          cartaoNa('feedbacks', 'Feedback do hóspede', 'Concluído'),
+      );
+      const meta = flowMetas.get('feedbacks:' + feedback.id);
+      if (meta.phase !== 'Concluído' || meta.data.respostaCliente !== 'Trocamos o filtro do ar.')
+        throw Error('Concluir feedback não gravou a resposta');
+
+      // Notebook com janela baixa: as fases cabem sem rolagem lateral e sem texto cortado.
+      for (const [width, height] of [
+        [1366, 657],
+        [1280, 560],
+      ]) {
+        await send('Emulation.setDeviceMetricsOverride', {
+          width,
+          height,
+          deviceScaleFactor: 1,
+          mobile: false,
+        });
+        for (const p of Object.keys(FASES)) {
+          await evaluate(`mostrarAba(${JSON.stringify(p)})`);
+          await wait(pronto(p));
+          await evaluate(
+            `(()=>{if(document.documentElement.scrollWidth>innerWidth+1)throw Error('Rolagem lateral em ${p} ${width}x${height}');for(const c of document.querySelectorAll('#${HOST[p]} .kb-phase')){const r=c.getBoundingClientRect();if(r.left<0||r.right>innerWidth+1)throw Error('Fase fora da tela em ${p} ${width}x${height}: '+c.dataset.fase);}for(const n of document.querySelectorAll('header .pq-tools button,#${HOST[p]} .kb-ph h3,#${HOST[p]} .kb-add'))if(n.scrollWidth>n.clientWidth+1)throw Error('Texto cortado em ${width}x${height}: '+n.textContent.trim());})()`,
+          );
+        }
+        await capture('processos-' + width + 'x' + height);
+        await abrirCartao('feedbacks', 'Feedback do hóspede');
+        await evaluate(
+          "(()=>{const r=document.querySelector('#pqCard .pq-sheet').getBoundingClientRect();if(r.left<0||r.right>innerWidth+1)throw Error('Card aberto fora da tela')})()",
+        );
+        await capture('processo-aberto-' + width + 'x' + height);
+        await fecharCartao();
+      }
+      // Celular (320 a 430): uma fase por tela, abas com contador, sem rolagem lateral; card
+      // aberto e formulário na tela inteira; lupa e filtro como ícones no topo.
+      for (const width of [320, 360, 390, 430]) {
+        await send('Emulation.setDeviceMetricsOverride', {
+          width,
+          height: 800,
+          deviceScaleFactor: 1,
+          mobile: true,
+        });
+        for (const p of Object.keys(FASES)) {
+          await evaluate(`mostrarAba(${JSON.stringify(p)})`);
+          await wait(pronto(p));
+          await evaluate(
+            `(()=>{if(document.documentElement.scrollWidth>innerWidth+1)throw Error('Rolagem lateral em ${p} ${width}px');if(document.querySelectorAll('#${HOST[p]} .kb-tabs button').length!==${FASES[p].length})throw Error('Abas de fase no celular');const l=document.querySelector('header .pq-lupa');if(!l||l.getBoundingClientRect().width<36)throw Error('Lupa no topo do celular');const h=document.querySelector('header').getBoundingClientRect();if(h.right>innerWidth+1)throw Error('Topo cortado em ${width}px');})()`,
+          );
+          if (width === 390) await capture(p + '-celular-390');
+        }
+        if (width === 320 || width === 390) {
+          await evaluate("mostrarAba('chamados')");
+          await wait(pronto('chamados'));
+          await evaluate("document.querySelector('header .pq-lupa').click()");
+          await wait(
+            "getComputedStyle(document.querySelector('header .pq-search')).display!=='none'",
+          );
+          await capture('chamados-busca-celular-' + width);
+          await evaluate("document.querySelector('header .pq-search-close').click()");
+          await evaluate(
+            "document.querySelector('#quadroChamados .kb-tabs button:nth-child(4)').click()",
+          );
+          await wait(
+            "document.querySelector('#quadroChamados .kb-tabs button:nth-child(4)').classList.contains('on')",
+          );
+          await abrirCartao('chamados', 'Chuveiro sem água quente');
+          await evaluate(
+            "(()=>{const r=document.querySelector('#pqCard .pq-sheet').getBoundingClientRect();if(r.width>innerWidth+1||document.querySelector('#pqCard .pq-sheet').scrollWidth>innerWidth+1)throw Error('Card aberto largo no celular')})()",
+          );
+          await capture('chamado-aberto-celular-' + width);
+          await fecharCartao();
+          await evaluate(formulario('chamados', {}));
+          await wait("document.getElementById('pqFolha').open");
+          await capture('formulario-celular-' + width);
+          await evaluate("document.querySelector('#pqFolha [data-pq-close]').click()");
+          await wait("!document.getElementById('pqFolha').open");
+        }
+      }
+      await send('Emulation.setDeviceMetricsOverride', {
+        width: 1440,
+        height: 1000,
+        deviceScaleFactor: 1,
+        mobile: false,
+      });
+    };
     await quadroUnicoEArrastar();
+    await processosNoQuadro();
+    await evaluate("mostrarAba('os')");
+    await wait('!quadroOS.carregando && quadroOS.carregado');
     await proprietarioNoCard();
     await evaluate('abrirOS(window.testOrderId)');
     await wait("!!document.querySelector('#cardActivity form textarea')");
@@ -4636,6 +5216,7 @@ async function main() {
         responsiveWidths: [320, 360, 390, 430, 1440],
         cardBoardByPhase: true,
         singleCardBoard: true,
+        processBoards: ['chamados', 'vistorias', 'danos', 'feedbacks'],
         dragBetweenPhases: true,
         ownerApprovalAndAdvance: true,
         financeByPayer: true,

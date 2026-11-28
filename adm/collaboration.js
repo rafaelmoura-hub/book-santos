@@ -1,7 +1,5 @@
 window.BookCollaboration = (() => {
   let user,
-    feedbacks = [],
-    offset = 0,
     editing = null,
     attachments = [],
     saving = false,
@@ -21,130 +19,10 @@ window.BookCollaboration = (() => {
   const status = (id, text) => {
     el(id).textContent = text;
   };
-  async function loadFeedbacks() {
-    if (!BookWorkspace.can('feedbacks')) return;
-    status('feedbackStatus', 'Carregando…');
-    try {
-      const rows = await request(
-        '/api/feedbacks?offset=' +
-          offset +
-          '&grade=' +
-          encodeURIComponent(el('feedbackGradeFilter').value),
-      );
-      feedbacks = rows.slice(0, 50);
-      el('feedbackPrevious').disabled = !offset;
-      el('feedbackNext').disabled = rows.length <= 50;
-      renderFeedbacks();
-      status('feedbackStatus', '');
-    } catch (error) {
-      status('feedbackStatus', error.message);
-    }
-  }
-  function renderFeedbacks() {
-    el('feedbackList').replaceChildren(
-      ...feedbacks.map((f) => {
-        const card = document.createElement('article');
-        card.className = 'chamado feedback-card';
-        card.innerHTML = `<div class="titulo-secao"><h3>${esc(f.data.assunto)}</h3><span class="feedback-grade" data-grade="${esc(f.data.grau)}">${esc(f.data.grau)}</span></div><p>${esc(f.hotel)} · Apartamento ${esc(f.data.apartamento)}</p><p class="collaboration-text">${esc(f.data.observacoes)}</p><div class="feedback-files"></div><div class="feedback-card-actions"></div>`;
-        const files = card.querySelector('.feedback-files');
-        for (const a of f.data.anexos || []) {
-          const link = document.createElement('a');
-          link.textContent = a.nome;
-          link.href = a.dados;
-          link.target = '_blank';
-          link.rel = 'noopener';
-          files.append(link);
-        }
-        const phase = document.createElement('p');
-        phase.className = 'routine-stage';
-        phase.textContent = 'Etapa: ' + (f.flowPhase || 'Feedback');
-        card.querySelector('.titulo-secao').after(phase);
-        const imported = f.data.importacao?.parcial === true;
-        if (imported) {
-          const info = document.createElement('p');
-          info.className = 'collaboration-text';
-          info.textContent =
-            'Histórico importado · ' +
-            f.data.importacao.criadoEmLocal.replace('T', ' ') +
-            ' · Fuso de origem não informado. Imóvel e responsável precisam de conferência antes de editar ou gerar serviço.';
-          card.append(info);
-          const original = f.data.importacao.original || {};
-          for (const [label, key] of [
-            ['Responsável original', 'Responsáveis'],
-            ['Assunto principal', 'Assunto principal'],
-            ['Tipo de comentário', 'Tipo de Comentário'],
-            ['Data do feedback', 'Data do feedback'],
-            ['Resposta ao cliente', 'Resposta Ao Cliente'],
-          ]) {
-            if (original[key]) {
-              const p = document.createElement('p');
-              p.className = 'collaboration-text';
-              p.textContent = label + ': ' + original[key];
-              card.append(p);
-            }
-          }
-        }
-        const actions = card.querySelector('.feedback-card-actions');
-        const edit = document.createElement('button');
-        edit.type = 'button';
-        edit.className = 'botao-secundario';
-        edit.textContent = 'Editar feedback';
-        edit.disabled = imported;
-        edit.onclick = () => openFeedback(f);
-        actions.append(edit);
-        const follow = document.createElement('button');
-        follow.type = 'button';
-        follow.className = 'botao-secundario';
-        follow.textContent = 'Etapas e resposta ao cliente';
-        follow.onclick = () => BookRoutine.openFlow('feedbacks', f.id);
-        actions.append(follow);
-        if (f.service_id) {
-          const view = document.createElement('button');
-          view.type = 'button';
-          view.className = 'botao-secundario';
-          view.textContent = 'Card de serviço #' + f.service_id;
-          view.disabled = !BookWorkspace.can('os');
-          view.onclick = async () => {
-            mostrarAba('os');
-            await BookStore.refresh(true);
-            abrirOS(f.service_id);
-          };
-          actions.append(view);
-        } else if (BookWorkspace.can('os') && !imported) {
-          const create = document.createElement('button');
-          create.type = 'button';
-          create.className = 'acao-principal';
-          create.textContent = 'Abrir card de serviço';
-          create.onclick = async () => {
-            if (
-              saving ||
-              !confirm('Criar um card de serviço com os dados e anexos deste feedback?')
-            )
-              return;
-            saving = true;
-            create.disabled = true;
-            try {
-              const result = await request('/api/feedbacks/service', {
-                id: f.id,
-                version: Number(f.version),
-                recordId: String(BookStore.id()),
-              });
-              await loadFeedbacks();
-              status('feedbackStatus', 'Card #' + result.id + ' criado.');
-            } catch (error) {
-              status('feedbackStatus', error.message);
-            } finally {
-              saving = false;
-              create.disabled = false;
-            }
-          };
-          actions.append(create);
-        }
-        return card;
-      }),
-    );
-    if (!el('feedbackList').children.length)
-      el('feedbackList').textContent = 'Nenhum feedback nesta página com esse grau.';
+  // Feedbacks no quadro comum dos processos (adm/processos.js): Feedback, Em andamento e
+  // Concluído, com Categoria e Origem. Aqui fica a janela de editar assunto, observações e anexos.
+  function loadFeedbacks() {
+    window.BookProcessos?.mostrar('feedbacks');
   }
   function fillApartments(value = '') {
     const select = el('feedbackApartment');
@@ -176,7 +54,7 @@ window.BookCollaboration = (() => {
   }
   function openFeedback(feedback) {
     if (saving) return;
-    editing = feedback || { id: crypto.randomUUID(), version: 0 };
+    editing = feedback || { id: crypto.randomUUID(), version: 0, data: {} };
     attachments = structuredClone(feedback?.data.anexos || []);
     el('feedbackForm').reset();
     el('feedbackFiles').dispatchEvent(new Event('change'));
@@ -221,6 +99,9 @@ window.BookCollaboration = (() => {
         grau: el('feedbackGrade').value,
         observacoes: el('feedbackNotes').value,
         anexos: [...attachments, ...(await Promise.all(files.map(readFile)))],
+        // Categoria e Origem (migração 46) ficam como estão no quadro.
+        ...(editing.data?.categoria ? { categoria: editing.data.categoria } : {}),
+        ...(editing.data?.origem ? { origem: editing.data.origem } : {}),
       };
       await request('/api/feedbacks', { id: editing.id, version: Number(editing.version), data });
       saved = true;
@@ -231,13 +112,12 @@ window.BookCollaboration = (() => {
           recordId: String(BookStore.id()),
         });
       el('feedbackDialog').close();
-      offset = 0;
-      await loadFeedbacks();
+      loadFeedbacks();
       status('feedbackStatus', 'Feedback salvo.');
     } catch (error) {
       if (saved) {
         el('feedbackDialog').close();
-        await loadFeedbacks();
+        loadFeedbacks();
         status(
           'feedbackStatus',
           'Feedback salvo. O card de serviço não foi confirmado: ' +
@@ -334,8 +214,7 @@ window.BookCollaboration = (() => {
     const feedback = document.createElement('section');
     feedback.id = 'visaoFeedbacks';
     feedback.hidden = true;
-    feedback.innerHTML =
-      '<div class="titulo-secao"><h2>Feedbacks dos hóspedes</h2><button type="button" id="feedbackNew" class="acao-principal">+ Novo feedback</button></div><label>Grau nesta página<select id="feedbackGradeFilter"><option value="">Todos</option><option>Crítico</option><option>Razoável</option><option>Irrelevante</option></select></label><p id="feedbackStatus" role="status"></p><div id="feedbackList"></div><div class="collaboration-pagination"><button type="button" id="feedbackPrevious" class="botao-secundario">Anterior</button><button type="button" id="feedbackNext" class="botao-secundario">Próxima</button></div>';
+    feedback.innerHTML = '<p id="feedbackStatus" class="kb-notice" role="status"></p>';
     document.querySelector('main').append(feedback);
     const modal = document.createElement('dialog');
     modal.id = 'feedbackDialog';
@@ -344,23 +223,8 @@ window.BookCollaboration = (() => {
       '<div class="titulo-secao"><h2 id="feedbackDialogTitle">Novo feedback</h2><button type="button" id="feedbackClose" class="botao-secundario">Fechar</button></div><form id="feedbackForm"><label>Assunto<input id="feedbackSubject" maxlength="120" required></label><div class="collaboration-fields"><label>Condomínio<select id="feedbackHotel" required><option value="">Selecione</option></select></label><label>Apartamento<select id="feedbackApartment" required disabled></select></label></div><label>Grau<select id="feedbackGrade"><option>Crítico</option><option selected>Razoável</option><option>Irrelevante</option></select></label><label>Observações<textarea id="feedbackNotes" maxlength="8000" rows="4"></textarea></label><div id="feedbackExisting"></div><label>Anexos<input id="feedbackFiles" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,application/pdf" multiple></label><label class="collaboration-check"><input id="feedbackCreateService" type="checkbox"> Criar também um card de serviço</label><button class="acao-principal" type="submit">Salvar feedback</button><p id="feedbackFormStatus" role="status"></p></form>';
     modal.setAttribute('aria-labelledby', 'feedbackDialogTitle');
     document.body.append(modal);
-    for (const grade of ['Alta', 'Média', 'Baixa', 'A conferir', 'Não informado'])
-      el('feedbackGradeFilter').append(new Option(grade + ' (histórico)', grade));
     for (const hotel of BookCatalog.hotels) el('feedbackHotel').append(new Option(hotel, hotel));
     el('feedbackHotel').onchange = () => fillApartments();
-    el('feedbackNew').onclick = () => openFeedback();
-    el('feedbackGradeFilter').onchange = () => {
-      offset = 0;
-      loadFeedbacks();
-    };
-    el('feedbackPrevious').onclick = () => {
-      offset = Math.max(0, offset - 50);
-      loadFeedbacks();
-    };
-    el('feedbackNext').onclick = () => {
-      offset += 50;
-      loadFeedbacks();
-    };
     el('feedbackClose').onclick = () => {
       if (!saving) modal.close();
     };
@@ -458,5 +322,14 @@ window.BookCollaboration = (() => {
       if (!document.hidden && user.mestre && !el('visaoSuporte').hidden) BookWorkspace.loadMaster();
     }, 15000);
   }
-  return { init, loadFeedbacks, loadEvaluations, noteSelected, openReminderNote };
+  // Janela de editar o feedback (assunto, observações e anexos), aberta pelo card do quadro.
+  const editFeedback = (row) =>
+    openFeedback({
+      id: row.id,
+      version: row.version,
+      hotel: row.hotel,
+      service_id: row.serviceId,
+      data: row.data,
+    });
+  return { init, loadFeedbacks, editFeedback, loadEvaluations, noteSelected, openReminderNote };
 })();

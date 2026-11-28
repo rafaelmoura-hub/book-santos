@@ -17,6 +17,8 @@
     <link rel="stylesheet" href="financeiro.css?v=20261128-p8" />
     <link rel="stylesheet" href="casca.css?v=20261107-ready8" />
     <link rel="stylesheet" href="bases.css?v=20261128-p6" />
+    <!-- Quadro comum dos processos (P2 e P3). -->
+    <link rel="stylesheet" href="quadro.css?v=20261128-p2" />
     <script src="../assets/accessibility.js?v=20261107-ready8" defer></script>
     <noscript
       ><style>
@@ -151,53 +153,20 @@
           </p>
         </details>
       </section>
-      <section id="visaoChamados">
-        <div class="cards">
-          <div class="card">
-            <h3>Total</h3>
-            <p id="total">0</p>
-          </div>
-          <div class="card">
-            <h3>Abertos</h3>
-            <p id="abertos">0</p>
-          </div>
-          <div class="card">
-            <h3>Total de cards</h3>
-            <p id="andamento">0</p>
-          </div>
-          <div class="card">
-            <h3>Fechados</h3>
-            <p id="resolvidos">0</p>
-          </div>
-        </div>
-        <div class="titulo-secao">
-          <div><h2>Chamados</h2></div>
-        </div>
-        <div id="listaChamados"></div>
-      </section>
+      <!-- Quadro de chamados (Novo, Em análise, Virou card, Fechado), desenhado por adm/processos.js. -->
+      <section id="visaoChamados"></section>
       <section id="visaoOS" hidden>
-        <div class="titulo-secao">
-          <div><h2>Cards</h2></div>
-          <button class="acao-principal" data-on-click="abrirFormularioOS()">+ Abrir Card</button>
-        </div>
-        <!-- Quadro único dos cards: visual do protótipo e busca/filtros feitos no servidor. -->
-        <div class="kb-bar">
-          <div class="kb-views" role="group" aria-label="Forma de ver os cards">
-            <button type="button" data-kb-view="board" aria-pressed="true">Quadro</button>
-            <button type="button" data-kb-view="lista" aria-pressed="false">Lista</button>
-            <button type="button" data-kb-view="agenda" aria-pressed="false">Agenda</button>
-          </div>
-          <label class="kb-search" for="filtroApartamento">
-            <span class="kb-sr">Buscar cards por título ou apartamento</span>
-            <input
-              id="filtroApartamento"
-              type="search"
-              maxlength="200"
-              placeholder="Buscar"
-              autocomplete="off"
-              data-on-input="BookRoutine.filterServicesFromList()"
-            />
-          </label>
+        <!-- Quadro único dos cards no motor comum (adm/quadro.js). Busca, Filtrar, Kanban / Lista /
+             Painéis e Criar card ficam no topo da casca; o painel de filtros abre logo abaixo. -->
+        <div class="pq-topo-pecas" hidden>
+          <input
+            id="filtroApartamento"
+            type="search"
+            maxlength="200"
+            placeholder="Buscar"
+            autocomplete="off"
+            data-on-input="BookRoutine.filterServicesFromList()"
+          />
           <button
             type="button"
             id="filtrosOSBotao"
@@ -207,6 +176,15 @@
           >
             Filtrar
           </button>
+        </div>
+        <div class="kb-bar pq-sub" id="osSubvistas" hidden>
+          <div class="kb-views" role="group" aria-label="Ordem da lista de cards">
+            <button type="button" data-kb-view="board" aria-pressed="true" hidden>Quadro</button>
+            <button type="button" data-kb-view="lista" aria-pressed="false">Mais recentes</button>
+            <button type="button" data-kb-view="agenda" aria-pressed="false">
+              Agenda (por prazo)
+            </button>
+          </div>
         </div>
         <div class="filtros-card" id="filtrosOS" hidden>
           <div>
@@ -223,9 +201,9 @@
             <label for="filtroUrgenciaOS">Urgência</label
             ><select id="filtroUrgenciaOS" data-on-change="BookRoutine.filterServicesFromList()">
               <option value="">Todas as urgências</option>
-              <option value="Urgente">🔴⚠️ Alta</option>
-              <option value="Alta">🟡⚠️ Média</option>
-              <option value="Normal">🟢⚠️ Baixa</option>
+              <option value="Urgente">Alta</option>
+              <option value="Alta">Média</option>
+              <option value="Normal">Baixa</option>
               <option value="unknown">Não informada</option>
             </select>
           </div>
@@ -451,137 +429,146 @@
         <div id="estoqueTabela"></div>
       </section>
       <section id="visaoVistorias" hidden>
-        <div class="titulo-secao">
-          <div>
-            <h2>Vistorias</h2>
-            <p>Selecione um condomínio e apartamento para consultar e registrar vistorias.</p>
+        <!-- Quadro das vistorias (Caixa de entrada, Fazendo, Concluído), desenhado por adm/processos.js.
+             "Por apartamento" abre pelos atalhos de Condomínios e do painel. -->
+        <div id="vistoriasApartamentos" hidden>
+          <div class="titulo-secao">
+            <div>
+              <button type="button" id="vistoriasVoltarQuadro" class="botao-secundario">
+                Voltar ao quadro
+              </button>
+              <h2>Vistorias por apartamento</h2>
+              <p>Selecione um condomínio e apartamento para consultar e registrar vistorias.</p>
+            </div>
           </div>
+          <div class="hoteis-vistoria">
+            <button
+              class="hotel-vistoria"
+              data-hotel="Be Urban"
+              data-on-click="selecionarHotelVistoria('Be Urban')"
+            >
+              <strong>Be Urban</strong><span id="totalVistoriasBe Urban">0 vistorias</span>
+            </button>
+            <button
+              class="hotel-vistoria"
+              data-hotel="Conde Luciano"
+              data-on-click="selecionarHotelVistoria('Conde Luciano')"
+            >
+              <strong>Conde Luciano</strong
+              ><span id="totalVistoriasConde Luciano">0 vistorias</span>
+            </button>
+            <button
+              class="hotel-vistoria"
+              data-hotel="Embaré"
+              data-on-click="selecionarHotelVistoria('Embaré')"
+            >
+              <strong>Embaré</strong><span id="totalVistoriasEmbaré">0 vistorias</span>
+            </button>
+            <button
+              class="hotel-vistoria"
+              data-hotel="Helbor Stay"
+              data-on-click="selecionarHotelVistoria('Helbor Stay')"
+            >
+              <strong>Helbor Stay</strong><span id="totalVistoriasHelbor Stay">0 vistorias</span>
+            </button>
+            <button
+              class="hotel-vistoria"
+              data-hotel="Housi"
+              data-on-click="selecionarHotelVistoria('Housi')"
+            >
+              <strong>Housi</strong><span id="totalVistoriasHousi">0 vistorias</span>
+            </button>
+            <button
+              class="hotel-vistoria"
+              data-hotel="Houx"
+              data-on-click="selecionarHotelVistoria('Houx')"
+            >
+              <strong>Houx</strong><span id="totalVistoriasHoux">0 vistorias</span>
+            </button>
+            <button
+              class="hotel-vistoria"
+              data-hotel="Ipanema"
+              data-on-click="selecionarHotelVistoria('Ipanema')"
+            >
+              <strong>Ipanema</strong><span id="totalVistoriasIpanema">0 vistorias</span>
+            </button>
+            <button
+              class="hotel-vistoria"
+              data-hotel="Lume Alto da Boa Vista"
+              data-on-click="selecionarHotelVistoria('Lume Alto da Boa Vista')"
+            >
+              <strong>Lume Alto da Boa Vista</strong
+              ><span id="totalVistoriasLume Alto da Boa Vista">0 vistorias</span>
+            </button>
+            <button
+              class="hotel-vistoria"
+              data-hotel="Maralta"
+              data-on-click="selecionarHotelVistoria('Maralta')"
+            >
+              <strong>Maralta</strong><span id="totalVistoriasMaralta">0 vistorias</span>
+            </button>
+            <button
+              class="hotel-vistoria"
+              data-hotel="Marco Aurelio"
+              data-on-click="selecionarHotelVistoria('Marco Aurelio')"
+            >
+              <strong>Marco Aurelio</strong
+              ><span id="totalVistoriasMarco Aurelio">0 vistorias</span>
+            </button>
+            <button
+              class="hotel-vistoria"
+              data-hotel="Nexone"
+              data-on-click="selecionarHotelVistoria('Nexone')"
+            >
+              <strong>Nexone</strong><span id="totalVistoriasNexone">0 vistorias</span>
+            </button>
+            <button
+              class="hotel-vistoria"
+              data-hotel="Type"
+              data-on-click="selecionarHotelVistoria('Type')"
+            >
+              <strong>Type</strong><span id="totalVistoriasType">0 vistorias</span>
+            </button>
+            <button
+              class="hotel-vistoria"
+              data-hotel="Unique Residence"
+              data-on-click="selecionarHotelVistoria('Unique Residence')"
+            >
+              <strong>Unique Residence</strong
+              ><span id="totalVistoriasUnique Residence">0 vistorias</span>
+            </button>
+            <button
+              class="hotel-vistoria"
+              data-hotel="Universo Palace"
+              data-on-click="selecionarHotelVistoria('Universo Palace')"
+            >
+              <strong>Universo Palace</strong
+              ><span id="totalVistoriasUniverso Palace">0 vistorias</span>
+            </button>
+            <button
+              class="hotel-vistoria"
+              data-hotel="Unlimited"
+              data-on-click="selecionarHotelVistoria('Unlimited')"
+            >
+              <strong>Unlimited</strong><span id="totalVistoriasUnlimited">0 vistorias</span>
+            </button>
+            <button
+              class="hotel-vistoria"
+              data-hotel="VN Melo"
+              data-on-click="selecionarHotelVistoria('VN Melo')"
+            >
+              <strong>VN Melo</strong><span id="totalVistoriasVN Melo">0 vistorias</span>
+            </button>
+            <button
+              class="hotel-vistoria"
+              data-hotel="Xangô"
+              data-on-click="selecionarHotelVistoria('Xangô')"
+            >
+              <strong>Xangô</strong><span id="totalVistoriasXangô">0 vistorias</span>
+            </button>
+          </div>
+          <div id="areaVistorias"><p class="vazio">Selecione um condomínio para começar.</p></div>
         </div>
-        <div class="hoteis-vistoria">
-          <button
-            class="hotel-vistoria"
-            data-hotel="Be Urban"
-            data-on-click="selecionarHotelVistoria('Be Urban')"
-          >
-            <strong>Be Urban</strong><span id="totalVistoriasBe Urban">0 vistorias</span>
-          </button>
-          <button
-            class="hotel-vistoria"
-            data-hotel="Conde Luciano"
-            data-on-click="selecionarHotelVistoria('Conde Luciano')"
-          >
-            <strong>Conde Luciano</strong><span id="totalVistoriasConde Luciano">0 vistorias</span>
-          </button>
-          <button
-            class="hotel-vistoria"
-            data-hotel="Embaré"
-            data-on-click="selecionarHotelVistoria('Embaré')"
-          >
-            <strong>Embaré</strong><span id="totalVistoriasEmbaré">0 vistorias</span>
-          </button>
-          <button
-            class="hotel-vistoria"
-            data-hotel="Helbor Stay"
-            data-on-click="selecionarHotelVistoria('Helbor Stay')"
-          >
-            <strong>Helbor Stay</strong><span id="totalVistoriasHelbor Stay">0 vistorias</span>
-          </button>
-          <button
-            class="hotel-vistoria"
-            data-hotel="Housi"
-            data-on-click="selecionarHotelVistoria('Housi')"
-          >
-            <strong>Housi</strong><span id="totalVistoriasHousi">0 vistorias</span>
-          </button>
-          <button
-            class="hotel-vistoria"
-            data-hotel="Houx"
-            data-on-click="selecionarHotelVistoria('Houx')"
-          >
-            <strong>Houx</strong><span id="totalVistoriasHoux">0 vistorias</span>
-          </button>
-          <button
-            class="hotel-vistoria"
-            data-hotel="Ipanema"
-            data-on-click="selecionarHotelVistoria('Ipanema')"
-          >
-            <strong>Ipanema</strong><span id="totalVistoriasIpanema">0 vistorias</span>
-          </button>
-          <button
-            class="hotel-vistoria"
-            data-hotel="Lume Alto da Boa Vista"
-            data-on-click="selecionarHotelVistoria('Lume Alto da Boa Vista')"
-          >
-            <strong>Lume Alto da Boa Vista</strong
-            ><span id="totalVistoriasLume Alto da Boa Vista">0 vistorias</span>
-          </button>
-          <button
-            class="hotel-vistoria"
-            data-hotel="Maralta"
-            data-on-click="selecionarHotelVistoria('Maralta')"
-          >
-            <strong>Maralta</strong><span id="totalVistoriasMaralta">0 vistorias</span>
-          </button>
-          <button
-            class="hotel-vistoria"
-            data-hotel="Marco Aurelio"
-            data-on-click="selecionarHotelVistoria('Marco Aurelio')"
-          >
-            <strong>Marco Aurelio</strong><span id="totalVistoriasMarco Aurelio">0 vistorias</span>
-          </button>
-          <button
-            class="hotel-vistoria"
-            data-hotel="Nexone"
-            data-on-click="selecionarHotelVistoria('Nexone')"
-          >
-            <strong>Nexone</strong><span id="totalVistoriasNexone">0 vistorias</span>
-          </button>
-          <button
-            class="hotel-vistoria"
-            data-hotel="Type"
-            data-on-click="selecionarHotelVistoria('Type')"
-          >
-            <strong>Type</strong><span id="totalVistoriasType">0 vistorias</span>
-          </button>
-          <button
-            class="hotel-vistoria"
-            data-hotel="Unique Residence"
-            data-on-click="selecionarHotelVistoria('Unique Residence')"
-          >
-            <strong>Unique Residence</strong
-            ><span id="totalVistoriasUnique Residence">0 vistorias</span>
-          </button>
-          <button
-            class="hotel-vistoria"
-            data-hotel="Universo Palace"
-            data-on-click="selecionarHotelVistoria('Universo Palace')"
-          >
-            <strong>Universo Palace</strong
-            ><span id="totalVistoriasUniverso Palace">0 vistorias</span>
-          </button>
-          <button
-            class="hotel-vistoria"
-            data-hotel="Unlimited"
-            data-on-click="selecionarHotelVistoria('Unlimited')"
-          >
-            <strong>Unlimited</strong><span id="totalVistoriasUnlimited">0 vistorias</span>
-          </button>
-          <button
-            class="hotel-vistoria"
-            data-hotel="VN Melo"
-            data-on-click="selecionarHotelVistoria('VN Melo')"
-          >
-            <strong>VN Melo</strong><span id="totalVistoriasVN Melo">0 vistorias</span>
-          </button>
-          <button
-            class="hotel-vistoria"
-            data-hotel="Xangô"
-            data-on-click="selecionarHotelVistoria('Xangô')"
-          >
-            <strong>Xangô</strong><span id="totalVistoriasXangô">0 vistorias</span>
-          </button>
-        </div>
-        <div id="areaVistorias"><p class="vazio">Selecione um condomínio para começar.</p></div>
       </section>
       <section id="visaoCondominios" class="bs-tela" hidden>
         <div class="bs-topo">
@@ -795,9 +782,9 @@
           <label>Data de vencimento<input id="osVencimento" type="date" required /></label>
           <label
             >Urgência<select id="osPrioridade">
-              <option value="Normal">🟢⚠️ Baixa</option>
-              <option value="Alta">🟡⚠️ Média</option>
-              <option value="Urgente">🔴⚠️ Alta</option></select
+              <option value="Normal">Baixa</option>
+              <option value="Alta">Média</option>
+              <option value="Urgente">Alta</option></select
             ><small>Escolhida pelo administrador e exibida no card.</small></label
           >
           <label>Responsável<select id="osResponsavel" required></select></label>
@@ -885,6 +872,16 @@
             >Data do fechamento<input id="fechamentoData" type="date" required /><small
               >Ao salvar, esta data também atualiza o vencimento do card.</small
             ></label
+          >
+          <!-- Executor: lista fixa do protótipo (decisão R7). "Quem executou" continua abaixo,
+               porque o banco exige uma pessoa autorizada para finalizar. -->
+          <label
+            >Executor<select id="fechamentoExecutor" required>
+              <option value="">Selecione</option>
+              <option>Manutenção interna</option>
+              <option>Administrativo</option>
+              <option>Fornecedor externo</option>
+            </select></label
           >
           <label
             >Servi&ccedil;o realizado por terceiro?<select id="fechamentoTerceiro" required>
@@ -1100,11 +1097,13 @@
     <script src="utilidades.js?v=20261107-ready8"></script>
     <script src="administradores.js?v=20261107-ready8"></script>
     <script src="estoque.js?v=20261107-ready8"></script>
+    <script src="quadro.js?v=20261128-p2"></script>
     <script src="chamados.js?v=20261107-ready8"></script>
     <script src="cards.js?v=20261107-ready8"></script>
     <script src="fechamento.js?v=20261107-ready8"></script>
     <script src="proprietario.js?v=20261128-p8"></script>
     <script src="vistorias.js?v=20261107-ready8"></script>
+    <script src="processos.js?v=20261128-p3"></script>
     <script src="graficos.js?v=20261107-ready8"></script>
     <script src="chat.js?v=20261107-ready8"></script>
     <script src="../assets/catalog.js?v=20261107-ready8"></script>

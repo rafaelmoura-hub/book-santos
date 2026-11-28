@@ -709,7 +709,8 @@ window.BookRoutine = (() => {
     };
   }
   async function activate(tab) {
-    if (defs[tab] && tab !== 'desempenho') load(tab);
+    // Quebras (danos) usam o quadro comum dos processos (adm/processos.js).
+    if (tab === 'danos') return window.BookProcessos?.mostrar('danos');
     if (tab === 'avaliacoes' && !el('routine-desempenho').hidden) load('desempenho');
   }
   function init(profile) {
@@ -725,9 +726,8 @@ window.BookRoutine = (() => {
         const section = document.createElement('section');
         section.id = 'visao' + suffix;
         section.hidden = true;
-        section.innerHTML = '<div class="titulo-secao"><h2>' + def.label + '</h2></div>';
+        // O quadro antigo saiu: a tela é desenhada por adm/processos.js (Quebras no mesmo quadro).
         document.querySelector('main').append(section);
-        surface(kind, section);
       }
     const onboardingNav = button('Onboarding', () => mostrarAba('onboarding'));
     onboardingNav.id = 'abaOnboarding';

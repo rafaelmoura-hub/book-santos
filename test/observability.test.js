@@ -4,9 +4,9 @@ const { test } = require('node:test'),
 const { createObservability } = require('../server/observability');
 const { urgencyBadge, urgencyLabel } = require('../assets/processes');
 test('urgência escolhida pelo administrador mantém valores históricos e símbolos corretos', () => {
-  assert.equal(urgencyBadge('Urgente'), '🔴⚠️ Alta');
-  assert.equal(urgencyBadge('Alta'), '🟡⚠️ Média');
-  assert.equal(urgencyBadge('Normal'), '🟢⚠️ Baixa');
+  assert.equal(urgencyBadge('Urgente'), 'Alta');
+  assert.equal(urgencyBadge('Alta'), 'Média');
+  assert.equal(urgencyBadge('Normal'), 'Baixa');
   assert.equal(urgencyBadge(null), 'Não informada');
   assert.equal(urgencyLabel('Alta'), 'Média');
 });

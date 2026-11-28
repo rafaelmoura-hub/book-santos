@@ -304,6 +304,39 @@ function createSupabase({ url, key, secretKey, fetchImpl = fetch }) {
         body: { event_id: id },
       });
     },
+    // Quadros dos processos (migração 46): uma página de 50 de uma fase ou de todas.
+    boardPage(token, process, offset, filters) {
+      const fn = {
+        chamados: 'book_ticket_page',
+        vistorias: 'book_inspection_task_page',
+        danos: 'book_damage_page',
+        feedbacks: 'book_feedback_page',
+      }[process];
+      return request('/rest/v1/rpc/' + fn, {
+        token,
+        method: 'POST',
+        body: { page_offset: offset, filters },
+      });
+    },
+    saveInspectionTask(token, input) {
+      return request('/rest/v1/rpc/book_inspection_task_save', {
+        token,
+        method: 'POST',
+        body: { task_id: input.id, expected_version: input.version, document: input.data },
+      });
+    },
+    moveInspectionTask(token, input) {
+      return request('/rest/v1/rpc/book_inspection_task_move', {
+        token,
+        method: 'POST',
+        body: {
+          task_id: input.id,
+          expected_version: input.version,
+          new_phase: input.phase,
+          inspection: input.inspection,
+        },
+      });
+    },
     processService(token, input) {
       return request('/rest/v1/rpc/book_process_service', {
         token,

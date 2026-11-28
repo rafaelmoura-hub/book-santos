@@ -170,4 +170,128 @@ function validateFlow(input) {
     data: d,
   };
 }
-module.exports = { validateProcess, validateFlow, DAMAGE_PHOTO_MESSAGE, CONFERENCE_KEYS };
+/* Quadros dos processos (migração 46): filtros comuns e vistoria como tarefa com prazo. */
+const BOARD_PROCESSES = {
+  chamados: { tab: 'chamados', phases: ['Novo', 'Em análise', 'Virou card', 'Fechado'] },
+  vistorias: { tab: 'vistorias', phases: ['Caixa de entrada', 'Fazendo', 'Concluído'] },
+  danos: { tab: 'danos', phases: definitions.danos.phases },
+  feedbacks: { tab: 'feedbacks', phases: flowPhases.feedbacks },
+};
+function validateBoardFilters(process, raw) {
+  let filters;
+  try {
+    filters = typeof raw === 'string' || raw == null ? JSON.parse(raw || '{}') : raw;
+  } catch {
+    throw fail('Filtros inválidos.');
+  }
+  const board = Object.hasOwn(BOARD_PROCESSES, process) ? BOARD_PROCESSES[process] : null;
+  if (
+    !board ||
+    !filters ||
+    typeof filters !== 'object' ||
+    Array.isArray(filters) ||
+    Object.keys(filters).some(
+      (k) => !['search', 'phase', 'hotel', 'urgency', 'late'].includes(k),
+    ) ||
+    (filters.search !== undefined &&
+      (typeof filters.search !== 'string' || filters.search.length > 200)) ||
+    (filters.phase !== undefined &&
+      filters.phase !== '' &&
+      !board.phases.includes(filters.phase)) ||
+    (filters.hotel !== undefined &&
+      (typeof filters.hotel !== 'string' || filters.hotel.length > 120)) ||
+    (filters.late !== undefined && typeof filters.late !== 'boolean') ||
+    (filters.urgency !== undefined &&
+      (!Array.isArray(filters.urgency) ||
+        filters.urgency.length > 3 ||
+        filters.urgency.some((u) => !['Normal', 'Alta', 'Urgente'].includes(u))))
+  )
+    throw fail('Filtros inválidos.');
+  const clean = {};
+  if (filters.search?.trim()) clean.search = filters.search.trim();
+  if (filters.phase) clean.phase = filters.phase;
+  if (filters.hotel) clean.hotel = filters.hotel;
+  if (filters.urgency?.length) clean.urgency = [...new Set(filters.urgency)];
+  if (filters.late) clean.late = true;
+  return clean;
+}
+const INSPECTION_KEYS = [
+  'titulo',
+  'tipo',
+  'hotel',
+  'apartamento',
+  'prazo',
+  'responsavel',
+  'observacoes',
+];
+const INSPECTION_RESPONSIBLE = ['Administrativo', 'Manutenção'];
+function validateInspectionTask(input) {
+  const d = input?.data;
+  if (
+    !input ||
+    !uuid(input.id) ||
+    !Number.isSafeInteger(input.version) ||
+    input.version < 0 ||
+    !d ||
+    typeof d !== 'object' ||
+    Array.isArray(d) ||
+    Object.keys(d).some((k) => !INSPECTION_KEYS.includes(k)) ||
+    Object.values(d).some((v) => typeof v !== 'string')
+  )
+    throw fail('Vistoria inválida.');
+  if (
+    !d.titulo?.trim() ||
+    d.titulo.length > 120 ||
+    !['Completa', 'Simplificada'].includes(d.tipo) ||
+    !d.hotel ||
+    d.hotel.length > 120 ||
+    !d.apartamento ||
+    d.apartamento.length > 16 ||
+    !date(d.prazo) ||
+    !INSPECTION_RESPONSIBLE.includes(d.responsavel) ||
+    (d.observacoes || '').length > 4000
+  )
+    throw fail('Preencha tipo, apartamento, prazo e responsável da vistoria.');
+  return {
+    id: input.id,
+    version: input.version,
+    data: {
+      titulo: d.titulo.trim(),
+      tipo: d.tipo,
+      hotel: d.hotel,
+      apartamento: d.apartamento,
+      prazo: d.prazo,
+      responsavel: d.responsavel,
+      observacoes: d.observacoes || '',
+    },
+  };
+}
+function validateInspectionMove(input) {
+  if (
+    !input ||
+    !uuid(input.id) ||
+    !Number.isSafeInteger(input.version) ||
+    input.version < 1 ||
+    !BOARD_PROCESSES.vistorias.phases.includes(input.phase) ||
+    (input.inspection != null &&
+      (typeof input.inspection !== 'string' || !/^\d{1,16}$/.test(input.inspection)))
+  )
+    throw fail('Fase de vistoria inválida.');
+  return {
+    id: input.id,
+    version: input.version,
+    phase: input.phase,
+    inspection: input.inspection || null,
+  };
+}
+module.exports = {
+  validateProcess,
+  validateFlow,
+  validateBoardFilters,
+  validateInspectionTask,
+  validateInspectionMove,
+  BOARD_PROCESSES,
+  INSPECTION_RESPONSIBLE,
+  DAMAGE_PHOTO_MESSAGE,
+  CONFERENCE_KEYS,
+};

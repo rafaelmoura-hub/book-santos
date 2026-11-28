@@ -15,14 +15,20 @@ if (ehAdministradorMestre) document.getElementById('abaUsuarios').hidden = false
 if (ehAdministradorMestre) document.getElementById('abaBackup').hidden = false;
 
 function atualizarPainel() {
+  // Os totais antigos de chamados saíram da tela (o quadro tem os contadores por fase).
   const items = chamados();
   const totals = BookStore.totals();
-  document.getElementById('total').textContent = totals?.chamados ?? items.length;
-  document.getElementById('abertos').textContent =
-    totals?.abertos ?? items.filter((c) => (c.status || 'Aberto') === 'Aberto').length;
-  document.getElementById('andamento').textContent = totals?.ordensServico ?? osList().length;
-  document.getElementById('resolvidos').textContent =
-    totals?.fechados ?? items.filter((c) => c.status === 'Fechado').length;
+  const texto = (id, valor) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = valor;
+  };
+  texto('total', totals?.chamados ?? items.length);
+  texto(
+    'abertos',
+    totals?.abertos ?? items.filter((c) => (c.status || 'Aberto') === 'Aberto').length,
+  );
+  texto('andamento', totals?.ordensServico ?? osList().length);
+  texto('resolvidos', totals?.fechados ?? items.filter((c) => c.status === 'Fechado').length);
   if (!document.getElementById('visaoChamados').hidden) mostrarChamados();
   if (!document.getElementById('visaoOS').hidden) mostrarOS();
 }

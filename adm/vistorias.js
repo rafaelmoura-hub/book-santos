@@ -1,4 +1,6 @@
-/* Tela de administração: aba Vistorias (checklist, histórico e registro). */
+/* Tela de administração: aba Vistorias. O quadro (Caixa de entrada, Fazendo, Concluído) fica em
+   adm/processos.js; aqui ficam o checklist do real (93 itens na completa e 21 na simplificada), o
+   registro da vistoria e a consulta por apartamento. */
 const gruposChecklistVistoria = {
   'Estrutura física': [
     'Paredes e pintura',
@@ -109,9 +111,12 @@ const gruposChecklistVistoria = {
   ],
 };
 let vistoriaHotel = '',
-  vistoriaApartamento = '';
+  vistoriaApartamento = '',
+  // Tarefa do quadro que abriu o checklist: ao salvar, ela vai para Concluído.
+  tarefaChecklist = null;
 const vistorias = () => ler('vistorias');
 function atualizarTotaisVistorias() {
+  window.BookProcessos?.mostrar('vistorias');
   window.BookProperty?.refreshInspections();
   const itens = vistorias();
   BookCatalog.hotels.forEach((hotel) => {
@@ -122,6 +127,7 @@ function atualizarTotaisVistorias() {
 }
 function selecionarHotelVistoria(hotel) {
   vistoriaHotel = hotel;
+  window.BookProcessos?.vistoriasPorApartamento(true);
   document.getElementById('areaVistorias').innerHTML =
     `<h3>${escapar(hotel)} - Apartamentos</h3><div class="apartamentos-vistoria">${apartamentos(
       hotel,
@@ -137,6 +143,7 @@ function selecionarHotelVistoria(hotel) {
 }
 function selecionarApartamentoVistoria(apartamento) {
   vistoriaApartamento = apartamento;
+  if (!document.getElementById('detalheApartamentoVistoria')) return;
   const itens = vistorias()
     .filter((item) => item.hotel === vistoriaHotel && String(item.apartamento) === apartamento)
     .sort((a, b) => String(b.data || '').localeCompare(String(a.data || '')));
@@ -229,6 +236,17 @@ function renderizarChecklistVistoria() {
 }
 function fecharVistoriaModal() {
   document.getElementById('vistoriaModal').style.display = 'none';
+  tarefaChecklist = null;
+}
+// Checklist de uma vistoria do quadro: mesmo formulário, já com o apartamento e o tipo da tarefa.
+async function abrirChecklistDaTarefa(tarefa) {
+  vistoriaHotel = tarefa.hotel;
+  vistoriaApartamento = String(tarefa.apartment);
+  await abrirFormularioVistoria();
+  if (document.getElementById('vistoriaModal').style.display !== 'block') return;
+  tarefaChecklist = tarefa;
+  document.getElementById('vistoriaTipo').value = tarefa.tipo || 'Completa';
+  renderizarChecklistVistoria();
 }
 async function salvarVistoria(event) {
   event.preventDefault();
@@ -282,7 +300,9 @@ async function salvarVistoria(event) {
       } catch (erro) {
         return;
       }
+      const tarefa = tarefaChecklist;
       fecharVistoriaModal();
+      if (tarefa) return window.BookProcessos?.concluirVistoria(tarefa, item.id);
       atualizarTotaisVistorias();
       selecionarApartamentoVistoria(vistoriaApartamento);
     })

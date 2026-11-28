@@ -2,7 +2,14 @@
 const { canTab, canCollection } = require('../permissions');
 const { uuid } = require('../workspace');
 const { storeAttachments } = require('../operations');
-const { validateProcess, validateFlow } = require('../processes');
+const {
+  validateProcess,
+  validateFlow,
+  validateBoardFilters,
+  validateInspectionTask,
+  validateInspectionMove,
+  BOARD_PROCESSES,
+} = require('../processes');
 const { definitions: processDefinitions, flowPhases } = require('../../assets/processes');
 const { visibleHotels } = require('../catalog-management');
 const { fail, readBody } = require('../app/http');
@@ -16,24 +23,34 @@ const ROUTES = [
   '/api/processes/comment/delete',
   '/api/processes/service',
   '/api/processes/receive',
+  '/api/processes/board',
+  '/api/processes/page',
+  '/api/inspection-tasks',
+  '/api/inspection-tasks/move',
 ];
+// Comentários no card também em chamado e em tarefa de vistoria (migração 46).
+const COMMENT_SOURCES = { chamados: 'chamados', inspectionTasks: 'vistorias' };
 
 async function handleProcesses({ app, req, url, route, user, session, read, quota, json }) {
   if (!ROUTES.includes(route)) return false;
   const { provider } = app;
   if (user.funcao !== 'adm') throw fail(403, 'Somente administradores.');
   const validSource = (source, id) =>
-    ['process', ...Object.keys(flowPhases)].includes(source) &&
+    ['process', ...Object.keys(flowPhases), ...Object.keys(COMMENT_SOURCES)].includes(source) &&
     typeof id === 'string' &&
-    (['process', 'feedbacks'].includes(source) ? uuid(id) : /^\d{1,16}$/.test(id));
+    (['process', 'feedbacks', 'inspectionTasks'].includes(source)
+      ? uuid(id)
+      : /^\d{1,16}$/.test(id));
   const flowAllowed = (source, writing = false) =>
-    source === 'process'
-      ? Object.entries(processDefinitions).some(([kind, definition]) =>
-          canTab(user, definition.tab || kind),
-        )
-      : source === 'feedbacks'
-        ? canTab(user, 'feedbacks')
-        : canCollection(user, source, writing);
+    Object.hasOwn(COMMENT_SOURCES, source)
+      ? canTab(user, COMMENT_SOURCES[source])
+      : source === 'process'
+        ? Object.entries(processDefinitions).some(([kind, definition]) =>
+            canTab(user, definition.tab || kind),
+          )
+        : source === 'feedbacks'
+          ? canTab(user, 'feedbacks')
+          : canCollection(user, source, writing);
   if (req.method === 'GET') {
     if (route === '/api/processes/flow') {
       const source = url.searchParams.get('source'),
@@ -43,6 +60,37 @@ async function handleProcesses({ app, req, url, route, user, session, read, quot
         throw fail(400, 'Registro inválido.');
       if (!flowAllowed(source)) throw fail(403, 'Sem acesso ao acompanhamento.');
       return json(200, await provider.flowDetails(session.accessToken, source, id, before));
+    }
+    // Quadro de chamados, vistorias, quebras e feedbacks: os 50 primeiros de cada fase e os
+    // totais (board) ou uma página de 50 (page, para a Lista e o Carregar mais).
+    if (route === '/api/processes/board' || route === '/api/processes/page') {
+      const process = url.searchParams.get('process');
+      const filters = validateBoardFilters(process, url.searchParams.get('filters'));
+      const board = BOARD_PROCESSES[process];
+      if (!canTab(user, board.tab)) throw fail(403, 'Sem acesso a esta aba.');
+      const page = (offset, f) =>
+        read('board:' + process + ':' + offset + JSON.stringify(f), () =>
+          provider.boardPage(session.accessToken, process, offset, f),
+        );
+      if (route === '/api/processes/page') {
+        const offset = Number(url.searchParams.get('offset') || 0);
+        if (!Number.isSafeInteger(offset) || offset < 0 || offset > 100000)
+          throw fail(400, 'Página inválida.');
+        return json(200, await page(offset, filters));
+      }
+      const pages = await Promise.all(
+        board.phases.map((phase) =>
+          filters.phase && filters.phase !== phase ? null : page(0, { ...filters, phase }),
+        ),
+      );
+      return json(200, {
+        phases: Object.fromEntries(
+          board.phases.map((phase, i) => [
+            phase,
+            pages[i] ? { rows: pages[i].rows || [], total: Number(pages[i].total) || 0 } : null,
+          ]),
+        ),
+      });
     }
     if (
       !['/api/processes', '/api/processes/services', '/api/processes/services/board'].includes(
@@ -123,6 +171,18 @@ async function handleProcesses({ app, req, url, route, user, session, read, quot
   if (req.method !== 'POST') throw fail(405, 'Método inválido.');
   quota('routine:' + user.id, 40, 'Aguarde antes de salvar novamente.');
   const input = await readBody(req);
+  if (route === '/api/inspection-tasks' || route === '/api/inspection-tasks/move') {
+    if (!canTab(user, 'vistorias')) throw fail(403, 'Sem acesso a Vistorias.');
+    if (route === '/api/inspection-tasks/move')
+      return json(
+        200,
+        await provider.moveInspectionTask(session.accessToken, validateInspectionMove(input)),
+      );
+    const valid = validateInspectionTask(input);
+    const allowed = await visibleHotels(provider, session.accessToken, user);
+    if (!allowed.includes(valid.data.hotel)) throw fail(403, 'Sem acesso ao condomínio.');
+    return json(200, await provider.saveInspectionTask(session.accessToken, valid));
+  }
   if (route === '/api/processes') {
     if (['reservas', 'projetos', 'compras', 'onboarding'].includes(input?.kind))
       throw fail(410, 'Este processo foi removido. Use o cadastro de imóveis no Onboarding.');

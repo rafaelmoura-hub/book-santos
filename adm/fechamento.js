@@ -66,6 +66,7 @@ function abrirFechamentoOS(id) {
   const dados = o.fechamento || {};
   document.getElementById('fechamentoData').value = dados.data || dataLocalHoje();
   document.getElementById('fechamentoTerceiro').value = dados.terceiro || '';
+  document.getElementById('fechamentoExecutor').value = dados.executor || '';
   document.getElementById('fechamentoValorServico').value = BookMoney.decimal(dados.valorServico);
   document.getElementById('fechamentoTipoMaterial').value = dados.tipoMaterial || '';
   document.getElementById('fechamentoValorMaterial').value = BookMoney.decimal(dados.valorMaterial);
@@ -183,6 +184,7 @@ async function salvarRascunhoFechamentoOS() {
         ...(order.fechamento || {}),
         data: document.getElementById('fechamentoData').value,
         terceiro: document.getElementById('fechamentoTerceiro').value,
+        executor: document.getElementById('fechamentoExecutor').value,
         valorServico: BookMoney.parse(
           document.getElementById('fechamentoValorServico').value || '0.00',
         ),
@@ -246,6 +248,7 @@ async function salvarFechamentoOS(event) {
       order.fechamento = {
         data: document.getElementById('fechamentoData').value,
         terceiro: document.getElementById('fechamentoTerceiro').value,
+        executor: document.getElementById('fechamentoExecutor').value,
         valorServico: BookMoney.parse(
           document.getElementById('fechamentoValorServico').value || '0.00',
         ),

@@ -1,16 +1,7 @@
-/* Tela de administração: aba Chamados (lista, status e detalhe). */
+/* Tela de administração: aba Chamados. O quadro (Novo, Em análise, Virou card, Fechado) fica em
+   adm/processos.js; aqui ficam a troca de status usada pelo chat e o detalhe antigo do chamado. */
 function mostrarChamados() {
-  const area = document.getElementById('listaChamados'),
-    items = chamados();
-  items.sort((a, b) => Number(a.status === 'Fechado') - Number(b.status === 'Fechado'));
-  area.innerHTML = items.length
-    ? items
-        .map(
-          (c) =>
-            `<article class="chamado linha-chamado ${c.status === 'Fechado' ? 'finalizado' : ''}" data-on-click="abrirChamado(${Number(c.id)})"><div><strong>${escapar(c.assunto || 'Chamado sem assunto')}</strong><span>${escapar(c.hotel)} - Apartamento ${escapar(c.apartamento)}</span></div><select aria-label="Status" data-on-click="event.stopPropagation()" data-on-change="alterarStatus(${Number(c.id)},this.value)"><option ${(c.status || 'Aberto') === 'Aberto' ? 'selected' : ''}>Aberto</option><option ${c.status === 'Fechado' ? 'selected' : ''}>Fechado</option></select></article>`,
-        )
-        .join('')
-    : '<p class="vazio">Nenhum chamado cadastrado.</p>';
+  window.BookProcessos?.mostrar('chamados');
 }
 async function alterarStatus(id, status) {
   const items = chamados(),
