@@ -8,11 +8,10 @@ const {
   SERVICE_TYPES,
   PIPEFY_SERVICE_TYPES,
   serviceTypeFromPipefy,
-} = require('C:/Users/Dell/orca/book-santos/.claude/worktrees/agent-a5318606bd3929427/scripts/service-types');
+} = require('../scripts/service-types');
 
 // Base técnica de 28/11/2026: setores, chat (suporte e equipe), tipos de serviço e aprovação do proprietário.
-const dir =
-  'C:/Users/Dell/orca/book-santos/.claude/worktrees/agent-a5318606bd3929427/supabase/migrations';
+const dir = path.join(__dirname, '..', 'supabase', 'migrations');
 const db = new PGlite();
 const ids = {
   master: '11111111-1111-4111-8111-111111111111',
