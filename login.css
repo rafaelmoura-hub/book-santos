@@ -27,7 +27,7 @@ body.lg-page *::after {
 }
 body.lg-page .login-box {
   align-self: center;
-  width: min(416px, 100%);
+  width: min(340px, 100%);
   margin: 0;
   padding: 0;
   border: 0;
@@ -72,9 +72,9 @@ body.lg-page .login-box form {
 }
 body.lg-page .login-box label {
   display: block;
-  margin: 18px 0 8px;
-  color: var(--n1000);
-  font-size: 14px;
+  margin: 16px 0 6px;
+  color: var(--n900);
+  font-size: 13px;
   font-weight: 500;
 }
 body.lg-page .login-box label:first-child {
@@ -82,8 +82,8 @@ body.lg-page .login-box label:first-child {
 }
 body.lg-page .login-box input {
   width: 100%;
-  height: 44px;
-  min-height: 44px;
+  height: 40px;
+  min-height: 40px;
   margin: 0;
   padding: 0 12px;
   border: 1px solid var(--n500);
@@ -91,16 +91,33 @@ body.lg-page .login-box input {
   background: var(--n100);
   color: var(--n1000);
   font: inherit;
-  font-size: 15px;
-  transition: border-color 0.15s ease;
+  font-size: 14px;
+  box-shadow: 0 1px 2px rgba(16, 24, 32, 0.04);
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 body.lg-page .login-box input::placeholder {
   color: var(--suave);
 }
 body.lg-page .login-box input:focus {
-  border: 2px solid var(--brand);
-  padding: 0 11px;
+  border-color: var(--brand);
   outline: 0;
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+/* Preenchimento automático do navegador sem o fundo azul claro. */
+body.lg-page .login-box input:-webkit-autofill,
+body.lg-page .login-box input:-webkit-autofill:hover,
+body.lg-page .login-box input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--n1000);
+  caret-color: var(--n1000);
+  box-shadow: 0 0 0 1000px var(--n100) inset;
+  transition: background-color 9999s ease-out;
+}
+body.lg-page .login-box input:-webkit-autofill:focus {
+  box-shadow:
+    0 0 0 1000px var(--n100) inset,
+    0 0 0 3px var(--focus-ring);
 }
 body.lg-page .login-box .password-field input,
 body.lg-page .login-box .password-field input:focus {
@@ -114,14 +131,18 @@ body.lg-page .login-box .password-reveal {
   background: transparent !important;
   color: var(--n800);
 }
+body.lg-page .login-box .password-reveal svg {
+  width: 18px;
+  height: 18px;
+}
 body.lg-page .login-box button[type='submit'] {
   width: 100%;
-  height: 42px;
-  min-height: 42px;
-  margin: 22px 0 0;
+  height: 40px;
+  min-height: 40px;
+  margin: 20px 0 0;
   padding: 0 16px;
   border: 0;
-  border-radius: 999px;
+  border-radius: 6px;
   background: var(--brand);
   color: #fff;
   font: inherit;
@@ -141,7 +162,7 @@ body.lg-page .account-recovery {
   display: inline-block;
   width: auto;
   min-height: 0;
-  margin: 18px 0 0;
+  margin: 14px 0 0;
   padding: 4px 0;
   border: 0;
   background: none;
@@ -276,6 +297,19 @@ html[data-theme='dark'] .lg-mk .lg-mk-r {
 }
 
 /* Celular e janelas estreitas: só o formulário, alinhado em cima. */
+/* No computador a marca fica só no painel da direita: o nome some do formulário, mas continua
+   como título para leitores de tela. No celular (sem o painel) ele aparece. */
+@media (min-width: 761px) {
+  body.lg-page .lg-brand {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
 @media (max-width: 760px) {
   body.lg-page {
     grid-template-columns: minmax(0, 1fr);

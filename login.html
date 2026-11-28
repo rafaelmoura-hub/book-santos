@@ -6,6 +6,7 @@
     <title>BOOK TASK | Login</title>
     <script src="/assets/theme.js?v=20261107-ready8"></script>
     <link rel="icon" href="/assets/book-task-logo.png" type="image/png" />
+    <link rel="preload" href="/assets/inter.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/assets/brand.css?v=20261107-ready8" />
     <link rel="stylesheet" href="/assets/layout.css?v=20261107-ready8" />
     <link rel="stylesheet" href="/assets/mobile.css?v=20261107-ready8" />
@@ -37,16 +38,32 @@
             required
           />
           <label for="senha">Senha</label>
-          <input
-            type="password"
-            id="senha"
-            placeholder="Sua senha"
-            maxlength="100"
-            autocomplete="current-password"
-            required
-          />
+          <div class="password-field">
+            <input
+              type="password"
+              id="senha"
+              placeholder="Sua senha"
+              maxlength="100"
+              autocomplete="current-password"
+              required
+            />
+            <button
+              type="button"
+              class="password-reveal"
+              id="mostrarSenha"
+              aria-label="Mostrar senha"
+              aria-controls="senha"
+              aria-pressed="false"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+            </button>
+          </div>
           <button type="submit">Entrar</button>
         </form>
+        <button type="button" class="account-recovery">Esqueci minha senha</button>
         <p id="mensagem" role="status" aria-live="polite"></p>
       </main>
       <footer class="legal-footer">

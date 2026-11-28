@@ -206,12 +206,15 @@ window.BookAccount = (() => {
   }
   function init() {
     if (document.body.classList.contains('lg-page')) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'account-recovery';
-      b.textContent = 'Esqueci minha senha';
+      let b = document.querySelector('.account-recovery');
+      if (!b) {
+        b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'account-recovery';
+        b.textContent = 'Esqueci minha senha';
+        document.querySelector('.login-box form').after(b);
+      }
       b.onclick = recovery;
-      document.querySelector('.login-box form').after(b);
     } else if (document.body.dataset.screen === 'admin.js') {
       const tools = document.querySelector('.sync-tools');
       if (tools) button(tools, 'Segurança da conta', security);

@@ -37,19 +37,24 @@ if (location.protocol === 'file:') {
     'Abra pelo servidor: execute npm.cmd start na pasta do projeto e acesse http://127.0.0.1:3000. O arquivo HTML sozinho não conecta ao sistema.';
 }
 // Keep the password manager field and submission flow intact.
+// O botão de mostrar senha já vem no HTML (não aparece depois da tela pronta); cria só se faltar.
 const passwordInput = document.getElementById('senha');
-const passwordWrap = document.createElement('div');
-passwordWrap.className = 'password-field';
-passwordInput.before(passwordWrap);
-passwordWrap.append(passwordInput);
-const revealPassword = document.createElement('button');
-revealPassword.type = 'button';
-revealPassword.className = 'password-reveal';
-revealPassword.innerHTML =
-  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
-revealPassword.setAttribute('aria-label', 'Mostrar senha');
-revealPassword.setAttribute('aria-controls', 'senha');
-revealPassword.setAttribute('aria-pressed', 'false');
+let revealPassword = document.getElementById('mostrarSenha');
+if (!revealPassword?.setAttribute) {
+  const passwordWrap = document.createElement('div');
+  passwordWrap.className = 'password-field';
+  passwordInput.before(passwordWrap);
+  passwordWrap.append(passwordInput);
+  revealPassword = document.createElement('button');
+  revealPassword.type = 'button';
+  revealPassword.className = 'password-reveal';
+  revealPassword.innerHTML =
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
+  revealPassword.setAttribute('aria-label', 'Mostrar senha');
+  revealPassword.setAttribute('aria-controls', 'senha');
+  revealPassword.setAttribute('aria-pressed', 'false');
+  passwordWrap.append(revealPassword);
+}
 revealPassword.onclick = () => {
   const show = passwordInput.type === 'password';
   passwordInput.type = show ? 'text' : 'password';
@@ -57,6 +62,5 @@ revealPassword.onclick = () => {
   revealPassword.setAttribute('aria-label', show ? 'Ocultar senha' : 'Mostrar senha');
   revealPassword.setAttribute('aria-pressed', String(show));
 };
-passwordWrap.append(revealPassword);
 
 if (typeof BookAccount !== 'undefined') BookAccount.init();
