@@ -109,12 +109,21 @@
   const hotels = Object.keys(apartments).sort((a, b) =>
     a.localeCompare(b, 'pt-BR', { numeric: true, sensitivity: 'base' }),
   );
+  // Pasta do condomínio no caminho do anexo. O Supabase Storage recusa chave com acento
+  // ("InvalidKey"), então tira o acento e troca por "_" o que o Storage não aceita. Nome já
+  // aceito volta igual. Mesma regra de public.book_hotel_folder (migração 41).
+  const hotelFolder = (name) =>
+    String(name)
+      .normalize('NFD')
+      .replace(/[̀-ͯ]/gu, '')
+      .replace(/[^A-Za-z0-9_ !.*'()&$@=;:+,?-]/gu, '_');
   // This checks the path shape only; database policies authorize the actual file.
+  // Accepts legacy folders (accented names) and the ASCII folders from hotelFolder.
   const filePath = (value) =>
     typeof value === 'string' &&
-    /^[a-f0-9-]{36}\/[\p{L}\p{N}][\p{L}\p{N} ._()-]{1,99}\/[a-f0-9-]{36}$/u.test(value) &&
+    /^[a-f0-9-]{36}\/[\p{L}\p{N}_][\p{L}\p{N} _.()-]{1,99}\/[a-f0-9-]{36}$/u.test(value) &&
     !['.', '..'].includes(value.split('/')[1]);
-  const catalog = { apartments, hotels, filePath };
+  const catalog = { apartments, hotels, filePath, hotelFolder };
   if (typeof module === 'object' && module.exports) module.exports = catalog;
   else root.BookCatalog = catalog;
 })(typeof window === 'object' ? window : globalThis);

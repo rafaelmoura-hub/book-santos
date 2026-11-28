@@ -1,4 +1,4 @@
-const { hotels, filePath } = require('../assets/catalog');
+const { hotels, filePath, hotelFolder } = require('../assets/catalog');
 const { randomUUID } = require('node:crypto');
 const Money = require('../assets/money');
 const { canCollection } = require('./permissions');
@@ -119,7 +119,8 @@ async function storeAttachments(changes, user, upload, uploadedPaths = []) {
         total += file.bytes.length;
         if (total > 10 * 1024 * 1024 || files.length >= 20)
           throw fail(413, 'Envie até 20 anexos e 10 MB por gravação.');
-        const entry = { ...file, path: `${user.id}/${hotel}/${randomUUID()}` };
+        // O Storage recusa acento na chave: a pasta é o nome do condomínio sem acento.
+        const entry = { ...file, path: `${user.id}/${hotelFolder(hotel)}/${randomUUID()}` };
         files.push(entry);
         return `/api/files/${entry.path}`;
       }
