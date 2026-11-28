@@ -40,6 +40,7 @@ async function main() {
   const uploaded = new Map();
   const noteRows = new Map(),
     supportRows = new Map(),
+    ticketChatRows = new Map(),
     reminderRows = new Map(),
     feedbackRows = new Map(),
     evaluationRows = [],
@@ -347,6 +348,60 @@ async function main() {
     },
     async notifications() {
       return notificationState;
+    },
+    // Chat dos chamados (migração 35): mesmo formato de book_ticket_chats, filtrado como no banco.
+    async ticketChats(token) {
+      const me = identity(token);
+      return [...records.values()]
+        .filter(
+          (row) =>
+            row.data &&
+            row.data.criadaPorLogin !== undefined &&
+            String(row.data.id) === String(row.id),
+        )
+        .filter((row) => me.funcao !== 'cliente' || row.owner_id === me.id)
+        .map((row) => {
+          const list = (ticketChatRows.get(String(row.id)) || []).filter(
+            (m) => me.funcao !== 'cliente' || !m.nota,
+          );
+          return {
+            id: String(row.id),
+            chamadoId: String(row.id),
+            assunto: row.data.assunto,
+            clienteNome: row.data.criadaPor,
+            clienteLogin: row.data.criadaPorLogin,
+            fechado: row.data.status === 'Fechado',
+            atualizadaEm: list.at(-1)?.criadaEm || null,
+            mensagens: list.map((m) => ({ ...m, minha: m.autorId === me.id })),
+          };
+        })
+        .filter((c) => c.mensagens.length || me.funcao === 'cliente');
+    },
+    async sendTicketChat(token, input) {
+      const me = identity(token);
+      const list = ticketChatRows.get(String(input.chamadoId)) || [];
+      list.push({
+        id: input.id,
+        autorId: me.id,
+        autorTipo: me.funcao === 'cliente' ? 'cliente' : 'admin',
+        autorNome: me.nome,
+        tipo: 'texto',
+        texto: input.texto,
+        criadaEm: new Date(Date.now() + list.length).toISOString(),
+        editadaEm: null,
+        apagada: false,
+        respostaA: null,
+        nota: false,
+        lidoAdmin: me.funcao !== 'cliente',
+        lidoCliente: me.funcao === 'cliente',
+      });
+      ticketChatRows.set(String(input.chamadoId), list);
+    },
+    async readTicketChat(token, input) {
+      const me = identity(token);
+      for (const m of ticketChatRows.get(String(input.chamadoId)) || [])
+        if (m.criadaEm <= input.seen)
+          m[me.funcao === 'cliente' ? 'lidoCliente' : 'lidoAdmin'] = true;
     },
     async supportRead() {},
     async supportSummary() {

@@ -1,17 +1,13 @@
-/* Tela de administração: chat de suporte com os clientes e avisos de novas mensagens. */
+/* Tela de administração: chat de suporte com os clientes e avisos de novas mensagens.
+   As conversas vêm das tabelas do chat (migração 35), uma por chamado; a lista antiga
+   conversasSuporte fica só como histórico. */
 const CHAVE_CHAT = 'conversasSuporte';
 let conversaSelecionada = '';
+let chamadoSelecionado = '';
 let idsMensagensConhecidas = new Set();
 function lerConversasChat() {
-  try {
-    const v = JSON.parse(BookStore.getItem(CHAVE_CHAT) || '[]');
-    return Array.isArray(v) ? v : [];
-  } catch {
-    return [];
-  }
-}
-async function salvarConversasChat(items) {
-  await BookStore.setItem(CHAVE_CHAT, JSON.stringify(items));
+  const v = BookStore.chats();
+  return Array.isArray(v) ? v : [];
 }
 function chaveConversaChat(c) {
   return `${c.clienteLogin}::${c.chamadoId}`;
@@ -55,14 +51,11 @@ function mostrarConversasChat() {
 }
 async function abrirConversaChat(login, id) {
   conversaSelecionada = `${login}::${id}`;
+  chamadoSelecionado = String(id);
   const items = lerConversasChat(),
     c = items.find((x) => chaveConversaChat(x) === conversaSelecionada);
-  if (c) {
-    c.mensagens.forEach((m) => {
-      if (m.autorTipo === 'cliente') m.lidoAdmin = true;
-    });
-    await salvarConversasChat(items);
-  }
+  if (c?.mensagens.some((m) => m.autorTipo === 'cliente' && !m.lidoAdmin))
+    await BookStore.readChat(id).catch(() => {});
   const chamado = chamados().find((x) => String(x.id) === String(id));
   document.getElementById('cabecalhoConversaChat').innerHTML =
     `<strong>${escapar(c?.clienteNome || login)}</strong><span>Chamado #${escapar(id)} · ${escapar(chamado?.assunto || 'Chamado')}</span>`;
@@ -82,7 +75,7 @@ function renderizarMensagensAdmin() {
     ? c.mensagens
         .map(
           (m) =>
-            `<div class="mensagem-chat ${m.autorTipo === 'admin' ? 'minha-mensagem' : ''}"><strong>${escapar(m.autorNome)}</strong><p>${escapar(m.texto)}</p><small>${new Date(m.criadaEm).toLocaleString('pt-BR')}</small></div>`,
+            `<div class="mensagem-chat ${m.autorTipo === 'admin' ? 'minha-mensagem' : ''}"><strong>${escapar(m.autorNome)}${m.tipo === 'nota' ? ' · Nota interna' : ''}</strong><p>${escapar(m.texto)}</p><small>${new Date(m.criadaEm).toLocaleString('pt-BR')}</small></div>`,
         )
         .join('')
     : '<p class="chat-vazio">Envie uma resposta para iniciar a conversa.</p>';
@@ -92,26 +85,15 @@ async function enviarMensagemAdmin(event) {
   event.preventDefault();
   const campo = document.getElementById('textoAdmin'),
     texto = campo.value.trim();
-  if (!conversaSelecionada || !texto) return;
-  const items = lerConversasChat(),
-    c = items.find((x) => chaveConversaChat(x) === conversaSelecionada);
-  if (!c) return;
-  c.mensagens.push({
-    id: String(Date.now()),
-    autorTipo: 'admin',
-    autorNome: sessao.nome || 'Suporte',
-    texto,
-    criadaEm: new Date().toISOString(),
-    lidoAdmin: true,
-    lidoCliente: false,
-  });
+  if (!conversaSelecionada || !chamadoSelecionado || !texto) return;
   try {
-    await salvarConversasChat(items);
+    await BookStore.sendChat(chamadoSelecionado, texto);
     campo.value = '';
     mostrarConversasChat();
     renderizarMensagensAdmin();
   } catch (error) {
-    return;
+    // A gravação antiga avisava o erro; o envio novo mantém o aviso (ex.: chamado fechado).
+    alert(error.message);
   }
 }
 let avisoChatTimer = null;

@@ -337,6 +337,29 @@ function createSupabase({ url, key, secretKey, fetchImpl = fetch }) {
         body: { target_ticket: id, seen_at: seen },
       });
     },
+    // Chat dos chamados (migração 35): lista já filtrada pelo banco, envio e leitura.
+    ticketChats(token) {
+      return request('/rest/v1/rpc/book_ticket_chats', { token, method: 'POST', body: {} });
+    },
+    sendTicketChat(token, input) {
+      return request('/rest/v1/rpc/book_ticket_post', {
+        token,
+        method: 'POST',
+        body: {
+          message_id: input.id,
+          chamado: input.chamadoId,
+          message_kind: 'texto',
+          message_body: input.texto,
+        },
+      });
+    },
+    readTicketChat(token, input) {
+      return request('/rest/v1/rpc/book_ticket_read', {
+        token,
+        method: 'POST',
+        body: { chamado: input.chamadoId, seen_at: input.seen },
+      });
+    },
     supportSummary(token) {
       return request('/rest/v1/rpc/book_support_summary', { token, method: 'POST', body: {} });
     },
@@ -437,6 +460,8 @@ function createSupabase({ url, key, secretKey, fetchImpl = fetch }) {
       });
       if (id) query.set('id', `eq.${id}`);
       if (status) query.set('status', 'eq.' + status);
+      // O chat dos chamados usa a mesma tabela; o suporte do sistema fica só com o que não tem chamado.
+      query.set('chamado_id', 'is.null');
       return request(`/rest/v1/book_support_tickets?${query}`, { token });
     },
     sendSupport(token, input) {

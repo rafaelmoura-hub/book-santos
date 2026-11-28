@@ -16,6 +16,7 @@ const { handleDecision } = require('./routes/decision');
 const { handleCards } = require('./routes/cards');
 const { handleProcesses } = require('./routes/processes');
 const { handleCollaboration } = require('./routes/collaboration');
+const { handleChats } = require('./routes/chats');
 const { handleAI } = require('./routes/ai');
 const { handleWorkspace } = require('./routes/workspace');
 const { handleBackup } = require('./routes/backup');
@@ -33,6 +34,7 @@ const API_ROUTES = [
   handleCards,
   handleProcesses,
   handleCollaboration,
+  handleChats,
   handleAI,
   handleWorkspace,
   handleBackup,

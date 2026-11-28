@@ -118,18 +118,13 @@ function sair() {
 }
 mostrarChamados();
 
-const CHAVE_CHAT = 'conversasSuporte';
-let intervaloChatCliente = null;
+// O chat vem das tabelas do chat (migração 35): o servidor só devolve as conversas dos
+// chamados que esta conta abriu, sem notas internas da equipe.
+let intervaloChatCliente = null,
+  ultimaLeituraCliente = '';
 function conversasSuporte() {
-  try {
-    const v = JSON.parse(BookStore.getItem(CHAVE_CHAT) || '[]');
-    return Array.isArray(v) ? v : [];
-  } catch {
-    return [];
-  }
-}
-async function salvarConversasSuporte(items) {
-  await BookStore.setItem(CHAVE_CHAT, JSON.stringify(items));
+  const v = BookStore.chats();
+  return Array.isArray(v) ? v : [];
 }
 function chamadosDoCliente() {
   return lerChamados().filter((c) => c.criadaPorLogin === sessaoCliente.login);
@@ -171,16 +166,15 @@ async function renderizarConversaCliente() {
     return;
   }
   const items = conversasSuporte(),
-    conv = items.find((x) => String(x.chamadoId) === id && x.clienteLogin === sessaoCliente.login);
-  if (conv) {
-    let alterou = false;
-    conv.mensagens.forEach((m) => {
-      if (m.autorTipo === 'admin' && !m.lidoCliente) {
-        m.lidoCliente = true;
-        alterou = true;
-      }
-    });
-    if (alterou) await salvarConversasSuporte(items);
+    conv = items.find((x) => String(x.chamadoId) === id);
+  const leitura = `${id}:${conv?.mensagens.at(-1)?.id}`;
+  // Uma tentativa de leitura por mensagem nova: a tela redesenha a cada 1,2 s.
+  if (
+    leitura !== ultimaLeituraCliente &&
+    conv?.mensagens.some((m) => m.autorTipo === 'admin' && !m.lidoCliente)
+  ) {
+    ultimaLeituraCliente = leitura;
+    await BookStore.readChat(id).catch(() => {});
   }
   const msgs = conv?.mensagens || [];
   area.innerHTML = msgs.length
@@ -199,38 +193,17 @@ async function enviarMensagemCliente(event) {
     campo = document.getElementById('textoCliente'),
     texto = campo.value.trim();
   if (!chamadoId || !texto) return;
-  const items = conversasSuporte();
-  let conv = items.find(
-    (x) => String(x.chamadoId) === chamadoId && x.clienteLogin === sessaoCliente.login,
-  );
-  if (!conv) {
-    conv = {
-      chamadoId,
-      clienteLogin: sessaoCliente.login,
-      clienteNome: sessaoCliente.nome,
-      mensagens: [],
-    };
-    items.push(conv);
-  }
-  conv.mensagens.push({
-    id: String(Date.now()),
-    autorTipo: 'cliente',
-    autorNome: sessaoCliente.nome,
-    texto,
-    criadaEm: new Date().toISOString(),
-    lidoAdmin: false,
-    lidoCliente: true,
-  });
   try {
-    await salvarConversasSuporte(items);
+    // A conversa nasce no primeiro envio, no banco.
+    await BookStore.sendChat(chamadoId, texto);
     campo.value = '';
     renderizarConversaCliente();
   } catch (error) {
     document.getElementById('mensagensCliente').setAttribute('aria-label', error.message);
+    alert(error.message);
   }
 }
 window.addEventListener('storage', (e) => {
-  if (e.key === CHAVE_CHAT) renderizarConversaCliente();
   if (e.key === 'chamados') {
     atualizarListaChamadosChat();
     mostrarChamados();

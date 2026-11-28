@@ -13,6 +13,10 @@ window.BookStore = (() => {
   let apartmentCatalog = [];
   let totals = null,
     activeCollections = keys;
+  // Chat dos chamados: vem das tabelas do chat (/api/chats), não mais da lista conversasSuporte,
+  // que fica só como histórico de leitura.
+  let chats = [],
+    chatActive = false;
   const attachmentFields = new Map();
   function setupAttachments() {
     document.querySelectorAll('input[type="file"]').forEach((input) => {
@@ -94,13 +98,14 @@ window.BookStore = (() => {
     }
   }
   function activate(tab) {
+    chatActive = tab === 'chat';
     if (['onboarding', 'danos'].includes(tab)) {
       activeCollections = [];
       return;
     }
     const groups = {
       chamados: ['chamados'],
-      chat: ['chamados', 'conversasSuporte'],
+      chat: ['chamados'],
       os: ['ordensServico', 'chamados', 'estoqueBookSantos'],
       vistorias: ['vistorias', 'ordensServico'],
       condominios: ['chamados', 'ordensServico'],
@@ -248,8 +253,18 @@ window.BookStore = (() => {
     }
     return String(data.id);
   }
+  const canChat = () =>
+    user?.funcao === 'cliente' ||
+    (user?.funcao === 'adm' && (user.mestre || (user.tabs || []).includes('chat')));
+  async function loadChats() {
+    const next = await BookAPI.request('/api/chats');
+    if (!Array.isArray(next)) throw new Error('Conversas inválidas.');
+    const changed = JSON.stringify(next) !== JSON.stringify(chats);
+    chats = next;
+    return changed;
+  }
   async function refresh(force = false) {
-    if (!force && !activeCollections.length) return;
+    if (!force && !activeCollections.length && !chatActive) return;
     if (
       refreshing ||
       busy ||
@@ -304,6 +319,13 @@ window.BookStore = (() => {
       message(
         `Atualizado às ${new Date().toLocaleTimeString('pt-BR')}. Filtros e gráficos usam os registros carregados.${[...cursors.values()].some(Boolean) ? ' Use Carregar mais para consultar registros anteriores.' : ''}`,
       );
+      // Falha no chat não derruba o resto da tela: as conversas carregadas ficam como estão.
+      if ((force || chatActive) && canChat())
+        try {
+          if (await loadChats()) changed = true;
+        } catch (error) {
+          message(error.message, true);
+        }
     } catch (error) {
       message(error.message, true);
       if (force) throw error;
@@ -389,7 +411,10 @@ window.BookStore = (() => {
   async function init(profile) {
     setupAttachments();
     user = profile;
-    if (profile.funcao === 'cliente') activeCollections = ['chamados', 'conversasSuporte'];
+    if (profile.funcao === 'cliente') {
+      activeCollections = ['chamados'];
+      chatActive = true;
+    }
     toolbar = document.createElement('aside');
     toolbar.className = 'sync-toolbar';
     status = document.createElement('span');
@@ -487,6 +512,24 @@ window.BookStore = (() => {
       message(event.reason?.message || 'Falha na operação.', true);
     });
   }
+  async function sendChat(chamadoId, texto) {
+    await BookAPI.request('/api/chats/send', {
+      method: 'POST',
+      body: JSON.stringify({ chamadoId: String(chamadoId), id: crypto.randomUUID(), texto }),
+    });
+    if (await loadChats().catch(() => false)) notify();
+  }
+  // Marca como lido até a última mensagem já carregada (hora do servidor, não do aparelho).
+  async function readChat(chamadoId) {
+    const conversation = chats.find((c) => String(c.chamadoId) === String(chamadoId));
+    const seen = conversation?.mensagens?.at(-1)?.criadaEm;
+    if (!seen) return;
+    await BookAPI.request('/api/chats/read', {
+      method: 'POST',
+      body: JSON.stringify({ chamadoId: String(chamadoId), seen }),
+    });
+    if (await loadChats().catch(() => false)) notify();
+  }
   function validateFiles(files) {
     if (
       files.length > 20 ||
@@ -549,6 +592,9 @@ window.BookStore = (() => {
     activate,
     setupAttachments,
     includeRecord,
+    chats: () => clone(chats),
+    sendChat,
+    readChat,
     totals: () => totals,
     id: () => Date.now() * 1000 + (crypto.getRandomValues(new Uint16Array(1))[0] % 1000),
   };

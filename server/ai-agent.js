@@ -469,37 +469,16 @@ async function prepareAction(call, ctx) {
     before = { id: previous.id, status: previous.data.status };
     after = { ...before, status: 'Em andamento', reason: data.reason };
   } else if (op === 'mensagem_chamado') {
+    // Chat dos chamados nas tabelas (migração 35): o banco confere acesso, nota e chamado fechado.
     if (!text(data.texto, 2000)) throw fail(400, 'Escreva uma mensagem de até 2000 caracteres.');
-    const ticket = await getRecord(ctx, 'chamados', call.id),
-      id = `${ticket.owner_id}::${ticket.id}`;
-    const previous = await provider.record(token, 'conversasSuporte', id);
-    const message = {
-      id: randomUUID(),
-      texto: data.texto.trim(),
-      autorNome: user.nome,
-      autorTipo: 'admin',
-      criadaEm: new Date().toISOString(),
-      lidoAdmin: true,
-      lidoCliente: false,
-    };
-    const doc = {
-      ...(previous?.data || {}),
-      hotel: ticket.data.hotel,
-      chamadoId: String(ticket.id),
-      clienteLogin: ticket.data.criadaPorLogin,
-      clienteNome: ticket.data.criadaPor,
-      mensagens: [...(previous?.data.mensagens || []), message],
-    };
-    action.changes = validateChanges(
-      [{ collection: 'conversasSuporte', id, data: doc, version: previous?.version || 0 }],
-      user,
-      [...hotels, ...(await visibleHotels(provider, token, user))],
-    );
+    const ticket = await getRecord(ctx, 'chamados', call.id);
+    if (ticket.data.status === 'Fechado') throw fail(400, 'Chamado fechado: reabra para escrever.');
+    action.chat = { id: randomUUID(), chamadoId: String(ticket.id), texto: data.texto.trim() };
     after = {
       chamadoId: ticket.id,
       cliente: ticket.data.criadaPor,
       hotel: ticket.data.hotel,
-      texto: message.texto,
+      texto: action.chat.texto,
     };
   } else {
     const creating = ['criar_card', 'criar_chamado', 'registrar_vistoria'].includes(op);
@@ -992,6 +971,9 @@ function createAgent({ clock = Date.now, ttl = 10 * 60000, maxProposals = 500 } 
             await provider.aiCommit(token, changes, action.stockVersion ?? null);
           else await provider.commit(token, changes);
           result.recordId = changes[0].id;
+        } else if (action.operation === 'mensagem_chamado') {
+          await provider.sendTicketChat(token, action.chat);
+          result.recordId = action.chat.chamadoId;
         } else if (action.operation === 'reabrir_card')
           await provider.reopenOrder(token, action.input);
         else if (['criar_nota', 'editar_nota', 'excluir_nota'].includes(action.operation))
