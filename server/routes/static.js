@@ -2,6 +2,8 @@
 const path = require('node:path');
 const { asset, acceptsGzip } = require('../static-assets');
 const { fail } = require('../app/http');
+const { gzipSync } = require('node:zlib');
+const { BUILD } = require('../version');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const ALLOWED_FILE =
@@ -52,14 +54,30 @@ async function serveStatic({ req, res, route, user }) {
   if (/\.(css|js|png|svg|woff2)$/.test(file)) {
     const etag = content.etag;
     res.setHeader('ETag', etag);
-    res.setHeader('Cache-Control', 'private, max-age=0, must-revalidate');
+    // Arquivo pedido com a versão desta publicação (?v=BUILD): o navegador guarda e não pergunta de
+    // novo até a próxima publicação, que troca o ?v= das páginas. Sem a versão: confere sempre.
+    const asked = new URL(req.url || route, 'http://book').searchParams.get('v');
+    res.setHeader(
+      'Cache-Control',
+      asked === BUILD
+        ? 'private, max-age=31536000, immutable'
+        : 'private, max-age=0, must-revalidate',
+    );
     if (req.headers['if-none-match'] === etag) {
       res.writeHead(304);
       return res.end();
     }
   }
-  const zipped = content.gzip && acceptsGzip(req.headers['accept-encoding']);
-  const bytes = zipped ? content.gzip : content.bytes;
+  let zipped = content.gzip && acceptsGzip(req.headers['accept-encoding']);
+  let bytes = zipped ? content.gzip : content.bytes;
+  if (path.extname(file) === '.html') {
+    // As páginas sempre saem com o ?v= desta publicação nos arquivos que carregam.
+    const html = Buffer.from(
+      content.bytes.toString('utf8').replace(/\?v=[0-9A-Za-z._-]+/g, '?v=' + BUILD),
+    );
+    zipped = acceptsGzip(req.headers['accept-encoding']) && html.length > 1024;
+    bytes = zipped ? gzipSync(html) : html;
+  }
   const contentType =
     path.extname(file) === '.png'
       ? 'image/png'

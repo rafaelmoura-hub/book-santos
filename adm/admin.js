@@ -126,35 +126,54 @@ window.addEventListener('storage', (e) => {
     if (conversaSelecionada) renderizarMensagensAdmin();
   }
 });
-idsMensagensConhecidas = new Set(
-  lerConversasChat().flatMap((c) => (c.mensagens || []).map((m) => m.id)),
-);
-atualizarBadgeChat();
-BookWorkspace.init(sessao);
-BookAccount.init();
-BookCollaboration.init(sessao);
-BookRoutine.init(sessao);
-BookOnboarding.init();
-BookProperty.init(sessao);
+// Cada parte inicia sozinha: se uma quebrar com os dados reais, as outras (e a casca) continuam,
+// e o nome da parte fica em window.bookFalhasInicio e no console, para achar o defeito.
+window.bookFalhasInicio = [];
+function iniciarParte(nome, iniciar) {
+  try {
+    iniciar();
+  } catch (error) {
+    window.bookFalhasInicio.push(nome);
+    console.error('BOOK TASK: a parte "' + nome + '" não iniciou.', error);
+  }
+}
+iniciarParte('chat antigo', () => {
+  idsMensagensConhecidas = new Set(
+    lerConversasChat().flatMap((c) => (c.mensagens || []).map((m) => m.id)),
+  );
+  atualizarBadgeChat();
+});
+iniciarParte('workspace', () => BookWorkspace.init(sessao));
+iniciarParte('conta', () => BookAccount.init());
+iniciarParte('colaboração', () => BookCollaboration.init(sessao));
+iniciarParte('rotina', () => BookRoutine.init(sessao));
+iniciarParte('onboarding', () => BookOnboarding.init());
+iniciarParte('imóvel', () => BookProperty.init(sessao));
 window.addEventListener('book:catalog', () => {
   if (vistoriaHotel) selecionarHotelVistoria(vistoriaHotel);
 });
-BookDecision.init();
-BookActivity.init();
-BookNotifications.init(sessao);
-BookNavigation.init();
-BookSectors.init();
+iniciarParte('decisão', () => BookDecision.init());
+iniciarParte('atividade', () => BookActivity.init());
+iniciarParte('avisos', () => BookNotifications.init(sessao));
+// A casca depois das partes que criam botões que ela recolhe (avisos, IA, notas...).
+iniciarParte('casca', () => BookNavigation.init());
+iniciarParte('setores', () => BookSectors.init());
 window.addEventListener('book:theme', () => {
   if (!document.getElementById('visaoDashboard').hidden) atualizarDashboard();
 });
 
-document.getElementById('masterSupportRefresh').onclick = () => BookWorkspace.loadMaster();
+iniciarParte('suporte do mestre', () => {
+  document.getElementById('masterSupportRefresh').onclick = () => BookWorkspace.loadMaster();
+});
 // Abre a tela do endereço (#cards, #estoque...) ou o Início, como no protótipo.
-const pedida = BookNavigation.requested();
-const primeiraAba = pedida && BookNavigation.allowed(pedida) ? pedida : 'inicio';
-mostrarAba(primeiraAba);
-document.getElementById('osVencimento').min = dataLocalHoje();
-atualizarPainel();
+iniciarParte('primeira tela', () => {
+  const pedida = BookNavigation.requested();
+  mostrarAba(pedida && BookNavigation.allowed(pedida) ? pedida : 'inicio');
+});
+iniciarParte('vencimento', () => {
+  document.getElementById('osVencimento').min = dataLocalHoje();
+});
+iniciarParte('números', () => atualizarPainel());
 
 window.addEventListener('book:data', () => {
   atualizarPainel();

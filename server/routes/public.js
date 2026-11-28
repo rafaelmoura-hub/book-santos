@@ -1,6 +1,7 @@
 // Rotas sem sessão nem checagem de origem: documentos legais, saúde e prontidão.
 const { renderLegal, legalConfig } = require('../legal');
 const { fail } = require('../app/http');
+const { BUILD } = require('../version');
 
 // O cache de prontidão vive aqui, um por instância de servidor.
 function createPublicRoutes({ provider, clock }) {
@@ -20,7 +21,7 @@ function createPublicRoutes({ provider, clock }) {
       return true;
     }
     if (route === '/health' && req.method === 'GET')
-      return json(200, { status: 'ok', version: '20261107-ready8' });
+      return json(200, { status: 'ok', version: BUILD });
     if (route === '/ready/release' && req.method === 'GET') {
       if (clock() >= releaseUntil) {
         if (!releaseCheck)
