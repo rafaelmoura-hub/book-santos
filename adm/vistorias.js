@@ -18,6 +18,15 @@ const gruposChecklistVistoria = {
     'Jacuzzi',
     'Acrílico Book Imóvel',
     'Imã de geladeira Book Santos',
+    // Itens separados como no Pipefy (decisão V1A do Rafael, 28/11/2026).
+    'Rejunte',
+    'Interruptores',
+    'Espelhos de tomada',
+    'Maçanetas',
+    'Dobradiças',
+    'Metais de registro e torneira',
+    'Plafon',
+    'Portas de roupeiro',
   ],
   Eletrônicos: [
     'Ar-condicionado',
@@ -31,6 +40,8 @@ const gruposChecklistVistoria = {
     'Ferro de passar',
     'Depurador de ar',
     'Wi-Fi',
+    'Limpeza do ar-condicionado (filtros)',
+    'Filtro da máquina de lavar',
   ],
   Cozinha: [
     'Pia e torneira',
@@ -45,7 +56,7 @@ const gruposChecklistVistoria = {
     'Vazamentos',
     'Termostato do refrigerador',
     'Interruptores',
-    'Espelhos',
+    'Espelhos de tomada',
     'Dobradiças',
   ],
   Banheiro: [
@@ -178,14 +189,41 @@ async function abrirFormularioVistoria() {
   renderizarChecklistVistoria();
   document.getElementById('vistoriaModal').style.display = 'block';
 }
+// Vistoria simplificada igual à do Pipefy (decisão V3A do Rafael, 28/11/2026): só os 12 itens de
+// Estrutura física e os 9 de Eletrodomésticos, com os nomes do checklist completo quando existem.
+const gruposChecklistSimplificada = {
+  'Estrutura física': [
+    'Luminárias',
+    'Ar-condicionado',
+    'Banheiro e louças',
+    'Cozinha em geral',
+    'Paredes e pintura',
+    'Limpeza e lixo',
+    'Decoração',
+    'Chuveiro, ducha e aquecimento',
+    'Filtro de água',
+    'Acrílico Book Imóvel',
+    'Imã de geladeira Book Santos',
+    'Jacuzzi',
+  ],
+  Eletrônicos: [
+    'Geladeira',
+    'Micro-ondas',
+    'Fogão/cooktop',
+    'Televisão e controle',
+    'Secador de cabelo',
+    'Ferro de passar',
+    'Cafeteira',
+    'Depurador de ar',
+    'Máquina de lavar',
+  ],
+};
 function renderizarChecklistVistoria() {
   const simplificada = document.getElementById('vistoriaTipo').value === 'Simplificada';
-  document.getElementById('gruposVistoria').innerHTML = Object.entries(gruposChecklistVistoria)
-    .map(([grupo, itens]) => {
-      const lista = simplificada
-        ? itens.slice(0, grupo === 'Banheiro' || grupo === 'Sacada' ? 4 : 2)
-        : itens;
-      return `<fieldset class="grupo-checklist"><legend>${escapar(grupo)}</legend>${lista.map((nome, i) => `<label>${escapar(nome)}<select name="check-${Object.keys(gruposChecklistVistoria).indexOf(grupo)}-${i}" data-grupo="${escapar(grupo)}" data-item="${escapar(nome)}" required><option value="">Selecione</option><option>Em ordem</option><option>Com problema</option><option>Não se aplica</option></select></label>`).join('')}</fieldset>`;
+  const grupos = simplificada ? gruposChecklistSimplificada : gruposChecklistVistoria;
+  document.getElementById('gruposVistoria').innerHTML = Object.entries(grupos)
+    .map(([grupo, lista]) => {
+      return `<fieldset class="grupo-checklist"><legend>${escapar(grupo)}</legend>${lista.map((nome, i) => `<label>${escapar(nome)}<select name="check-${Object.keys(grupos).indexOf(grupo)}-${i}" data-grupo="${escapar(grupo)}" data-item="${escapar(nome)}" required><option value="">Selecione</option><option>Em ordem</option><option>Com problema</option><option>Não se aplica</option></select></label>`).join('')}</fieldset>`;
     })
     .join('');
 }
