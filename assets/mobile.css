@@ -1,4 +1,9 @@
 /* Phone layouts share the existing controls, forms and theme tokens. */
+/* Fora do celular o menu de baixo não aparece (a regra geral de nav do ui.css o virava um menu lateral
+   por cima do conteúdo do portal do cliente). */
+body[data-screen] > nav.mobile-bottom {
+  display: none;
+}
 .mobile-bottom,
 .mobile-profile,
 .mobile-more-heading,

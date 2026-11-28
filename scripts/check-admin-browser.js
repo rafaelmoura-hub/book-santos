@@ -2080,6 +2080,10 @@ async function main() {
       "location.pathname === '/cliente/cliente.html' && typeof abrirChamado === 'function'",
     );
     await capture('cliente-desktop');
+    // No computador nada pode ficar por cima do conteúdo do portal (o menu do celular já ficou).
+    await evaluate(
+      "(()=>{const b=document.querySelector('body > nav.mobile-bottom');if(b&&b.getClientRects().length)throw Error('Menu do celular aparece no computador');for(const el of document.querySelectorAll('main h2, main label, main button')){const r=el.getBoundingClientRect();if(!r.width||!r.height)continue;const hit=document.elementFromPoint(r.left+2,r.top+r.height/2);if(hit&&!el.contains(hit)&&!hit.contains(el)&&hit.closest('body > nav, body > header'))throw Error('Conteúdo do portal coberto: '+el.textContent.trim().slice(0,40));}})()",
+    );
     await send('Emulation.setDeviceMetricsOverride', {
       width: 390,
       height: 844,
