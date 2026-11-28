@@ -934,3 +934,138 @@ test('pagamento adiantado pela Book: a cobrar, cobrado e recebido, com quem e qu
   assert.equal(backup.owner_advances[0].status, 'recebido');
   assert.ok(Array.isArray(backup.owner_approvals));
 });
+
+test('pagamento adiantado cancelado: motivo obrigatório, recebido não cancela, cancelado é final e destrava o card', async () => {
+  const fechamento = (value, payer = 'Proprietário') => ({
+    data: '2026-11-28',
+    executadoPorLogin: `${ids.assistant}@test.com`,
+    responsavelPagamento: payer,
+    valorServico: value,
+    valorMaterial: '0.00',
+  });
+  const save = async (id, patch) => {
+    const current = await record('ordensServico', id);
+    return commit('ordensServico', id, { ...current.data, ...patch }, Number(current.version));
+  };
+  const advance = (id, version, amount, status) =>
+    rpc('public.book_owner_advance_save($1,$2,$3,$4)', [String(id), version, amount, status]);
+  const cancel = (id, version, reason) =>
+    rpc('public.book_owner_advance_cancel($1,$2,$3)', [String(id), version, reason]);
+  const card = (id) => ({
+    id,
+    hotel: 'Unlimited',
+    apartamento: '1111',
+    titulo: 'Troca da resistência',
+    status: 'Aberta',
+  });
+  await actor(ids.assistant);
+  for (const id of [920, 921]) {
+    await commit('ordensServico', id, card(id));
+    await save(id, { status: 'Em andamento', fechamento: fechamento('80.00') });
+    await advance(id, 0, '80.00', 'a_cobrar');
+  }
+
+  // Acesso: só quem registra o adiantamento cancela.
+  for (const id of [ids.governance, ids.outsider]) {
+    await actor(id);
+    await rejects(cancel(920, 1, 'Lançado por engano'), '42501');
+  }
+  await actor(ids.assistant);
+  // Motivo obrigatório.
+  for (const reason of [null, '', '   ', 'ab', 'x'.repeat(301)])
+    await rejects(cancel(920, 1, reason), '22023', /motivo/);
+  await rejects(cancel(920, 0, 'Lançado por engano'), '22023');
+  await rejects(cancel(920, 2, 'Lançado por engano'), 'PT409');
+  await rejects(cancel(911, 1, 'Lançado por engano'), '22023', /sem adiantamento/);
+  // "cancelado" não entra pela função de registrar.
+  await rejects(advance(920, 1, null, 'cancelado'), '22023', /inválido/);
+  // Antes de cancelar, o card continua travado.
+  await rejects(
+    save(920, { fechamento: fechamento('80.00', 'Book Santos') }),
+    '22023',
+    /proprietário/,
+  );
+
+  // Cancelar de "a cobrar": quem, quando e motivo vêm do banco.
+  await actor(ids.maintainer);
+  const cancelled = await cancel(920, 1, '  Lançado por engano  ');
+  assert.equal(cancelled.status, 'cancelado');
+  assert.equal(cancelled.cancelled_by, ids.maintainer);
+  assert.equal(cancelled.cancelled_by_name, 'Manutencista');
+  assert.ok(cancelled.cancelled_at);
+  assert.equal(cancelled.cancel_reason, 'Lançado por engano');
+  assert.equal(cancelled.charged_at, null);
+  assert.equal(Number(cancelled.version), 2);
+
+  // Cancelado é final: não cancela de novo, não anda nem muda de valor.
+  await rejects(cancel(920, 2, 'De novo'), '42501', /cancelado/);
+  await rejects(advance(920, 2, null, 'cobrado'), '22023', /cancelado/);
+  await rejects(advance(920, 2, null, 'recebido'), '22023', /cancelado/);
+
+  // Cancelado deixa de travar o pagador e o custo do card.
+  await actor(ids.assistant);
+  await save(920, { fechamento: fechamento('10.00', 'Book Santos') });
+  // Novo adiantamento só com as regras do primeiro registro.
+  await rejects(advance(920, 2, '10.00', 'a_cobrar'), '22023', /proprietário/);
+  await save(920, { fechamento: fechamento('60.00') });
+  await rejects(advance(920, 2, '60.01', 'a_cobrar'), '22023', /custo/);
+  await rejects(advance(920, 1, '60.00', 'a_cobrar'), 'PT409');
+  const renewed = await advance(920, 2, '60.00', 'a_cobrar');
+  assert.equal(renewed.status, 'a_cobrar');
+  assert.equal(Number(renewed.amount), 60);
+  assert.equal(renewed.advanced_by, ids.assistant);
+  assert.equal(renewed.cancelled_at, null);
+  assert.equal(renewed.cancel_reason, null);
+  assert.equal(Number(renewed.version), 3);
+  // O novo adiantamento volta a travar o card.
+  await rejects(save(920, { fechamento: fechamento('59.99') }), '22023', /custo/);
+
+  // Cancelar de "cobrado": a cobrança fica registrada.
+  await advance(921, 1, null, 'cobrado');
+  const fromCharged = await cancel(921, 2, 'Proprietário pagou direto ao prestador');
+  assert.equal(fromCharged.status, 'cancelado');
+  assert.ok(fromCharged.charged_at);
+  assert.ok(fromCharged.cancelled_at);
+  await save(921, { fechamento: fechamento('80.00', 'Book Santos') });
+
+  // Recebido não cancela: o dinheiro já entrou.
+  await rejects(cancel(910, 4, 'Lançado por engano'), '42501', /recebido/);
+
+  // Ninguém cancela direto na tabela.
+  await rejects(
+    db.query("update public.book_owner_advances set status='cancelado' where record_id='910'"),
+    '42501',
+  );
+
+  // Auditoria e histórico do card registram cada passo.
+  assert.deepEqual(
+    (
+      await rows(
+        "select action from public.book_flow_events where record_id='920' and action ~ '(Adiantado|Adiantamento|cobrar|Cobrado|Recebido)' order by id",
+      )
+    ).map((r) => r.action),
+    ['Adiantado pela Book Santos', 'Adiantamento cancelado', 'Adiantado pela Book Santos'],
+  );
+  await actor(ids.master);
+  const audit = await rows(
+    "select previous,current from public.book_owner_approval_audit where kind='adiantamento' and record_id in ('920','921') order by id",
+  );
+  // 920: registro, cancelamento, novo registro; 921: registro, cobrado, cancelamento.
+  assert.equal(audit.length, 6);
+  const cancels = audit.filter((a) => a.current.status === 'cancelado');
+  assert.deepEqual(
+    cancels.map((a) => a.previous.status),
+    ['a_cobrar', 'cobrado'],
+  );
+  assert.ok(cancels.every((a) => a.current.cancel_reason && a.current.cancelled_by));
+  // O novo registro guarda o cancelado inteiro na auditoria.
+  const replaced = audit.find((a) => a.previous?.status === 'cancelado');
+  assert.equal(replaced.previous.cancel_reason, 'Lançado por engano');
+  assert.equal(replaced.current.status, 'a_cobrar');
+
+  // Backup leva os cancelados.
+  const backup = await rpc("public.book_backup(array['ordensServico'])");
+  const saved = backup.owner_advances.find((a) => a.record_id === '921');
+  assert.equal(saved.status, 'cancelado');
+  assert.equal(saved.cancel_reason, 'Proprietário pagou direto ao prestador');
+});
