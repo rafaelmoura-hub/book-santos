@@ -361,3 +361,15 @@ test('auditoria de permissões: anon sem dados e security definer com search_pat
     ),
   );
 });
+
+test('migração 43: anon não usa sequência nem executa função de gatilho do schema public', async () => {
+  await db.exec('reset role');
+  const sequencias = await db.query(
+    "select c.relname from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and case when c.relkind='S' then has_sequence_privilege('anon',c.oid,'usage') else false end",
+  );
+  assert.deepEqual(sequencias.rows, []);
+  const gatilhos = await db.query(
+    "select p.oid::regprocedure::text f from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.prorettype='trigger'::regtype and has_function_privilege('anon',p.oid,'execute')",
+  );
+  assert.deepEqual(gatilhos.rows, []);
+});
