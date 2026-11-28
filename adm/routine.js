@@ -678,9 +678,16 @@ window.BookRoutine = (() => {
         const time = document.createElement('small');
         time.textContent = new Date(e.created_at).toLocaleString('pt-BR');
         const text = document.createElement('p');
-        text.className = 'collaboration-text';
-        text.textContent = e.body || e.current?.phase || '';
+        text.className = e.apagado ? 'workspace-hint' : 'collaboration-text';
+        text.textContent = e.apagado ? 'Comentário apagado' : e.body || e.current?.phase || '';
         node.append(strong, time, text);
+        // Apagar comentário só no card de serviço (mesma regra e confirmação de adm/activity.js).
+        if (
+          flow.source === 'ordensServico' &&
+          !el('flowComment').hidden &&
+          BookActivity.podeApagarComentario(e, user)
+        )
+          node.append(BookActivity.botaoApagar(e, removeComment));
         if (e.current) {
           const detail = document.createElement('details');
           const summary = document.createElement('summary');
@@ -693,6 +700,26 @@ window.BookRoutine = (() => {
         return node;
       }),
     );
+  }
+  async function removeComment(e) {
+    if (busy) return;
+    busy = true;
+    setBusy('flowDialog', true);
+    try {
+      if (!(await BookActivity.apagarComentario(e.id))) return;
+      const source = flow.source,
+        id = flow.id;
+      flow = await req('/api/processes/flow?source=' + source + '&id=' + encodeURIComponent(id));
+      flow.source = source;
+      flow.id = id;
+      renderFlow();
+      status('flowStatus', 'Comentário apagado.');
+    } catch (error) {
+      status('flowStatus', error.message);
+    } finally {
+      busy = false;
+      setBusy('flowDialog', false);
+    }
   }
   function orderOpened(id) {
     BookActivity.openCard(id);

@@ -340,6 +340,42 @@ window.BookActivity = (() => {
       if (!el('visaoDashboard').hidden) timer = setTimeout(() => load(true), 800);
     });
   }
+  /* Apagar comentário (migração 47, POST /api/processes/comment/delete): quem escreveu ou o
+     mestre; comentário importado do Pipefy (current.importacao), só o mestre. O banco confere de
+     novo; aqui só decide se o botão aparece. Apagado volta com "apagado": true e body vazio. */
+  const usuarioAtual = () => (typeof sessao !== 'undefined' ? sessao : null);
+  function podeApagarComentario(e, usuario = usuarioAtual()) {
+    if (!e || e.action !== 'Comentário' || e.apagado || !e.id || !usuario) return false;
+    if (usuario.mestre) return true;
+    return !e.current?.importacao && !!e.actor_id && e.actor_id === usuario.id;
+  }
+  async function apagarComentario(id) {
+    if (!confirm('Apagar este comentário? Na linha do tempo ele fica como "Comentário apagado".'))
+      return false;
+    await post('/api/processes/comment/delete', { id: String(id) });
+    return true;
+  }
+  function botaoApagar(e, acao) {
+    const b = button('Apagar', () => acao(e, b));
+    b.setAttribute('aria-label', 'Apagar comentário de ' + (e.actor_name || 'usuário'));
+    return b;
+  }
+  // Um evento da linha do tempo do card; textos entram por textContent (nada vira HTML).
+  function eventNode(e, { podeEscrever = false, aoApagar } = {}) {
+    const row = node('article');
+    row.className = 'routine-event';
+    row.append(
+      node('strong', (e.action === 'Comentário' ? 'Comentário' : e.action) + ' · ' + e.actor_name),
+      node('small', new Date(e.created_at).toLocaleString('pt-BR')),
+    );
+    if (e.apagado) {
+      const gone = node('p', 'Comentário apagado');
+      gone.className = 'workspace-hint';
+      row.append(gone);
+    } else row.append(node('p', e.body || e.current?.phase || ''));
+    if (podeEscrever && aoApagar && podeApagarComentario(e)) row.append(botaoApagar(e, aoApagar));
+    return row;
+  }
   async function openCard(id) {
     const generation = ++version,
       host = node('section');
@@ -393,19 +429,8 @@ window.BookActivity = (() => {
         if (generation !== version) return;
         if (!append) history.replaceChildren();
         const events = data.events.slice(0, 50);
-        for (const e of events) {
-          const row = node('article');
-          row.className = 'routine-event';
-          row.append(
-            node(
-              'strong',
-              (e.action === 'Comentário' ? 'Comentário' : e.action) + ' · ' + e.actor_name,
-            ),
-            node('small', new Date(e.created_at).toLocaleString('pt-BR')),
-            node('p', e.body || e.current?.phase || ''),
-          );
-          history.append(row);
-        }
+        const podeEscrever = BookWorkspace.can('os');
+        for (const e of events) history.append(eventNode(e, { podeEscrever, aoApagar: remove }));
         if (!history.children.length)
           history.append(node('p', 'Nenhum comentário ou atividade registrada.'));
         before = events.at(-1)?.id;
@@ -413,6 +438,23 @@ window.BookActivity = (() => {
         status.textContent = '';
       } catch (error) {
         if (generation === version) status.textContent = error.message;
+      }
+    }
+    // Apagar: confirma, grava e recarrega a linha do tempo (o comentário volta como apagado).
+    async function remove(e, b) {
+      if (busy) return;
+      busy = true;
+      b.disabled = true;
+      try {
+        if (!(await apagarComentario(e.id))) return;
+        await read();
+        status.textContent = 'Comentário apagado.';
+        window.dispatchEvent(new Event('book:data'));
+      } catch (error) {
+        status.textContent = error.message;
+      } finally {
+        busy = false;
+        b.disabled = false;
       }
     }
     if (BookWorkspace.can('os')) {
@@ -507,5 +549,5 @@ window.BookActivity = (() => {
     }
     await read();
   }
-  return { init, load, openCard };
+  return { init, load, openCard, eventNode, podeApagarComentario, apagarComentario, botaoApagar };
 })();

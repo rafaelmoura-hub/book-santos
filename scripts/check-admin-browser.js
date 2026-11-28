@@ -525,8 +525,24 @@ async function main() {
               (!before || Number(e.id) < Number(before)),
           )
           .reverse()
-          .slice(0, 51),
+          .slice(0, 51)
+          // Como book_flow_details da migração 47: apagado sai sem texto e com "apagado": true.
+          .map((e) =>
+            e.deleted_at
+              ? { ...e, body: '', previous: null, current: null, apagado: true }
+              : { ...e, apagado: false },
+          ),
       };
+    },
+    // Como book_flow_comment_delete (migração 47): autor ou mestre; importado só o mestre.
+    async flowCommentDelete(token, id) {
+      const e = flowRows.find((r) => r.id === String(id));
+      if (!e || e.action !== 'Comentário') throw Error('Comentário indisponível.');
+      if (e.deleted_at) throw Error('Este comentário já foi apagado.');
+      const who = identity(token);
+      if (!who.mestre && (e.current?.importacao || e.actor_id !== who.id))
+        throw Error('Só quem escreveu o comentário (ou o mestre) pode apagá-lo.');
+      e.deleted_at = new Date().toISOString();
     },
     async saveFlow(token, input) {
       const key = input.source + ':' + input.id,
@@ -567,6 +583,7 @@ async function main() {
         id: String(flowRows.length + 1),
         source: input.source,
         record_id: input.id,
+        actor_id: identity(token).id,
         actor_name: identity(token).nome,
         action: 'Comentário',
         body: input.body,
@@ -2699,6 +2716,38 @@ async function main() {
       "document.getElementById('osDetalhesModal').style.display==='block' && document.getElementById('osDetalhes').textContent.includes('Feedback do hóspede')",
     );
     await capture('detalhes-card');
+    // Migração 47 no card aberto: Apagar comentário (confirmação e linha do tempo recarregada) e as
+    // caixas da Conferência gravadas no acompanhamento.
+    const deleteDialogs = dialogs.length;
+    await evaluate(`(async()=>{
+      const pause=()=>new Promise(r=>setTimeout(r,50));
+      const host=()=>document.getElementById('cardActivity');
+      for(let i=0;i<100&&!host()?.querySelector('form');i++)await pause();
+      const form=host().querySelector('form');form.querySelector('textarea').value='Comentário para apagar';await form.onsubmit({preventDefault(){}});
+      const alvo=()=>[...host().querySelectorAll('.routine-event')].find(n=>n.textContent.includes('Comentário para apagar'));
+      const botao=[...(alvo()?.querySelectorAll('button')||[])].find(b=>b.textContent==='Apagar');
+      if(!botao||botao.getAttribute('aria-label')!=='Apagar comentário de Mestre')throw Error('Botão Apagar ausente no comentário');
+      botao.click();
+      for(let i=0;i<100&&alvo();i++)await pause();
+      if(alvo())throw Error('Comentário não foi apagado');
+      const apagado=[...host().querySelectorAll('.routine-event')].find(n=>n.querySelector('.workspace-hint')?.textContent==='Comentário apagado');
+      if(!apagado||apagado.querySelector('button'))throw Error('Comentário apagado sem texto discreto ou com botão');
+      const caixa=document.getElementById('osConferencia');
+      if(!caixa||caixa.querySelector('h3').textContent!=='Conferência')throw Error('Conferência ausente no card');
+      const rotulos=[...caixa.querySelectorAll('label')].map(l=>l.textContent);
+      if(JSON.stringify(rotulos)!==JSON.stringify(['Serviço aprovado','Fotos anexadas','Fotos enviadas ao proprietário','Financeiro ciente']))throw Error('Rótulos da conferência: '+rotulos);
+      const marca=caixa.querySelector('[data-conferencia="servicoAprovado"]');
+      for(let i=0;i<100&&marca.disabled;i++)await pause();
+      marca.checked=true;marca.dispatchEvent(new Event('change'));
+      for(let i=0;i<100&&caixa.querySelector('[role=status]').textContent!=='Conferência salva.';i++)await pause();
+      if(caixa.querySelector('[role=status]').textContent!=='Conferência salva.')throw Error('Conferência não salvou: '+caixa.querySelector('[role=status]').textContent);
+      const id=document.getElementById('fechamentoIdOS').value;
+      const lido=await BookAPI.request('/api/processes/flow?source=ordensServico&id='+id);
+      if(lido.meta?.data?.servicoAprovado!==true||lido.meta.data.financeiroCiente!==false)throw Error('Conferência gravada errada');
+    })()`);
+    if (!dialogs.slice(deleteDialogs).some((m) => m.startsWith('Apagar este comentário?')))
+      throw Error('Confirmação de apagar comentário ausente');
+    dialogs.splice(deleteDialogs);
     await evaluate(
       "if(document.getElementById('flowDialog').open||document.getElementById('processDialog').open)throw Error('Agenda abriu formulário diferente');if(JSON.stringify([...document.getElementById('osDetalheStatus').options].map(o=>o.text))!==JSON.stringify(['Novo','Andamento','Recusado','Finalizado']))throw Error('Status diferentes no card normal');document.getElementById('botaoFinalizarOS').click();if(document.getElementById('fechamentoModal').style.display!=='block')throw Error('Agenda sem fechamento normal');document.getElementById('fechamentoModal').style.display='none'",
     );

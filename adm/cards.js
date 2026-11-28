@@ -465,7 +465,7 @@ function abrirOS(id) {
   const area = document.getElementById('osDetalhes');
   // As ações ficam num bloco fixo (#osAcoes) que acompanha a coluna da direita a cada abertura.
   const acoes = document.getElementById('osAcoes');
-  area.innerHTML = `<div class="cm-head"><p class="cm-crumb">Cards<span aria-hidden="true">/</span><b>${escapar(fase)}</b></p><h2 id="osDetalhesTitulo">${escapar(o.titulo || 'Card')}</h2><p class="cm-meta">${escapar(o.hotel)} · Apto ${escapar(o.apartamento)}</p></div><div class="cm-body"><div class="cm-l" id="osDetalhesCampos"><section class="cm-sec"><h3>Descrição</h3><p class="cm-desc">${escapar(o.descricao) || 'Sem descrição.'}</p></section><section class="cm-sec cm-files"><h3>Anexos e arquivos</h3>${anexos}</section><section class="cm-sec cm-close">${o.fechamento ? '' : '<h3>Fechamento</h3>'}${fechamento}</section></div><aside class="cm-r" aria-label="Fase, resumo e ações do card"><section class="cm-box"><h3>Fase</h3><ol class="cm-steps">${passos}</ol><label class="cm-field">Status do card<select id="osDetalheStatus" data-on-change="alterarStatusOS(${Number(o.id)},this.value)" ${BookWorkspace.can('os') && !o.importacao?.parcial ? '' : 'disabled'}>${opcoesStatusOS(status)}</select></label>${o.motivoRecusa ? `<p class="cm-note"><b>${status === 'Recusada' ? 'Motivo da recusa' : 'Último motivo de recusa'}:</b> ${escapar(o.motivoRecusa)}</p>` : ''}</section><section class="cm-box"><h3>Resumo</h3><div class="cm-resumo"><p><b>Card #:</b> ${escapar(o.id)}</p><p><b>Hotel:</b> ${escapar(o.hotel)}</p><p><b>Apartamento:</b> ${escapar(o.apartamento)}</p><p><b>Abertura:</b> ${escapar(o.data)}</p><p class="deadline deadline-${prazo}"><b>Vencimento:</b> ${formatarData(o.vencimento)}</p><p><b>Urgência:</b> ${escapar(o.importacao?.parcial && !o.prioridadeDefinidaPeloAdmin ? 'Não informada' : BookProcesses.urgencyBadge(o.prioridade))}</p>${vinculo}</div></section></aside></div>`;
+  area.innerHTML = `<div class="cm-head"><p class="cm-crumb">Cards<span aria-hidden="true">/</span><b>${escapar(fase)}</b></p><h2 id="osDetalhesTitulo">${escapar(o.titulo || 'Card')}</h2><p class="cm-meta">${escapar(o.hotel)} · Apto ${escapar(o.apartamento)}</p></div><div class="cm-body"><div class="cm-l" id="osDetalhesCampos"><section class="cm-sec"><h3>Descrição</h3><p class="cm-desc">${escapar(o.descricao) || 'Sem descrição.'}</p></section><section class="cm-sec cm-files"><h3>Anexos e arquivos</h3>${anexos}</section><section class="cm-sec cm-close">${o.fechamento ? '' : '<h3>Fechamento</h3>'}${fechamento}</section></div><aside class="cm-r" aria-label="Fase, resumo e ações do card"><section class="cm-box"><h3>Fase</h3><ol class="cm-steps">${passos}</ol><label class="cm-field">Status do card<select id="osDetalheStatus" data-on-change="alterarStatusOS(${Number(o.id)},this.value)" ${BookWorkspace.can('os') && !o.importacao?.parcial ? '' : 'disabled'}>${opcoesStatusOS(status)}</select></label>${o.motivoRecusa ? `<p class="cm-note"><b>${status === 'Recusada' ? 'Motivo da recusa' : 'Último motivo de recusa'}:</b> ${escapar(o.motivoRecusa)}</p>` : ''}</section><section class="cm-box"><h3>Resumo</h3><div class="cm-resumo"><p><b>Card #:</b> ${escapar(o.id)}</p><p><b>Hotel:</b> ${escapar(o.hotel)}</p><p><b>Apartamento:</b> ${escapar(o.apartamento)}</p><p><b>Abertura:</b> ${escapar(o.data)}</p><p class="deadline deadline-${prazo}"><b>Vencimento:</b> ${formatarData(o.vencimento)}</p><p><b>Urgência:</b> ${escapar(o.importacao?.parcial && !o.prioridadeDefinidaPeloAdmin ? 'Não informada' : BookProcesses.urgencyBadge(o.prioridade))}</p>${vinculo}</div></section>${conferenciaOSHtml()}</aside></div>`;
   area.querySelector('.cm-r').append(acoes);
   let editButton = document.getElementById('botaoEditarOS');
   if (!editButton) {
@@ -502,8 +502,100 @@ function abrirOS(id) {
       ? 'Preencher/editar informações do serviço'
       : 'Registrar informações e finalizar o card';
   window.BookOwner?.montar(o);
+  montarConferenciaOS(o);
   document.getElementById('osDetalhesModal').style.display = 'block';
   window.BookRoutine?.orderOpened(String(o.id));
+}
+/* ---------- conferência do card (migração 47) ---------- */
+// Só marcações sim/não no acompanhamento do card (book_flow_save, meta.data); não exigem nada para
+// finalizar. Gravam por POST /api/processes/flow, o mesmo caminho de "Proprietário avisado".
+const CONFERENCIA_OS = [
+  ['servicoAprovado', 'Serviço aprovado'],
+  ['fotosAnexadas', 'Fotos anexadas'],
+  ['fotosAoProprietario', 'Fotos enviadas ao proprietário'],
+  ['financeiroCiente', 'Financeiro ciente'],
+];
+// O acompanhamento é gravado inteiro: o resto dele vai junto. Responsável e prazo ficam de fora
+// porque o banco os copia para o card (trocariam o responsável e o vencimento atuais).
+const ACOMPANHAMENTO_OS = [
+  'origem',
+  'prestador',
+  'motivo',
+  'respostaCliente',
+  'resolvidoPor',
+  'proprietarioAvisado',
+  'centralAvisada',
+  'anuncioAtualizado',
+  'protocoloAtualizado',
+];
+function conferenciaOSHtml() {
+  return `<section class="cm-box" id="osConferencia" aria-labelledby="osConferenciaTitulo"><h3 id="osConferenciaTitulo">Conferência</h3>${CONFERENCIA_OS.map(([chave, rotulo]) => `<label class="collaboration-check"><input type="checkbox" data-conferencia="${escapar(chave)}" disabled>${escapar(rotulo)}</label>`).join('')}<p class="cm-note" role="status"></p></section>`;
+}
+// Corpo do POST /api/processes/flow a partir da leitura atual do card e das caixas marcadas.
+function corpoConferenciaOS(id, fluxo, marcas) {
+  const anterior = fluxo.meta?.data || {},
+    registro = fluxo.record?.data || {},
+    status = registro.status || 'Aberta',
+    data = {};
+  for (const chave of ACOMPANHAMENTO_OS)
+    if (anterior[chave] !== undefined && anterior[chave] !== null) data[chave] = anterior[chave];
+  for (const [chave] of CONFERENCIA_OS) data[chave] = !!marcas[chave];
+  // Recusado: o banco exige o motivo e o copia para o card; vai o motivo que o card já tem.
+  if (status === 'Recusada') data.motivo = registro.motivoRecusa || data.motivo || '';
+  return {
+    source: 'ordensServico',
+    id: String(id),
+    version: Number(fluxo.meta?.version || 0),
+    recordVersion: Number(fluxo.recordVersion),
+    phase: ETAPA_OS[status] || 'Novo',
+    data,
+  };
+}
+async function montarConferenciaOS(o) {
+  const caixa = document.getElementById('osConferencia');
+  if (!caixa) return;
+  const id = String(o.id),
+    aviso = caixa.querySelector('[role=status]'),
+    caixas = [...caixa.querySelectorAll('[data-conferencia]')],
+    pode = BookWorkspace.can('os') && !o.importacao?.parcial,
+    ler = () =>
+      BookAPI.request('/api/processes/flow?source=ordensServico&id=' + encodeURIComponent(id));
+  const pintar = (fluxo) => {
+    for (const c of caixas) {
+      c.checked = !!fluxo.meta?.data?.[c.dataset.conferencia];
+      c.disabled = !pode;
+    }
+  };
+  try {
+    const fluxo = await ler();
+    if (caixa.isConnected) pintar(fluxo);
+  } catch (error) {
+    aviso.textContent = error.message;
+    return;
+  }
+  for (const c of caixas)
+    c.onchange = async () => {
+      caixas.forEach((x) => (x.disabled = true));
+      aviso.textContent = 'Salvando conferência…';
+      const marcas = Object.fromEntries(caixas.map((x) => [x.dataset.conferencia, x.checked]));
+      try {
+        await BookAPI.request('/api/processes/flow', {
+          method: 'POST',
+          body: JSON.stringify(corpoConferenciaOS(id, await ler(), marcas)),
+        });
+        const salvo = await ler();
+        if (!caixa.isConnected) return;
+        pintar(salvo);
+        aviso.textContent = 'Conferência salva.';
+      } catch (error) {
+        aviso.textContent = error.message;
+        try {
+          if (caixa.isConnected) pintar(await ler());
+        } catch {
+          caixas.forEach((x) => (x.disabled = !pode));
+        }
+      }
+    };
 }
 async function alterarStatusOS(id, status) {
   const items = osList(),
