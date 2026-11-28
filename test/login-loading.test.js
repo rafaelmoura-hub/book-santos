@@ -58,7 +58,8 @@ for (const fail of [false, true])
       },
     };
     const pending = context.entrar(event);
-    assert.equal(classes.has('login-loading'), true);
+    // A logo não gira mais ao entrar: o botão desabilitado já indica o carregamento.
+    assert.equal(classes.has('login-loading'), false);
     assert.equal(button.disabled, true);
     assert.equal(attributes['aria-busy'], 'true');
     await context.entrar(event);

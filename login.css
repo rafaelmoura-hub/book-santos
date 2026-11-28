@@ -206,196 +206,72 @@ body.lg-page .legal-footer p {
   top: 12px;
 }
 
-/* Lado direito: o quadro em miniatura do protótipo. */
+/* Lado direito: painel da marca, sem ilustração (padrão dos sistemas SaaS). Segue o tema claro/escuro. */
 .lg-r {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 24px;
-  padding: 32px 48px;
+  display: grid;
+  place-items: center;
+  margin: 12px 12px 12px 0;
+  padding: 48px;
   overflow: hidden;
-  background:
-    radial-gradient(60% 55% at 70% 35%, #e5efff 0, rgba(229, 239, 255, 0) 70%),
-    radial-gradient(50% 50% at 30% 75%, #eeeaff 0, rgba(238, 234, 255, 0) 70%), #f7f8fc;
+  border-radius: 16px;
+  /* Cor sólida por baixo do degradê: é a que a conferência de contraste lê. */
+  background-color: #0052dc;
+  background-image:
+    radial-gradient(120% 90% at 85% 10%, rgba(255, 255, 255, 0.16), transparent 55%),
+    linear-gradient(150deg, #1a6dff 0%, #005efc 45%, #0047c2 100%);
+  color: #fff;
 }
 html[data-theme='dark'] .lg-r {
-  background:
-    radial-gradient(60% 55% at 70% 35%, #132544 0, rgba(19, 37, 68, 0) 70%),
-    radial-gradient(50% 50% at 30% 75%, #1e1838 0, rgba(30, 24, 56, 0) 70%), #0e1217;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  background-color: #0f1a2e;
+  background-image:
+    radial-gradient(90% 70% at 80% 15%, rgba(92, 155, 255, 0.22), transparent 60%),
+    linear-gradient(160deg, #13213a 0%, #0f1a2e 55%, #0b1322 100%);
 }
-/* Ilustração própria (SVG embutido no login.html): sobrado com jardim, telhado no formato da logo
-   (livro em seta para cima). Checks acendem nas janelas um de cada vez; parado para quem pede menos movimento. */
-.lg-r {
-  --il-halo: rgba(0, 94, 252, 0.06);
-  --il-grass: #e3f1e8;
-  --il-walk: #eef1f5;
-  --il-wall: #ffffff;
-  --il-edge: #dcdfe5;
-  --il-win: #eaf1fc;
-  --il-frame: #d3deef;
-  --il-door: #dbe6fb;
-  --il-roofl: #0b1f3f;
-  --il-roofr: #005efc;
-  --il-leaf: #bfe1cb;
-  --il-leaf2: #a9d6b9;
-  --il-trunk: #c9b8a3;
-  --il-bush: #b2dcc0;
-  --il-flower: #f3b6c4;
-  --il-ck-bg: #e3f4ea;
-  --il-ck: #1e8a5a;
+.lg-wm {
+  position: absolute;
+  right: -12%;
+  bottom: -18%;
+  width: 70%;
+  height: auto;
+  opacity: 0.08;
 }
-html[data-theme='dark'] .lg-r {
-  --il-halo: rgba(92, 155, 255, 0.07);
-  --il-grass: #15261d;
-  --il-walk: #1c232c;
-  --il-wall: #1a2028;
-  --il-edge: #2a3440;
-  --il-win: #232b35;
-  --il-frame: #2e3946;
-  --il-door: #22304a;
-  --il-roofl: #ffffff;
-  --il-roofr: #5c9bff;
-  --il-leaf: #1f4632;
-  --il-leaf2: #1a3c2b;
-  --il-trunk: #4a3f33;
-  --il-bush: #1d4030;
-  --il-flower: #8a4d5b;
-  --il-ck-bg: #173326;
-  --il-ck: #4cc38a;
+.lg-wm path {
+  fill: #fff;
 }
-.lg-il {
-  display: block;
-  width: auto;
-  max-width: 100%;
-  /* Encolhe em janelas baixas para o painel nunca rolar. */
-  height: min(360px, calc(100svh - 230px));
-  min-height: 160px;
-}
-.il-halo {
-  fill: var(--il-halo);
-}
-.il-grass {
-  fill: var(--il-grass);
-}
-.il-walk {
-  fill: var(--il-walk);
-}
-.il-wall {
-  fill: var(--il-wall);
-  stroke: var(--il-edge);
-  stroke-width: 1.5;
-}
-.il-floor,
-.il-frame {
-  fill: none;
-  stroke: var(--il-frame);
-  stroke-width: 1.5;
-}
-.il-floor {
-  stroke: var(--il-edge);
-}
-.il-win {
-  fill: var(--il-win);
-}
-.il-door {
-  fill: var(--il-door);
-}
-.il-knob {
-  fill: var(--il-roofr);
-}
-.il-roofl {
-  fill: var(--il-roofl);
-}
-.il-roofr {
-  fill: var(--il-roofr);
-}
-.il-trunk {
-  fill: var(--il-trunk);
-}
-.il-leaf {
-  fill: var(--il-leaf);
-}
-.il-leaf2 {
-  fill: var(--il-leaf2);
-}
-.il-bush {
-  fill: var(--il-bush);
-}
-.il-flower {
-  fill: var(--il-flower);
-}
-.il-fence {
-  fill: none;
-  stroke: var(--il-edge);
-  stroke-width: 3;
-  stroke-linecap: round;
-}
-.il-ckm {
-  transform-box: fill-box;
-  transform-origin: center;
-}
-.il-ckbg {
-  fill: var(--il-ck-bg);
-}
-.il-ckm circle {
-  fill: var(--il-ck);
-}
-.il-ckm path {
-  fill: none;
-  stroke: #fff;
-  stroke-width: 2.2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .il-ckm {
-    animation: il-pisca 6.4s ease-in-out infinite both;
-  }
-  .il-d2 {
-    animation-delay: 1.6s;
-  }
-  .il-d3 {
-    animation-delay: 3.2s;
-  }
-  .il-d4 {
-    animation-delay: 4.8s;
-  }
-}
-@keyframes il-pisca {
-  0%,
-  8% {
-    opacity: 0;
-    transform: scale(0.6);
-  }
-  16%,
-  62% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  72%,
-  100% {
-    opacity: 0;
-    transform: scale(0.85);
-  }
-}
-.lg-r-txt {
-  width: min(420px, 100%);
+.lg-r-in {
+  position: relative;
+  display: grid;
+  justify-items: center;
   text-align: center;
 }
-.lg-r-t {
-  margin: 0 0 8px;
-  color: var(--n1000);
-  font-size: 24px;
-  font-weight: 700;
-  letter-spacing: -0.015em;
-  line-height: 1.25;
+.lg-mk {
+  width: 88px;
+  height: auto;
+  margin-bottom: 22px;
+}
+.lg-mk .lg-mk-l {
+  fill: #fff;
+}
+.lg-mk .lg-mk-r {
+  fill: rgba(255, 255, 255, 0.62);
+}
+html[data-theme='dark'] .lg-mk .lg-mk-r {
+  fill: #5c9bff;
+}
+.lg-r-name {
+  margin: 0 0 10px;
+  color: #fff;
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
 }
 .lg-r-s {
   margin: 0;
-  color: var(--suave);
-  font-size: 15px;
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 16px;
   line-height: 1.5;
 }
 
@@ -425,21 +301,10 @@ html[data-theme='dark'] .lg-r {
     margin-bottom: 18px;
   }
 }
-.brand-logo.login-loading {
-  animation: login-logo-spin 1.2s linear infinite;
-}
-@keyframes login-logo-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   body.lg-page .login-box input,
   body.lg-page .login-box button[type='submit'] {
     transition: none;
-  }
-  .brand-logo.login-loading {
-    animation: none;
   }
 }
 @media (forced-colors: active) {

@@ -3,10 +3,8 @@ async function entrar(event) {
   const mensagem = document.getElementById('mensagem');
   const button = event.target.querySelector('button[type="submit"]');
   if (button.disabled) return;
-  const logo = document.querySelector('.brand-logo');
   button.disabled = true;
   event.target.setAttribute('aria-busy', 'true');
-  logo?.classList.add('login-loading');
   mensagem.textContent = '';
   try {
     const usuario = await BookAPI.request('/api/login', {
@@ -29,7 +27,6 @@ async function entrar(event) {
   } catch (error) {
     mensagem.textContent = error.message;
   } finally {
-    logo?.classList.remove('login-loading');
     event.target.setAttribute('aria-busy', 'false');
     button.disabled = false;
   }
