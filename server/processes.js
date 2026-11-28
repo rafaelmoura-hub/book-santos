@@ -3,6 +3,13 @@ const { uuid } = require('./workspace');
 const Money = require('../assets/money');
 const fail = (m) => Object.assign(new Error(m), { status: 400 });
 const DAMAGE_PHOTO_MESSAGE = 'Anexe pelo menos uma foto do item danificado para abrir a quebra.';
+// Etapa de conferência do card (migração 47): marcações sim/não, só guardadas; não exigem nada.
+const CONFERENCE_KEYS = [
+  'servicoAprovado',
+  'fotosAnexadas',
+  'fotosAoProprietario',
+  'financeiroCiente',
+];
 // Na criação os anexos chegam como data URL; o conteúdo é conferido depois em storeAttachments.
 const isNewImage = (a) => /^data:image\/(?:jpeg|png|webp|gif);base64,/.test(a.dados);
 function validateProcess(input) {
@@ -134,6 +141,7 @@ function validateFlow(input) {
           'centralAvisada',
           'anuncioAtualizado',
           'protocoloAtualizado',
+          ...CONFERENCE_KEYS,
         ].includes(k),
     )
   )
@@ -145,6 +153,7 @@ function validateFlow(input) {
         'centralAvisada',
         'anuncioAtualizado',
         'protocoloAtualizado',
+        ...CONFERENCE_KEYS,
       ].includes(k)
         ? typeof v !== 'boolean'
         : typeof v !== 'string' || v.length > 2000
@@ -161,4 +170,4 @@ function validateFlow(input) {
     data: d,
   };
 }
-module.exports = { validateProcess, validateFlow, DAMAGE_PHOTO_MESSAGE };
+module.exports = { validateProcess, validateFlow, DAMAGE_PHOTO_MESSAGE, CONFERENCE_KEYS };

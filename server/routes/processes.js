@@ -13,6 +13,7 @@ const ROUTES = [
   '/api/processes/services/board',
   '/api/processes/flow',
   '/api/processes/comment',
+  '/api/processes/comment/delete',
   '/api/processes/service',
   '/api/processes/receive',
 ];
@@ -166,6 +167,13 @@ async function handleProcesses({ app, req, url, route, user, session, read, quot
       id: input.id,
       body: input.body.trim(),
     });
+  } else if (route === '/api/processes/comment/delete') {
+    // Quem pode apagar (autor ou mestre; importado do Pipefy só o mestre) é decidido no banco,
+    // em book_flow_comment_delete (migração 47). O comentário fica marcado como apagado.
+    const id = typeof input?.id === 'number' ? String(input.id) : input?.id;
+    if (typeof id !== 'string' || !/^[1-9]\d{0,15}$/.test(id))
+      throw fail(400, 'Comentário inválido.');
+    await provider.flowCommentDelete(session.accessToken, id);
   } else if (route === '/api/processes/service') {
     if (!canTab(user, 'os')) throw fail(403, 'Sem acesso a Cards.');
     if (

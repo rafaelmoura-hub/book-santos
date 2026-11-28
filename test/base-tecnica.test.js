@@ -8,10 +8,11 @@ const {
   SERVICE_TYPES,
   PIPEFY_SERVICE_TYPES,
   serviceTypeFromPipefy,
-} = require('../scripts/service-types');
+} = require('C:/Users/Dell/orca/book-santos/.claude/worktrees/agent-a5318606bd3929427/scripts/service-types');
 
 // Base técnica de 28/11/2026: setores, chat (suporte e equipe), tipos de serviço e aprovação do proprietário.
-const dir = path.join(__dirname, '..', 'supabase', 'migrations');
+const dir =
+  'C:/Users/Dell/orca/book-santos/.claude/worktrees/agent-a5318606bd3929427/supabase/migrations';
 const db = new PGlite();
 const ids = {
   master: '11111111-1111-4111-8111-111111111111',
@@ -692,6 +693,10 @@ test('aprovação do proprietário: acima do limite só avança com marcação e
   // Abaixo do limite segue direto, inclusive para finalizar.
   await commit('ordensServico', 901, card(901));
   await save(901, closing('80.00'));
+  await db.query("select public.book_flow_comment('ordensServico','901','Serviço feito')");
+  const foto901 = await upload('book-attachments', ids.assistant, 'Unlimited');
+  await actor(ids.assistant);
+  await save(901, { anexos: [{ nome: 'foto.png', dados: '/api/files/' + foto901 }] });
   await save(901, closing('80.00', 'Finalizada'));
   assert.equal((await record('ordensServico', 901)).data.status, 'Finalizada');
 
@@ -729,6 +734,10 @@ test('aprovação do proprietário: acima do limite só avança com marcação e
   await mark(print, '150.00', 1);
   await save(902, closing('150.00'));
 
+  await db.query("select public.book_flow_comment('ordensServico','902','Serviço feito')");
+  const foto902 = await upload('book-attachments', ids.assistant, 'Unlimited');
+  await actor(ids.assistant);
+  await save(902, { anexos: [{ nome: 'foto.png', dados: '/api/files/' + foto902 }] });
   // Decisão 2A: quem não é assistente administrativo nem supervisão não finaliza.
   await actor(ids.maintainer);
   await rejects(save(902, closing('150.00', 'Finalizada')), '42501', /finalizam/);
@@ -882,6 +891,10 @@ test('pagamento adiantado pela Book: a cobrar, cobrado e recebido, com quem e qu
   await rejects(save(910, { fechamento: fechamento('69.99') }), '22023', /custo/);
   await save(910, { fechamento: fechamento('75.00') });
   // Finalizar não impede a cobrança, que costuma vir na prestação de contas seguinte.
+  await db.query("select public.book_flow_comment('ordensServico','910','Serviço feito')");
+  const foto910 = await upload('book-attachments', ids.assistant, 'Unlimited');
+  await actor(ids.assistant);
+  await save(910, { anexos: [{ nome: 'foto.png', dados: '/api/files/' + foto910 }] });
   await save(910, { status: 'Finalizada', fechamento: fechamento('75.00') });
 
   await actor(ids.maintainer);

@@ -297,6 +297,13 @@ function createSupabase({ url, key, secretKey, fetchImpl = fetch }) {
         body: { source_name: input.source, target_id: input.id, message_body: input.body },
       });
     },
+    flowCommentDelete(token, id) {
+      return request('/rest/v1/rpc/book_flow_comment_delete', {
+        token,
+        method: 'POST',
+        body: { event_id: id },
+      });
+    },
     processService(token, input) {
       return request('/rest/v1/rpc/book_process_service', {
         token,
