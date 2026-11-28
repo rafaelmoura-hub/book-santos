@@ -1,16 +1,43 @@
+/* Usuários (pacote P7): tabela do protótipo (Nome, Perfil, Condomínios, Telas, Situação).
+   Clicar na linha abre a leitura no painel lateral, com Editar e Pausar ou Reativar.
+   Criar e editar continuam no formulário real (e-mail, senha, abas e condomínios). */
 window.BookUsers = (() => {
   let users = [],
     editing = null,
     saving = false,
     canCreate = false,
     loaded = false,
-    loading = null;
+    loading = null,
+    pausing = false;
   const el = (id) => document.getElementById(id);
   const esc = (value) =>
     String(value ?? '').replace(
       /[&<>"']/g,
       (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
     );
+  const tabLabels = () => (window.BookWorkspace && BookWorkspace.labels) || {};
+  const allHotels = () => (window.BookCatalog && BookCatalog.hotels) || [];
+  const lb = (text, color) => `<span class="eq-lb ${color}">${esc(text)}</span>`;
+  const perfil = (user) =>
+    user.mestre ? 'Mestre' : user.funcao === 'adm' ? 'Administrador' : 'Cliente';
+  function condominios(user) {
+    if (user.mestre) return 'Todos';
+    const list = (user.book_hotel_access || []).map((row) => row.hotel);
+    const all = allHotels();
+    if (list.length && all.length && all.every((hotel) => list.includes(hotel))) return 'Todos';
+    return list.join(', ') || 'Nenhum';
+  }
+  function telas(user) {
+    if (user.funcao !== 'adm') return 'Chamados';
+    const labels = tabLabels(),
+      ids = Object.keys(labels);
+    if (user.mestre) return String(ids.length || 'Todas');
+    const tabs = (user.tabs ?? ids).filter((tab) => tab in labels);
+    if (ids.length && tabs.length === ids.length) return String(ids.length);
+    if (!tabs.length) return 'Nenhuma';
+    return tabs.length <= 3 ? tabs.map((tab) => labels[tab]).join(', ') : `${tabs.length} telas`;
+  }
+  const situacao = (user) => (user.paused_at ? lb('Pausado', 'gray') : lb('Ativo', 'green'));
   function tabFields() {
     if (el('usuarioAbas')) return;
     const field = document.createElement('fieldset');
@@ -40,36 +67,30 @@ window.BookUsers = (() => {
     const selected = users.filter((user) =>
       `${user.nome} ${user.login}`.toLocaleLowerCase('pt-BR').includes(query),
     );
-    el('listaUsuarios').innerHTML =
-      selected
-        .map((user) => {
-          const card = document.createElement('article');
-          card.className = 'chamado usuario-card';
-          const hotels = user.mestre
-            ? 'Todos os condomínios'
-            : (user.book_hotel_access || []).map((row) => row.hotel).join(', ') ||
-              'Sem acesso aos condomínios';
-          card.innerHTML = `<div><strong>${esc(user.nome)}</strong><p>${esc(user.login)}</p><p><b>Função:</b> ${user.mestre ? 'Administrador mestre' : user.funcao === 'adm' ? 'Administrador' : 'Cliente'}</p><p><b>Acesso:</b> ${esc(hotels)}</p></div>`;
-          if (user.mestre) {
-            const badge = document.createElement('span');
-            badge.className = 'selo-status';
-            badge.textContent = 'Conta protegida';
-            card.appendChild(badge);
-          } else {
-            const button = document.createElement('button');
-            button.type = 'button';
-            button.className = 'botao-secundario';
-            button.textContent = 'Editar permissões';
-            button.dataset.userId = user.id;
-            card.appendChild(button);
-          }
-          return card.outerHTML;
-        })
-        .join('') || '<p class="vazio">Nenhum usuário encontrado.</p>';
+    const cell = (label, html) => `<td data-l="${label}">${html}</td>`;
+    el('listaUsuarios').innerHTML = selected.length
+      ? `<table class="eq-tbl eq-usuarios"><caption class="kb-sr">Usuários</caption><thead><tr><th scope="col">Nome</th><th scope="col">Perfil</th><th scope="col">Condomínios</th><th scope="col">Telas</th><th scope="col">Situação</th></tr></thead><tbody>${selected
+          .map(
+            (user) =>
+              `<tr tabindex="0" data-user-id="${esc(user.id)}" aria-label="${esc(user.nome)}: abrir">` +
+              cell('Nome', esc(user.nome)) +
+              cell('Perfil', esc(perfil(user))) +
+              cell('Condomínios', esc(condominios(user))) +
+              cell('Telas', esc(telas(user))) +
+              cell('Situação', situacao(user)) +
+              '</tr>',
+          )
+          .join('')}</tbody></table>`
+      : '<p class="vazio">Nenhum usuário encontrado.</p>';
     el('listaUsuarios')
-      .querySelectorAll('button[data-user-id]')
-      .forEach((button) => {
-        button.onclick = () => open(button.dataset.userId);
+      .querySelectorAll('tr[data-user-id]')
+      .forEach((row) => {
+        row.onclick = () => view(row.dataset.userId);
+        row.onkeydown = (event) => {
+          if (event.key !== 'Enter' && event.key !== ' ') return;
+          event.preventDefault();
+          view(row.dataset.userId);
+        };
       });
   }
   function load() {
@@ -91,8 +112,9 @@ window.BookUsers = (() => {
       users = data.users;
       canCreate = data.canCreate === true;
       loaded = true;
-      el('usuariosStatus').textContent =
-        `${users.length} usuário(s) cadastrado(s).${canCreate ? '' : ' Cadastro de contas indisponível: confira SUPABASE_SECRET_KEY no Render e publique a configuração.'}`;
+      el('usuariosStatus').textContent = canCreate
+        ? ''
+        : 'Cadastro de contas indisponível: confira SUPABASE_SECRET_KEY no Render e publique a configuração.';
       render();
       return true;
     } catch (error) {
@@ -103,6 +125,85 @@ window.BookUsers = (() => {
       el('novoUsuario').disabled = false;
       el('novoUsuario').textContent = '+ Novo usuário';
       el('novoUsuario').removeAttribute('aria-busy');
+    }
+  }
+  // Leitura da linha, como no protótipo: dados, situação e as ações.
+  function view(id) {
+    const user = users.find((item) => item.id === id);
+    if (!user || !window.BookTeamSheet) return;
+    const body = document.createElement('div');
+    const rows = [
+      ['Nome', user.nome],
+      ['E-mail', user.login],
+      ['Perfil', perfil(user)],
+      ['Condomínios', condominios(user)],
+      ['Telas', telas(user)],
+    ];
+    body.innerHTML =
+      `<dl class="eq-kv">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}<div><dt>Situação</dt><dd>${situacao(user)}</dd></div></dl>` +
+      (user.mestre
+        ? '<p class="eq-hint">Conta protegida: o mestre não é editado nem pausado por esta tela.</p>'
+        : user.paused_at
+          ? '<p class="eq-hint">Conta pausada: a pessoa não entra no sistema. A conta continua guardada e volta como estava ao reativar.</p>'
+          : '') +
+      '<p class="eq-err" role="alert" id="usuarioLeituraErro"></p><div class="eq-acts"></div>';
+    const acts = body.querySelector('.eq-acts');
+    const button = (text, className, onClick, icon) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = className;
+      if (icon && window.BookIcons) b.append(BookIcons.svg(icon, 'eq-ico'));
+      b.append(document.createTextNode(text));
+      b.onclick = onClick;
+      acts.append(b);
+      return b;
+    };
+    button('Fechar', 'botao-secundario', () => BookTeamSheet.close());
+    if (!user.mestre) {
+      button(user.paused_at ? 'Reativar' : 'Pausar', 'botao-secundario', () =>
+        pause(user, !user.paused_at),
+      ).id = 'usuarioPausar';
+      button(
+        'Editar',
+        'acao-principal',
+        () => {
+          BookTeamSheet.close();
+          open(user.id);
+        },
+        'edit',
+      ).id = 'usuarioEditar';
+    }
+    BookTeamSheet.open({
+      sub: 'Usuários',
+      title: user.nome,
+      labels: user.mestre ? lb('Conta protegida', 'blue') : situacao(user),
+      body,
+    });
+  }
+  async function pause(user, paused) {
+    if (pausing) return;
+    const text = paused
+      ? `Pausar a conta de ${user.nome}? A pessoa sai do sistema na hora e não consegue entrar até ser reativada. Nada é apagado.`
+      : `Reativar a conta de ${user.nome}? A pessoa volta a entrar com o mesmo e-mail e senha.`;
+    if (!confirm(text)) return;
+    pausing = true;
+    const error = el('usuarioLeituraErro');
+    if (error) error.textContent = paused ? 'Pausando…' : 'Reativando…';
+    try {
+      await BookAPI.request('/api/manage/users/pause', {
+        method: 'POST',
+        body: JSON.stringify({ id: user.id, version: user.version, paused }),
+        timeoutMs: 30000,
+      });
+      pausing = false;
+      await load();
+      view(user.id);
+      el('usuariosStatus').textContent = paused
+        ? `${user.nome}: conta pausada.`
+        : `${user.nome}: conta reativada.`;
+    } catch (failure) {
+      pausing = false;
+      if (error) error.textContent = failure.message;
     }
   }
   async function open(id) {
@@ -199,5 +300,5 @@ window.BookUsers = (() => {
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && el('usuarioModal').style.display === 'block') close();
   });
-  return { load, render, open, close, save };
+  return { load, render, open, close, save, view, pause };
 })();

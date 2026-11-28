@@ -44,6 +44,7 @@ function mostrarAba(aba) {
     'estoque',
     'financeiro',
     'usuarios',
+    'setores',
     'dashboard',
     'backup',
     'suporte',
@@ -76,6 +77,7 @@ function mostrarAba(aba) {
   if (aba === 'chamados') mostrarChamados();
   if (aba === 'vistorias') atualizarTotaisVistorias();
   if (aba === 'usuarios') mostrarUsuarios();
+  if (aba === 'setores') BookSectors.load();
   if (aba === 'suporte') BookWorkspace.loadMaster();
   if (aba === 'feedbacks') BookCollaboration.loadFeedbacks();
   if (aba === 'avaliacoes') BookCollaboration.loadEvaluations();
@@ -141,6 +143,7 @@ BookDecision.init();
 BookActivity.init();
 BookNotifications.init(sessao);
 BookNavigation.init();
+BookSectors.init();
 window.addEventListener('book:theme', () => {
   if (!document.getElementById('visaoDashboard').hidden) atualizarDashboard();
 });

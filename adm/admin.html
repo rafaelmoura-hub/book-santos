@@ -847,43 +847,46 @@
           </button>
         </section>
       </section>
-      <section id="visaoUsuarios" hidden>
-        <div class="titulo-secao">
-          <div>
-            <h2>Usuários e permissões</h2>
-            <p>Cadastre pessoas e escolha a função e os condomínios que podem acessar.</p>
-          </div>
-          <div>
-            <button class="botao-secundario" type="button" data-on-click="mostrarUsuarios()">
-              Recarregar usuários
-            </button>
-            <button
-              id="novoUsuario"
-              class="acao-principal"
-              type="button"
-              data-on-click="mostrarUsuarios(true)"
-            >
-              + Novo usuário
-            </button>
-          </div>
+      <!-- Pacote P7 (Equipe): Usuários e Setores no padrão do protótipo. -->
+      <link rel="stylesheet" href="equipe.css?v=20261128-p7" />
+      <section id="visaoUsuarios" class="eq-tela" hidden>
+        <div class="eq-topo">
+          <h2>Usuários</h2>
+          <span class="eq-grow"></span>
+          <label class="eq-busca" for="buscaUsuario"
+            ><span class="kb-sr">Buscar por nome ou e-mail</span
+            ><input
+              id="buscaUsuario"
+              type="search"
+              placeholder="Buscar usuário"
+              data-on-input="BookUsers.render()"
+          /></label>
+          <button
+            id="novoUsuario"
+            class="acao-principal eq-criar"
+            type="button"
+            data-on-click="mostrarUsuarios(true)"
+          >
+            + Novo usuário
+          </button>
         </div>
-        <p id="usuariosStatus" role="status" aria-live="polite"></p>
-        <label class="filtro-apartamento" for="buscaUsuario">Buscar por nome ou e-mail</label
-        ><input
-          id="buscaUsuario"
-          type="search"
-          placeholder="Buscar usuário"
-          data-on-input="BookUsers.render()"
-        />
-        <details class="help-panel">
-          <summary>Tipos de acesso</summary>
-          <p>
-            <strong>Cliente:</strong> abre e acompanha seus chamados.
-            <strong>Administrador:</strong> gerencia os condomínios selecionados e o estoque global.
-            <strong>Mestre:</strong> acesso completo; conta protegida.
-          </p>
-        </details>
+        <p id="usuariosStatus" class="eq-status" role="status" aria-live="polite"></p>
         <div id="listaUsuarios"></div>
+      </section>
+      <section id="visaoSetores" class="eq-tela" hidden>
+        <div class="eq-topo">
+          <h2>Setores</h2>
+          <span class="eq-grow"></span>
+          <button id="novoSetor" class="acao-principal eq-criar" type="button">+ Setor</button>
+        </div>
+        <p class="eq-nota">
+          <span
+            >A governança usa <b>um login por condomínio</b>. Cada conta vê só os chamados que ela
+            abriu. Setores são criados e organizados pelo mestre e pelos administradores.</span
+          >
+        </p>
+        <p id="setoresStatus" class="eq-status" role="status" aria-live="polite"></p>
+        <div id="listaSetores"></div>
       </section>
       <section id="visaoDashboard" hidden>
         <div class="titulo-secao">
@@ -1204,6 +1207,7 @@
         >
           &times;
         </button>
+        <small class="eq-sub">Usuários</small>
         <h2 id="usuarioTitulo">Novo usuário</h2>
         <form id="formUsuario" data-on-submit="BookUsers.save(event)">
           <label>Nome<input id="usuarioNome" maxlength="120" autocomplete="name" required /></label>
@@ -1260,15 +1264,17 @@
             Administradores continuam tendo acesso ao estoque global.
           </p>
           <p id="usuarioErro" role="alert"></p>
-          <button id="salvarUsuario" type="submit" class="acao-principal">Salvar usuário</button>
-          <button
-            id="cancelarUsuario"
-            type="button"
-            class="botao-secundario"
-            data-on-click="BookUsers.close()"
-          >
-            Cancelar
-          </button>
+          <div class="eq-acts">
+            <button
+              id="cancelarUsuario"
+              type="button"
+              class="botao-secundario"
+              data-on-click="BookUsers.close()"
+            >
+              Cancelar
+            </button>
+            <button id="salvarUsuario" type="submit" class="acao-principal">Salvar usuário</button>
+          </div>
         </form>
       </div>
     </div>
@@ -1303,7 +1309,8 @@
     <script src="hubs.js?v=20261107-ready8"></script>
     <script src="collaboration.js?v=20261107-ready8"></script>
     <script src="workspace.js?v=20261107-ready8"></script>
-    <script src="usuarios.js?v=20261107-ready8"></script>
+    <script src="usuarios.js?v=20261128-p7"></script>
+    <script src="setores.js?v=20261128-p7"></script>
     <script src="backup.js?v=20261107-ready8"></script>
     <script src="utilidades.js?v=20261107-ready8"></script>
     <script src="administradores.js?v=20261107-ready8"></script>

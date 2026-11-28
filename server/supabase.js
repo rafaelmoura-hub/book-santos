@@ -136,6 +136,32 @@ function createSupabase({ url, key, secretKey, fetchImpl = fetch }) {
     if (profile.funcao !== 'adm' || !profile.mestre)
       throw failure(403, 'Somente o administrador mestre pode gerenciar usuários.');
   }
+  /* ---------- bloco P7 (Equipe): leitura com a coluna de pausa da migração 45 ---------- */
+  // Lê book_profiles com paused_at. Enquanto a 45 não estiver no banco, a coluna falta (42703):
+  // lê sem ela, para não derrubar o login de todos, e tenta de novo depois de um minuto.
+  let pauseColumnMissingUntil = 0;
+  async function profilesWithPause(route, columns, token) {
+    if (Date.now() >= pauseColumnMissingUntil) {
+      try {
+        return await request(route.replace('{cols}', columns + ',paused_at'), { token });
+      } catch (error) {
+        if (!error.missing) throw error;
+        pauseColumnMissingUntil = Date.now() + 60000;
+      }
+    }
+    return request(route.replace('{cols}', columns), { token });
+  }
+  // Conta pausada (R11): o servidor recusa a sessão. A conta do Supabase continua existindo.
+  function refusePaused(profile) {
+    const paused = !!profile?.paused_at;
+    if (profile) delete profile.paused_at;
+    if (paused)
+      throw failure(
+        403,
+        'Sua conta está pausada. Fale com o administrador mestre para voltar a entrar.',
+      );
+  }
+  /* ---------- fim do bloco P7 (leitura) ---------- */
   const provider = {
     async activity(token, filters) {
       if (
@@ -864,12 +890,47 @@ function createSupabase({ url, key, secretKey, fetchImpl = fetch }) {
       });
     },
     /* ---------- fim do bloco P8 ---------- */
+    /* ---------- bloco P7 (Equipe): setores e pausa, migrações 30 e 45 ---------- */
+    sectors(token) {
+      return request('/rest/v1/rpc/book_sectors_overview', { token, method: 'POST', body: {} });
+    },
+    saveSector(token, input) {
+      return request('/rest/v1/rpc/book_sector_edit', {
+        token,
+        method: 'POST',
+        body: {
+          target_sector: input.id || null,
+          expected_version: input.version,
+          sector_name: input.nome,
+          sector_kind: input.kind || null,
+          hotels: input.hotels ?? null,
+        },
+      });
+    },
+    sectorMember(token, input) {
+      return request('/rest/v1/rpc/book_sector_member', {
+        token,
+        method: 'POST',
+        body: { target_sector: input.sector, target_user: input.user, is_member: input.member },
+      });
+    },
+    async pauseUser(token, input) {
+      await ensureMaster(token);
+      return request('/rest/v1/rpc/book_user_pause', {
+        token,
+        method: 'POST',
+        body: { target_id: input.id, expected_version: input.version, pause: input.paused },
+      });
+    },
+    /* ---------- fim do bloco P7 ---------- */
     canCreateUsers: !!secretKey?.startsWith('sb_secret_'),
     async managedUsers(token) {
       await ensureMaster(token);
-      return request(
-        '/rest/v1/book_profiles?select=id,nome,login,funcao,mestre,version,tabs,book_hotel_access(hotel)&order=nome&limit=10000',
-        { token },
+      // P7: inclui paused_at (migração 45) para a coluna Situação.
+      return profilesWithPause(
+        '/rest/v1/book_profiles?select={cols}&order=nome&limit=10000',
+        'id,nome,login,funcao,mestre,version,tabs,book_hotel_access(hotel)',
+        token,
       );
     },
     async saveUser(token, input) {
@@ -1142,9 +1203,11 @@ function createSupabase({ url, key, secretKey, fetchImpl = fetch }) {
     },
     async profile(token) {
       const user = await request('/auth/v1/user', { token });
-      const rows = await request(
-        `/rest/v1/book_profiles?select=id,nome,login,funcao,mestre,tabs&id=eq.${encodeURIComponent(user.id)}`,
-        { token },
+      // P7: a leitura inclui paused_at (migração 45) e recusa a conta pausada.
+      const rows = await profilesWithPause(
+        `/rest/v1/book_profiles?select={cols}&id=eq.${encodeURIComponent(user.id)}`,
+        'id,nome,login,funcao,mestre,tabs',
+        token,
       );
       if (!rows?.[0])
         throw failure(
@@ -1152,6 +1215,7 @@ function createSupabase({ url, key, secretKey, fetchImpl = fetch }) {
           'Seu acesso ainda não foi liberado. Peça ao administrador para cadastrar seu perfil.',
         );
       const result = rows[0];
+      refusePaused(result);
       const factors = user.factors || [];
       let aal;
       try {

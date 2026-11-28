@@ -1,0 +1,701 @@
+/* Pacote P7 (Equipe): Usuários e Setores no padrão do protótipo (tabela, rótulos, aviso e
+   painel lateral). Usa os tokens de assets/brand.css; o tema escuro vem deles. */
+
+/* ---------- topo e avisos ---------- */
+.eq-topo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0 0 16px;
+}
+.eq-topo h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--n1000);
+}
+.eq-grow {
+  flex: 1 1 auto;
+}
+body[data-screen='admin.js'] .eq-topo .eq-criar,
+.eq-topo .eq-criar {
+  width: auto;
+  min-height: 38px;
+  margin: 0;
+  padding: 0 14px;
+  white-space: nowrap;
+}
+.eq-busca {
+  display: inline-flex;
+  margin: 0;
+}
+body[data-screen='admin.js'] .eq-busca input,
+.eq-busca input {
+  width: 220px;
+  max-width: 100%;
+  height: 38px;
+  min-height: 38px;
+  margin: 0;
+  padding: 0 10px;
+  border: 1px solid var(--n500);
+  border-radius: var(--r);
+  background: var(--n100);
+  color: var(--n1000);
+  font: inherit;
+}
+.eq-status {
+  margin: 0 0 12px;
+  color: var(--n900);
+}
+.eq-status:empty {
+  display: none;
+}
+.eq-nota {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  max-width: 760px;
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--n400);
+  border-radius: var(--r);
+  background: var(--n100);
+  color: var(--n900);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.eq-nota b {
+  color: var(--n1000);
+}
+.eq-nota .eq-ico {
+  color: var(--brand);
+  flex: none;
+  margin-top: 1px;
+}
+.eq-ico {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+
+/* ---------- tabela (.tbl do protótipo) ---------- */
+.eq-tbl {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  background: var(--n100);
+  border: 1px solid var(--n400);
+  border-radius: var(--r);
+  overflow: hidden;
+  font-size: 13px;
+}
+.eq-tbl th {
+  text-align: left;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--n900);
+  background: var(--n200);
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--n400);
+  white-space: nowrap;
+}
+.eq-tbl td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--n300);
+  vertical-align: middle;
+  color: var(--n1000);
+}
+.eq-tbl b {
+  font-weight: 600;
+}
+.eq-tbl tbody tr {
+  cursor: pointer;
+}
+.eq-tbl tbody tr:last-child td {
+  border-bottom: 0;
+}
+.eq-tbl tbody tr:hover td {
+  background: var(--n200);
+}
+.eq-tbl tbody tr:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: -2px;
+}
+.eq-tbl tr.eq-new td {
+  animation: eq-flash 1.6s ease-out;
+}
+@keyframes eq-flash {
+  from {
+    background: var(--brand-soft);
+  }
+}
+.eq-muted {
+  color: var(--n900);
+}
+.eq-lb {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: var(--r);
+  white-space: nowrap;
+}
+.eq-lb.green {
+  color: var(--green);
+  background: var(--green-bg);
+}
+.eq-lb.gray {
+  color: var(--n900);
+  background: var(--gray-bg);
+}
+.eq-lb.blue {
+  color: var(--brand-ink);
+  background: var(--brand-soft);
+}
+.eq-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.eq-chips span {
+  font-size: 11.5px;
+  font-weight: 500;
+  padding: 1px 7px;
+  border-radius: var(--r);
+  background: var(--n300);
+  color: var(--n900);
+}
+.eq-chips span.paused {
+  background: transparent;
+  border: 1px dashed var(--n500);
+}
+
+/* ---------- painel lateral (drawer do protótipo) ---------- */
+dialog.eq-drawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(440px, 100%);
+  max-width: 100%;
+  height: 100%;
+  max-height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--n100);
+  color: var(--n1000);
+  box-shadow: var(--sh2);
+  overflow: auto;
+}
+dialog.eq-drawer[open] {
+  display: flex;
+  flex-direction: column;
+  animation: eq-in 0.35s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+dialog.eq-drawer::backdrop {
+  background: rgba(16, 24, 32, 0.35);
+}
+@keyframes eq-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog.eq-drawer[open] {
+    animation: none;
+  }
+}
+.eq-dh {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 18px 18px 14px;
+  border-bottom: 1px solid var(--n400);
+}
+.eq-dh-t {
+  flex: 1;
+  min-width: 0;
+}
+.eq-dh small,
+.eq-sub {
+  display: block;
+  color: var(--n900);
+  font-size: 11.5px;
+}
+.eq-dh h2 {
+  margin: 2px 0 0;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--n1000);
+  overflow-wrap: anywhere;
+}
+.eq-lbls {
+  display: flex;
+  gap: 4px;
+  margin-top: 6px;
+}
+.eq-lbls[hidden] {
+  display: none;
+}
+body[data-screen='admin.js'] .eq-x,
+.eq-x {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r);
+  background: transparent;
+  color: var(--n900);
+  cursor: pointer;
+}
+.eq-x:hover {
+  background: var(--n200);
+}
+.eq-x .eq-ico {
+  width: 18px;
+  height: 18px;
+}
+.eq-body {
+  padding: 18px;
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+.eq-kv {
+  margin: 0;
+  border: 1px solid var(--n400);
+  border-radius: var(--r);
+}
+.eq-kv > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--n300);
+}
+.eq-kv > div:first-child {
+  border-top: 0;
+}
+.eq-kv dt {
+  color: var(--n900);
+  font-weight: 500;
+}
+.eq-kv dd {
+  margin: 0;
+  font-weight: 500;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.eq-hint {
+  margin: 0;
+  color: var(--n900);
+  font-size: 12.5px;
+}
+.eq-err {
+  margin: 0;
+  color: var(--late);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.eq-err:empty {
+  display: none;
+}
+.eq-err.ok {
+  color: var(--green);
+}
+.eq-acts {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+body[data-screen='admin.js'] .eq-acts button,
+.eq-acts button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  min-height: 38px;
+  margin: 0;
+  padding: 0 14px;
+}
+
+/* ---------- formulários ---------- */
+.eq-form {
+  display: grid;
+  gap: 12px;
+}
+.eq-form > label,
+.eq-por label,
+.eq-campo {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--n900);
+}
+.eq-campo p {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--n1000);
+}
+.eq-campo small {
+  display: block;
+  margin-top: 2px;
+  color: var(--n900);
+  font-weight: 400;
+}
+body[data-screen='admin.js'] .eq-form input:not([type='checkbox']),
+body[data-screen='admin.js'] .eq-form select,
+body[data-screen='admin.js'] .eq-por select,
+.eq-form input:not([type='checkbox']),
+.eq-form select,
+.eq-por select {
+  width: 100%;
+  height: 38px;
+  min-height: 38px;
+  margin: 0;
+  padding: 0 10px;
+  border: 1px solid var(--n500);
+  border-radius: var(--r);
+  background-color: var(--n100);
+  color: var(--n1000);
+  font: inherit;
+  font-weight: 400;
+}
+.eq-condos {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.eq-condos legend {
+  padding: 0;
+  margin-bottom: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--n900);
+}
+.eq-condos > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 12px;
+  margin-top: 8px;
+}
+.eq-condos label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--n1000);
+}
+.eq-condos input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  flex: none;
+}
+
+/* ---------- contas do setor ---------- */
+.eq-membros {
+  display: grid;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--n400);
+}
+.eq-membros h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--n1000);
+}
+.eq-membros h3 span {
+  margin-left: 4px;
+  color: var(--n900);
+  font-weight: 500;
+}
+.eq-membros ul {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.eq-membros li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--n300);
+}
+.eq-membros li:first-child {
+  border-top: 0;
+}
+.eq-av {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--n300);
+  color: var(--n900);
+  display: inline-grid;
+  place-items: center;
+  font-size: 10.5px;
+  font-weight: 700;
+  flex: none;
+}
+.eq-pessoa {
+  flex: 1;
+  min-width: 0;
+}
+.eq-pessoa b {
+  display: block;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.eq-pessoa small {
+  color: var(--n900);
+}
+body[data-screen='admin.js'] .eq-membros .eq-tirar,
+.eq-membros .eq-tirar {
+  width: auto;
+  min-height: 32px;
+  margin: 0;
+  padding: 0 10px;
+}
+.eq-por {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.eq-por label {
+  flex: 1;
+  min-width: 0;
+}
+body[data-screen='admin.js'] .eq-por button,
+.eq-por button {
+  width: auto;
+  min-height: 38px;
+  margin: 0;
+  padding: 0 12px;
+  white-space: nowrap;
+}
+
+/* ---------- formulário de usuário como painel lateral ---------- */
+body[data-screen='admin.js'] #usuarioModal,
+#usuarioModal {
+  padding: 0;
+  background: rgba(16, 24, 32, 0.35);
+  backdrop-filter: none;
+}
+body[data-screen='admin.js'] #usuarioModal > .modal-conteudo,
+#usuarioModal > .modal-conteudo {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(440px, 100%);
+  max-width: 100%;
+  height: 100%;
+  max-height: 100%;
+  margin: 0;
+  padding: 18px;
+  border: 0;
+  border-radius: 0;
+  background: var(--n100);
+  box-shadow: var(--sh2);
+  overflow-y: auto;
+  animation: eq-in 0.35s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+#usuarioModal .modal-conteudo > h2 {
+  margin: 2px 0 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--n400);
+  font-size: 17px;
+  font-weight: 600;
+}
+#usuarioModal .fechar {
+  margin: -4px -4px 0 0;
+}
+#formUsuario > label {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--n900);
+}
+#formUsuario > label input,
+#formUsuario > label select {
+  height: 38px;
+  min-height: 38px;
+  margin: 0;
+  font-weight: 400;
+}
+#formUsuario .usuario-hoteis {
+  margin: 0 0 12px;
+}
+#formUsuario .eq-acts {
+  margin-top: 12px;
+}
+
+/* ---------- celular: tabela vira cartões, como no protótipo ---------- */
+@media (max-width: 760px) {
+  .eq-topo h2 {
+    flex: 1 1 auto;
+  }
+  .eq-busca {
+    order: 3;
+    flex: 1 1 100%;
+  }
+  body[data-screen='admin.js'] .eq-busca input,
+  .eq-busca input {
+    width: 100%;
+  }
+  .eq-tbl thead {
+    display: none;
+  }
+  .eq-tbl,
+  .eq-tbl tbody,
+  .eq-tbl tr,
+  .eq-tbl td {
+    display: block;
+    width: 100%;
+  }
+  .eq-tbl {
+    border: 0;
+    background: transparent;
+    overflow: visible;
+  }
+  .eq-tbl tr {
+    background: var(--n100);
+    border: 1px solid var(--n400);
+    border-radius: var(--r);
+    margin-bottom: 8px;
+    padding: 8px 12px;
+  }
+  .eq-tbl td,
+  .eq-tbl tbody tr:last-child td {
+    border: 0;
+    padding: 3px 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    text-align: right;
+  }
+  .eq-tbl tbody tr:hover td {
+    background: transparent;
+  }
+  .eq-tbl td:before {
+    content: attr(data-l);
+    color: var(--n900);
+    font-weight: 500;
+    text-align: left;
+    flex: none;
+  }
+  .eq-tbl td:first-child {
+    font-weight: 600;
+    font-size: 14px;
+    text-align: left;
+  }
+  .eq-tbl td:first-child:before {
+    display: none;
+  }
+  .eq-chips {
+    justify-content: flex-end;
+  }
+  .eq-condos > div {
+    grid-template-columns: 1fr;
+  }
+  .eq-por {
+    flex-wrap: wrap;
+  }
+  .eq-por label {
+    flex: 1 1 100%;
+  }
+}
+
+/* Abas e condomínios do formulário de usuário: duas colunas dentro do painel. */
+body[data-screen='admin.js'] #usuarioModal .usuario-hoteis,
+#usuarioModal .usuario-hoteis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 12px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--n400);
+  border-radius: var(--r);
+  background: var(--n100);
+}
+#usuarioModal .usuario-hoteis[hidden] {
+  display: none;
+}
+#usuarioModal .usuario-hoteis legend {
+  padding: 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--n900);
+}
+body[data-screen='admin.js'] #usuarioModal .usuario-hoteis label,
+#usuarioModal .usuario-hoteis label {
+  display: flex !important;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  min-height: 0;
+  margin: 0 !important;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.35;
+  color: var(--n1000);
+}
+body[data-screen='admin.js'] #usuarioModal .usuario-hoteis input,
+#usuarioModal .usuario-hoteis input {
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  flex: none;
+}
+#formUsuario > p {
+  margin: 0 0 12px;
+  color: var(--n900);
+  font-size: 12.5px;
+}
+.eq-body > div {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+body[data-screen='admin.js'] #usuarioModal .fechar,
+#usuarioModal .fechar {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r);
+  background: transparent;
+  color: var(--n900);
+  font-size: 22px;
+  line-height: 1;
+}
+#usuarioModal .fechar:hover {
+  background: var(--n200);
+}

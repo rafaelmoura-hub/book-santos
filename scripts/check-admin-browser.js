@@ -64,6 +64,47 @@ async function main() {
     ownerApprovals = new Map(),
     ownerAdvances = new Map();
   let finalizeAllowed = true;
+  // Equipe (P7): contas e setores simulados, no formato de book_sectors_overview (migração 45).
+  const sectorPeople = [
+    { id: 'a0000000-0000-4000-8000-000000000001', nome: 'Rafael', funcao: 'adm', hotels: [] },
+    { id: 'a0000000-0000-4000-8000-000000000002', nome: 'André', funcao: 'adm', hotels: [] },
+    { id: 'a0000000-0000-4000-8000-000000000003', nome: 'Liliana', funcao: 'adm', hotels: [] },
+    {
+      id: 'a0000000-0000-4000-8000-000000000004',
+      nome: 'Governança Unlimited',
+      funcao: 'cliente',
+      hotels: ['Unlimited'],
+    },
+    {
+      id: 'a0000000-0000-4000-8000-000000000005',
+      nome: 'Central de reservas',
+      funcao: 'cliente',
+      hotels: ['Unlimited', 'Unique Residence'],
+      paused: true,
+    },
+  ];
+  const sectorRows = [
+    ['Administrativo', 'administrativo', null, [], [0, 1]],
+    ['Supervisão', 'supervisao', null, [], [2]],
+    [
+      'Manutenção',
+      'manutencao',
+      null,
+      ['Lume Alto da Boa Vista', 'Unique Residence', 'Unlimited'],
+      [],
+    ],
+    ['Governança Unlimited', 'governanca', 'Unlimited', [], [3]],
+    ['Central de reservas', 'central_reservas', null, [], [4]],
+  ].map(([name, kind, hotel, hotels, members], i) => ({
+    id: 'b0000000-0000-4000-8000-00000000000' + (i + 1),
+    name,
+    kind,
+    hotel,
+    hotels,
+    version: 1,
+    members: members.map((n) => sectorPeople[n].id),
+  }));
+  const sectorWrites = [];
   const centsOf = (value) => Math.round(Number(value || 0) * 100);
   const ownerCost = (doc) => {
     const f = doc?.fechamento || {};
@@ -908,6 +949,61 @@ async function main() {
     },
     async managedUsers() {
       return users;
+    },
+    // Equipe (P7): setores como no banco real (Rafael e André no Administrativo, Liliana na
+    // Supervisão) e a pausa de conta da migração 45.
+    async sectors() {
+      return {
+        sectors: sectorRows.map((s) => ({
+          ...s,
+          members: s.members.map((id) => {
+            const p = sectorPeople.find((person) => person.id === id);
+            return { id, nome: p.nome, funcao: p.funcao, mestre: false, paused: !!p.paused };
+          }),
+        })),
+        people: sectorPeople,
+        condominiums: ['Lume Alto da Boa Vista', 'Unique Residence', 'Unlimited'],
+      };
+    },
+    async saveSector(token, input) {
+      sectorWrites.push(input);
+      if (input.id) {
+        const s = sectorRows.find((row) => row.id === input.id);
+        if (s.version !== input.version)
+          throw Object.assign(Error('Setor alterado por outra pessoa.'), { status: 409 });
+        Object.assign(s, { name: input.nome, version: s.version + 1 });
+        if (input.hotels) s.hotels = [...input.hotels].sort();
+        return s;
+      }
+      const id = '9' + String(sectorRows.length).padStart(7, '0') + '-0000-4000-8000-000000000000';
+      const s = {
+        id,
+        name: input.nome,
+        kind: input.kind,
+        hotel: input.kind === 'governanca' ? input.hotels[0] : null,
+        hotels: input.kind === 'governanca' ? [] : input.hotels,
+        version: 1,
+        members: [],
+      };
+      sectorRows.push(s);
+      return s;
+    },
+    async sectorMember(token, input) {
+      sectorWrites.push(input);
+      const s = sectorRows.find((row) => row.id === input.sector);
+      s.members = input.member
+        ? [...new Set([...s.members, input.user])]
+        : s.members.filter((id) => id !== input.user);
+      return { changed: true };
+    },
+    async pauseUser(token, input) {
+      sectorWrites.push(input);
+      const user = users.find((row) => row.id === input.id);
+      if (user.version !== input.version)
+        throw Object.assign(Error('Usuário alterado por outra pessoa.'), { status: 409 });
+      user.paused_at = input.paused ? new Date().toISOString() : null;
+      user.version++;
+      return { id: user.id, version: user.version, paused_at: user.paused_at, changed: true };
     },
     async finance(token, payer, cursor, start, end) {
       const records = financeRows.filter((row) => !start || (row.date >= start && row.date < end));
@@ -2575,6 +2671,191 @@ async function main() {
         features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }],
       });
     };
+    // Equipe (P7): Usuários e Setores em tabela, como no protótipo, com o painel lateral,
+    // pausa de conta, criar setor, condomínios e pôr ou tirar pessoas.
+    const equipeTelas = async () => {
+      const size = (width, height, mobile = false) =>
+        send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile });
+      const rowsText = (host) =>
+        `[...document.querySelectorAll('${host} tbody tr')].map(r=>[...r.cells].map(c=>c.textContent.replace(/\\s+/g,' ').trim()).join('|'))`;
+      const noOverflow = (host, label) =>
+        evaluate(
+          `(()=>{if(document.documentElement.scrollWidth>innerWidth+1)throw Error('Rolagem lateral em ${label} '+innerWidth);for(const n of document.querySelectorAll('${host} .eq-topo > *, ${host} td, ${host} th')){if(n.scrollWidth>n.clientWidth+1&&getComputedStyle(n).display!=='flex')throw Error('Texto cortado em ${label}: '+n.textContent)}for(const n of document.querySelectorAll('${host} td')){const r=n.getBoundingClientRect();if(r.width&&(r.left<-1||r.right>innerWidth+1))throw Error('Fora da tela em ${label} '+innerWidth)}})()`,
+        );
+      const popDialog = (start) => {
+        const text = dialogs.pop();
+        if (!text || !text.startsWith(start))
+          throw Error('Confirmação esperada: ' + start + ' / ' + text);
+      };
+      await size(1440, 1000);
+      // ---------- Usuários ----------
+      await evaluate("mostrarAba('usuarios')");
+      await wait("document.querySelectorAll('#listaUsuarios tbody tr').length === 2");
+      await evaluate(`(()=>{
+        const heads=[...document.querySelectorAll('#listaUsuarios thead th')].map(t=>t.textContent).join('|');
+        if(heads!=='Nome|Perfil|Condomínios|Telas|Situação')throw Error('Colunas: '+heads);
+        const rows=${rowsText('#listaUsuarios')};
+        if(rows[0]!=='Mestre|Mestre|Todos|12|Ativo')throw Error('Mestre: '+rows[0]);
+        if(rows[1]!=='Pessoa teste|Administrador|Unique Residence|Vistorias|Ativo')throw Error('Pessoa: '+rows[1]);
+      })()`);
+      for (const [width, height] of [
+        [1440, 1000],
+        [1366, 657],
+        [1280, 560],
+      ]) {
+        await size(width, height);
+        await noOverflow('#visaoUsuarios', 'usuários');
+        await capture('usuarios-' + width + 'x' + height);
+      }
+      await size(1440, 1000);
+      // Clicar na linha: leitura, depois pausar e reativar.
+      await evaluate("document.querySelectorAll('#listaUsuarios tbody tr')[1].click()");
+      await wait(
+        "document.querySelector('dialog.eq-drawer')?.open && document.getElementById('eqTitle').textContent==='Pessoa teste' && document.querySelector('.eq-kv').textContent.includes('pessoa@example.com')",
+      );
+      await capture('usuarios-leitura');
+      await evaluate("document.getElementById('usuarioPausar').click()");
+      await wait(
+        "document.getElementById('eqLbls').textContent==='Pausado' && document.querySelectorAll('#listaUsuarios tbody tr')[1].cells[4].textContent==='Pausado'",
+      );
+      popDialog('Pausar a conta de Pessoa teste?');
+      if (!users[1].paused_at) throw Error('Pausa não chegou ao servidor');
+      await capture('usuarios-pausado');
+      await evaluate("document.getElementById('usuarioPausar').click()");
+      await wait("document.getElementById('eqLbls').textContent==='Ativo'");
+      popDialog('Reativar a conta de Pessoa teste?');
+      if (users[1].paused_at) throw Error('Reativação não chegou ao servidor');
+      // Editar abre o formulário real (agora como painel lateral).
+      await evaluate("document.getElementById('usuarioEditar').click()");
+      await wait(
+        "!document.querySelector('dialog.eq-drawer').open && document.getElementById('usuarioModal').style.display==='block' && document.getElementById('usuarioTitulo').textContent==='Editar usuário e permissões'",
+      );
+      await capture('usuarios-editar');
+      await evaluate('BookUsers.close()');
+      // O mestre é conta protegida: sem Editar nem Pausar.
+      await evaluate("document.querySelectorAll('#listaUsuarios tbody tr')[0].click()");
+      await wait(
+        "document.querySelector('dialog.eq-drawer').open && document.getElementById('eqLbls').textContent==='Conta protegida' && !document.getElementById('usuarioPausar')",
+      );
+      await evaluate('BookTeamSheet.close()');
+      // ---------- Setores ----------
+      await evaluate("document.getElementById('abaSetores').click()");
+      await wait(
+        "!document.getElementById('visaoSetores').hidden && document.querySelectorAll('#listaSetores tbody tr').length === 5",
+      );
+      await evaluate(`(()=>{
+        if(document.getElementById('abaSetores').getAttribute('aria-current')!=='page')throw Error('Menu não marca Setores');
+        if(!document.getElementById('abaSetores').closest('#menu-equipe'))throw Error('Setores fora do grupo Equipe');
+        const heads=[...document.querySelectorAll('#listaSetores thead th')].map(t=>t.textContent).join('|');
+        if(heads!=='Setor|Tipo|Contas|Condomínios')throw Error('Colunas: '+heads);
+        const rows=${rowsText('#listaSetores')};
+        const want=['Administrativo|Equipe|RafaelAndré|Todos','Supervisão|Equipe|Liliana|Todos','Manutenção|Equipe|Ninguém ainda|Lume Alto da Boa Vista, Unique Residence, Unlimited','Governança Unlimited|Terceiro|Governança Unlimited|Unlimited','Central de reservas|Terceiro|Central de reservas · pausada|Todos'];
+        if(JSON.stringify(rows)!==JSON.stringify(want))throw Error('Setores: '+JSON.stringify(rows));
+        if(!document.querySelector('#visaoSetores .eq-nota svg'))throw Error('Ícone do aviso');
+      })()`);
+      for (const [width, height] of [
+        [1440, 1000],
+        [1366, 657],
+        [1280, 560],
+      ]) {
+        await size(width, height);
+        await noOverflow('#visaoSetores', 'setores');
+        await capture('setores-' + width + 'x' + height);
+      }
+      await size(1440, 1000);
+      // "+ Setor": o formulário curto do protótipo, com as conferências dele.
+      await evaluate("document.getElementById('novoSetor').click()");
+      await wait(
+        "document.querySelector('dialog.eq-drawer').open && document.getElementById('eqTitle').textContent==='Novo setor' && document.activeElement===document.querySelector('#setorNovoForm input')",
+      );
+      await capture('setores-novo');
+      const submitNew = (name, tipo, condo) =>
+        evaluate(
+          `(()=>{const f=document.getElementById('setorNovoForm');f.n.value=${JSON.stringify(name)};f.t.value=${JSON.stringify(tipo)};f.c.value=${JSON.stringify(condo)};f.requestSubmit();return f.querySelector('.eq-err').textContent})()`,
+        );
+      if ((await submitNew('', 'equipe', '')) !== 'Dê um nome ao setor') throw Error('Nome vazio');
+      if ((await submitNew('administrativo', 'equipe', '')) !== 'Já existe um setor com esse nome')
+        throw Error('Nome repetido');
+      if (!(await submitNew('Governança Lume', 'terceiro', '')).startsWith('Setor de terceiro'))
+        throw Error('Terceiro sem condomínio');
+      const before = sectorWrites.length;
+      await submitNew('Governança Lume', 'terceiro', 'Lume Alto da Boa Vista');
+      await wait(
+        "!document.querySelector('dialog.eq-drawer').open && document.querySelectorAll('#listaSetores tbody tr').length === 6 && document.getElementById('setoresStatus').textContent.includes('Governança Lume')",
+      );
+      const created = sectorWrites[before];
+      if (
+        sectorWrites.length !== before + 1 ||
+        created.kind !== 'governanca' ||
+        created.version !== 0 ||
+        JSON.stringify(created.hotels) !== '["Lume Alto da Boa Vista"]'
+      )
+        throw Error('Criação do setor: ' + JSON.stringify(created));
+      // Abrir Manutenção: tirar um condomínio, pôr e tirar uma pessoa.
+      await evaluate(
+        "[...document.querySelectorAll('#listaSetores tbody tr')].find(r=>r.textContent.startsWith('Manutenção')).click()",
+      );
+      await wait(
+        "document.querySelector('dialog.eq-drawer').open && document.getElementById('eqTitle').textContent==='Manutenção' && document.querySelectorAll('.eq-condos input:checked').length===3",
+      );
+      await capture('setores-detalhe');
+      await evaluate(
+        "document.querySelector('.eq-condos input[value=\"Unique Residence\"]').click();document.getElementById('setorForm').requestSubmit()",
+      );
+      await wait("document.getElementById('setorErro')?.textContent==='Setor salvo.'");
+      const savedSector = sectorWrites.at(-1);
+      if (
+        savedSector.version !== 1 ||
+        JSON.stringify(savedSector.hotels) !== '["Lume Alto da Boa Vista","Unlimited"]'
+      )
+        throw Error('Condomínios do setor: ' + JSON.stringify(savedSector));
+      await evaluate(
+        "const s=document.getElementById('setorPessoa');s.value=[...s.options].find(o=>o.textContent.startsWith('André')).value;document.getElementById('setorPor').click()",
+      );
+      await wait(
+        "document.getElementById('setorErro')?.textContent==='Conta posta no setor.' && document.querySelector('.eq-membros').textContent.includes('André')",
+      );
+      if (!sectorRows.find((s) => s.name === 'Manutenção').members.includes(sectorPeople[1].id))
+        throw Error('Pessoa não entrou no setor');
+      await capture('setores-detalhe-membro');
+      await evaluate("document.querySelector('.eq-tirar').click()");
+      await wait("document.getElementById('setorErro')?.textContent==='Conta tirada do setor.'");
+      popDialog('Tirar André do setor Manutenção?');
+      if (sectorRows.find((s) => s.name === 'Manutenção').members.length)
+        throw Error('Pessoa não saiu do setor');
+      // Governança: um login só, sem lista para pôr outra conta.
+      await evaluate(
+        "BookTeamSheet.close();[...document.querySelectorAll('#listaSetores tbody tr')].find(r=>r.textContent.startsWith('Governança Unlimited')).click()",
+      );
+      await wait(
+        "document.getElementById('eqTitle').textContent==='Governança Unlimited' && !document.getElementById('setorPessoa') && document.querySelector('.eq-membros').textContent.includes('único login') && !document.querySelector('.eq-condos')",
+      );
+      await evaluate('BookTeamSheet.close()');
+      // ---------- celular ----------
+      for (const width of [320, 390, 430]) {
+        await size(width, 800, true);
+        for (const [tab, host] of [
+          ['usuarios', '#visaoUsuarios'],
+          ['setores', '#visaoSetores'],
+        ]) {
+          await evaluate(`mostrarAba('${tab}')`);
+          await wait(`document.querySelectorAll('${host} tbody tr').length > 0`);
+          await noOverflow(host, tab);
+          if (width !== 430) await capture(tab + '-mobile-' + width);
+        }
+      }
+      await size(390, 844, true);
+      await evaluate(
+        "[...document.querySelectorAll('#listaSetores tbody tr')].find(r=>r.textContent.startsWith('Administrativo')).click()",
+      );
+      await wait("document.querySelector('dialog.eq-drawer').open");
+      await evaluate(
+        "(()=>{const d=document.querySelector('dialog.eq-drawer');if(d.scrollWidth>d.clientWidth+1||d.getBoundingClientRect().width>innerWidth+1)throw Error('Painel excedeu a largura do celular')})()",
+      );
+      await capture('setores-detalhe-mobile');
+      await evaluate('BookTeamSheet.close()');
+      await size(1440, 1000);
+    };
     const quadroUnicoEArrastar = async () => {
       await evaluate(
         "(()=>{mostrarAba('os');if(document.getElementById('routine-services')||[...document.querySelectorAll('#visaoOS button')].some(b=>/Quadro e agenda|Voltar à lista/.test(b.textContent)))throw Error('O segundo quadro ainda existe');if(document.querySelectorAll('#visaoOS .kb-board').length!==1)throw Error('Deve haver um quadro só');})()",
@@ -3273,6 +3554,7 @@ async function main() {
       users[1].book_hotel_access[0].hotel !== 'Unique Residence'
     )
       throw new Error('Edição de permissões falhou.');
+    await equipeTelas();
     await evaluate(`(() => {
       function folder(name){const files=new Map(),folders=new Map();return {name,files,folders,async getDirectoryHandle(name,opts={}){if(!folders.has(name)){if(!opts.create)throw Error('Pasta ausente');folders.set(name,folder(name));}return folders.get(name);},async getFileHandle(name,opts={}){if(!opts.create&&!files.has(name))throw Error('Arquivo ausente');return {async createWritable(){return {async write(bytes){files.set(name,bytes);},async close(){},async abort(){}};},async getFile(){return new File([files.get(name)],name);}};}};}
       window.testHD=folder('HD-EXTERNO');window.showDirectoryPicker=async()=>window.testHD;
@@ -4039,6 +4321,7 @@ async function main() {
         dragBetweenPhases: true,
         ownerApprovalAndAdvance: true,
         financeByPayer: true,
+        teamUsersAndSectors: true,
         cardWindowLowLaptop: ['1366x657', '1280x560'],
         cardWindowKeyboard: true,
         chatNoPageScroll: ['1440x1000', '1366x657', '1280x560', 320, 360, 390, 430],
