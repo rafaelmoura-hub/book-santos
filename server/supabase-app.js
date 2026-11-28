@@ -13,6 +13,7 @@ const { authenticate } = require('./app/authenticate');
 const { createPublicRoutes } = require('./routes/public');
 const { handleAuth, handleSession } = require('./routes/session');
 const { handleDecision } = require('./routes/decision');
+const { handleHome } = require('./routes/home');
 const { handleCards } = require('./routes/cards');
 const { handleProcesses } = require('./routes/processes');
 const { handleCollaboration } = require('./routes/collaboration');
@@ -32,6 +33,7 @@ const { serveStatic } = require('./routes/static');
 const API_ROUTES = [
   handleSession,
   handleDecision,
+  handleHome,
   handleCards,
   handleProcesses,
   handleCollaboration,

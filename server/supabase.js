@@ -647,6 +647,47 @@ function createSupabase({ url, key, secretKey, fetchImpl = fetch }) {
         flowPhase: meta.find((m) => m.record_id === r.id)?.phase || 'Feedback',
       }));
     },
+    // Início: total de feedbacks e quantos já estão em Concluído, só pela contagem do PostgREST
+    // (Content-Range com count=exact), sem trazer as linhas. Usa o token de quem pede (RLS).
+    async feedbackSummary(token) {
+      const count = async (route) => {
+        let response;
+        try {
+          response = await fetchImpl(new URL(route, origin), {
+            method: 'GET',
+            signal: AbortSignal.timeout(15000),
+            redirect: 'error',
+            headers: {
+              apikey: key,
+              Authorization: `Bearer ${token}`,
+              Prefer: 'count=exact',
+              'Range-Unit': 'items',
+              Range: '0-0',
+            },
+          });
+        } catch {
+          throw failure(503, 'Não foi possível conectar ao Supabase. Verifique sua conexão.');
+        }
+        await response.body?.cancel();
+        const total = /\/(\d+)$/.exec(response.headers.get('content-range') || '')?.[1];
+        if (!response.ok || total === undefined)
+          throw failure(
+            response.status === 403 ? 403 : 502,
+            'O Supabase recusou a contagem de feedbacks.',
+          );
+        return Number(total);
+      };
+      const done = new URLSearchParams({
+        select: 'record_id',
+        source: 'eq.feedbacks',
+        phase: 'eq.Concluído',
+      });
+      const [total, finished] = await Promise.all([
+        count('/rest/v1/book_feedbacks?select=id'),
+        count('/rest/v1/book_flow_meta?' + done),
+      ]);
+      return { total, done: finished };
+    },
     saveFeedback(token, input) {
       return request('/rest/v1/rpc/book_save_feedback', {
         token,

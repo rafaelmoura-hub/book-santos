@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="/assets/mobile.css?v=20261107-ready8" />
     <link rel="stylesheet" href="/assets/chat.css?v=20261107-ready8" />
     <link rel="stylesheet" href="financeiro.css?v=20261128-p8" />
+    <link rel="stylesheet" href="casca.css?v=20261107-ready8" />
     <script src="../assets/accessibility.js?v=20261107-ready8" defer></script>
     <noscript
       ><style>
@@ -48,7 +49,7 @@
       </h1>
       <button data-on-click="sair()">Sair</button>
     </header>
-    <nav aria-label="Menu principal">
+    <nav aria-label="Abas">
       <button id="abaChamados" class="aba ativa" data-on-click="mostrarAba('chamados')">
         Chamados
       </button>
@@ -67,7 +68,7 @@
         Financeiro
       </button>
       <button id="abaDashboard" class="aba" data-on-click="mostrarAba('dashboard')">
-        Visão geral
+        Painel do gestor
       </button>
       <button id="abaUsuarios" class="aba" data-on-click="mostrarAba('usuarios')" hidden>
         Usu&aacute;rios
@@ -79,13 +80,12 @@
       responsável pelo seu acesso.</noscript
     >
     <main>
-      <section id="visaoInicio" hidden>
-        <h2>Seu acesso</h2>
-        <p>
-          Use os atalhos de suporte e notas no topo. Peça ao mestre a liberação das abas
-          necessárias.
-        </p>
-      </section>
+      <section id="visaoInicio" class="casca-screen" hidden></section>
+      <section id="visaoBases" class="casca-screen" hidden></section>
+      <section id="visaoEquipe" class="casca-screen" hidden></section>
+      <section id="visaoAjustes" class="casca-screen" hidden></section>
+      <section id="visaoMais" class="casca-screen" hidden></section>
+      <section id="visaoErro" class="casca-screen casca-error" hidden></section>
       <section id="visaoSuporte" hidden>
         <div class="titulo-secao">
           <h2>Suporte</h2>
@@ -888,7 +888,7 @@
       <section id="visaoDashboard" hidden>
         <div class="titulo-secao">
           <div>
-            <h2>Visão geral</h2>
+            <h2>Painel do gestor</h2>
             <p>Prioridades, vistorias e materiais por condomínio.</p>
           </div>
         </div>
@@ -1300,6 +1300,7 @@
     <script src="activity.js?v=20261107-ready8"></script>
     <script src="../assets/icons.js?v=20261107-ready8"></script>
     <script src="navigation.js?v=20261107-ready8"></script>
+    <script src="hubs.js?v=20261107-ready8"></script>
     <script src="collaboration.js?v=20261107-ready8"></script>
     <script src="workspace.js?v=20261107-ready8"></script>
     <script src="usuarios.js?v=20261107-ready8"></script>

@@ -706,6 +706,26 @@ async function main() {
       teamReads.set(identity(token).id, input.seen);
     },
     async supportRead() {},
+    // Números do Início (GET /api/home).
+    async counts() {
+      const rows = [...records.entries()].filter(([key]) => key.startsWith('chamados/'));
+      return {
+        chamados: rows.length,
+        abertos: rows.filter(([, r]) => (r.data.status || 'Aberto') === 'Aberto').length,
+        fechados: rows.filter(([, r]) => r.data.status === 'Fechado').length,
+        ordensServico: [...records.keys()].filter((key) => key.startsWith('ordensServico/')).length,
+      };
+    },
+    async record(token, collection, id) {
+      return records.get(collection + '/' + id) || null;
+    },
+    async feedbackSummary() {
+      const rows = [...feedbackRows.values()];
+      return {
+        total: rows.length,
+        done: rows.filter((r) => flowMetas.get('feedbacks:' + r.id)?.phase === 'Concluído').length,
+      };
+    },
     async supportSummary() {
       const rows = [...supportRows.values()];
       return {
@@ -1587,46 +1607,232 @@ async function main() {
       "[...document.querySelectorAll('.account-dialog button')].find(b=>b.textContent==='Cancelar').click()",
     );
     await wait("!document.querySelector('.account-dialog[open]')");
-    await evaluate(
-      "document.querySelector('.layout-search-button').click();document.querySelector('.layout-command input').value='estoque';document.querySelector('.layout-command input').dispatchEvent(new Event('input'));if(document.querySelectorAll('.layout-command-results button').length!==1)throw Error('Busca de abas não filtrou');document.querySelector('.layout-command-results button').click();if(document.getElementById('visaoEstoque').hidden||document.querySelector('.layout-command').open)throw Error('Busca não navegou');mostrarAba('chamados')",
+    // ===== Casca igual ao protótipo (artifacts/sistema): trilho de 72 px, topo por tela e cartões =====
+    const press = async (key, code, windowsVirtualKeyCode, modifiers = 0, text) => {
+      await send('Input.dispatchKeyEvent', {
+        type: 'keyDown',
+        key,
+        code,
+        windowsVirtualKeyCode,
+        modifiers,
+        ...(text ? { text } : {}),
+      });
+      await send('Input.dispatchKeyEvent', {
+        type: 'keyUp',
+        key,
+        code,
+        windowsVirtualKeyCode,
+        modifiers,
+      });
+    };
+    // Trilho: logo, Início, Chat, Bases, Financeiro, traço, Equipe, Ajustes; tema e Sair no pé.
+    await evaluate(`(() => {
+      const rail=document.querySelector('.casca-rail');
+      if(!rail||Math.round(rail.getBoundingClientRect().width)!==72)throw Error('Trilho de 72 px ausente');
+      if(rail.getAttribute('role')!=='navigation'||rail.getAttribute('aria-label')!=='Menu principal')throw Error('Trilho sem papel de navegação');
+      const labels=[...rail.querySelectorAll('.casca-item')].filter(n=>n.getClientRects().length).map(n=>n.querySelector('.nl').textContent.trim()).join();
+      if(labels!=='Início,Chat,Bases,Financeiro,Equipe,Ajustes,Escuro,Sair')throw Error('Trilho diferente do protótipo: '+labels);
+      if(!rail.querySelector('svg.casca-logo')||!rail.querySelector('hr.casca-sep'))throw Error('Logo ou traço do trilho');
+      if(!rail.contains(document.getElementById('themeToggle'))||!rail.querySelector('[data-on-click="sair()"]'))throw Error('Tema e Sair fora do pé do trilho');
+      if(document.querySelector('body > nav.casca-registry').getClientRects().length)throw Error('Menu antigo visível');
+      if(document.querySelector('.nav-group,.layout-breadcrumb,.layout-menu-toggle,.mobile-more-tools'))throw Error('Peças da casca antiga');
+      const shown=[...document.querySelectorAll('body > header > *')].filter(n=>n.getClientRects().length).map(n=>n.className).join();
+      if(shown!=='casca-top-main,sync-toolbar,layout-account-button')throw Error('Topo diferente: '+shown);
+      if(Math.round(document.querySelector('body > header').getBoundingClientRect().height)!==56)throw Error('Topo sem 56 px');
+    })()`);
+    // Início: Processos e Bases de dados, com os números da rota GET /api/home.
+    await evaluate("location.hash='#inicio'");
+    await wait(
+      "!document.getElementById('visaoInicio').hidden && !!document.querySelector('[data-count=\"os\"]') && !document.querySelector('[data-count][data-state]')",
     );
-    // Topo enxuto: só localização, busca e menu da conta; o resto foi para o menu, sem perder função.
-    await send('Input.dispatchKeyEvent', {
-      type: 'keyDown',
-      key: 'k',
-      code: 'KeyK',
-      windowsVirtualKeyCode: 75,
-      modifiers: 2,
+    const home = await evaluate("BookAPI.request('/api/home')");
+    await evaluate(`(() => {
+      const home=${JSON.stringify(home)};
+      const heads=[...document.querySelectorAll('#visaoInicio h2')].map(h=>h.textContent).join();
+      if(heads!=='Processos,Bases de dados')throw Error('Seções do Início: '+heads);
+      const titles=[...document.querySelectorAll('#visaoInicio .casca-tile b')].map(b=>b.textContent).join();
+      if(titles!=='Solicitação de serviço,Chamados,Vistorias,Quebras,Feedbacks,Condomínios,Onboarding,Estoque')throw Error('Cartões do Início: '+titles);
+      const has=(tab,...parts)=>{const t=document.querySelector('[data-count="'+tab+'"]').textContent;for(const p of parts)if(!t.includes(p))throw Error('Número do cartão '+tab+': "'+t+'" sem "'+p+'"');};
+      has('os',home.services.open+' abert',...(home.services.overdue?[home.services.overdue+' vencid']:[]));
+      has('chamados',home.tickets.open+' abert');
+      has('vistorias',home.inspections.current+' em dia');
+      has('danos',home.damages.open+' abert');
+      has('feedbacks',home.feedbacks.open+' abert');
+      has('condominios','17 condomínios · 126 aptos');
+      has('onboarding','Cadastrar apartamento');
+      has('estoque',home.stock.alerts?home.stock.alerts+' para repor':'Nada para repor');
+      if(home.tickets.open!==1||home.unavailable.length)throw Error('Rota do Início: '+JSON.stringify(home));
+      if(document.querySelector('.casca-rail [aria-current="page"]').dataset.casca!=='inicio')throw Error('Início apagado no trilho');
+      if(document.querySelector('header .casca-title').textContent!=='Início')throw Error('Título do topo do Início');
+      if(!document.querySelector('header .casca-tools a[href="#dashboard"]'))throw Error('Painel do gestor fora do Início');
+    })()`);
+    // Os números do cartão são os da rota: outra resposta muda o cartão.
+    await evaluate(`(async () => {
+      const original=BookAPI.request;
+      BookAPI.request=async (url,...rest)=>url==='/api/home'?{...(await original.call(BookAPI,url,...rest)),services:{open:41,overdue:7}}:original.call(BookAPI,url,...rest);
+      try{await BookHubs.load(true);}finally{BookAPI.request=original;}
+      const t=document.querySelector('[data-count="os"]');
+      if(t.textContent!=='41 abertos · 7 vencidos'||t.querySelector('em').textContent!=='7 vencidos')throw Error('Cartão não usa a rota: '+t.textContent);
+      await BookHubs.load(true);
+    })()`);
+    await capture('casca-inicio');
+    // Teclado: Tab anda pelo trilho com foco visível; Enter abre a tela; o item ativo tem aria-current.
+    await evaluate('document.querySelector(\'.casca-rail [data-casca="chat"]\').focus()');
+    await press('Tab', 'Tab', 9);
+    await evaluate(
+      "(()=>{const a=document.activeElement;if(a.dataset.casca!=='bases')throw Error('Tab no trilho: '+a.outerHTML.slice(0,80));if(!a.matches(':focus-visible')||getComputedStyle(a).outlineStyle==='none')throw Error('Foco invisível no trilho');})()",
+    );
+    await press('Enter', 'Enter', 13, 0, '\r');
+    await wait(
+      "!document.getElementById('visaoBases').hidden && location.hash==='#bases' && document.querySelector('.casca-rail [aria-current=\"page\"]').dataset.casca==='bases'",
+    );
+    await evaluate(
+      "(()=>{const titles=[...document.querySelectorAll('#visaoBases .casca-tile b')].map(b=>b.textContent).join();if(titles!=='Condomínios,Onboarding,Estoque')throw Error('Bases: '+titles);if(document.querySelector('header .casca-title').textContent!=='Bases de dados'||document.querySelector('header .casca-back'))throw Error('Topo de Bases');document.querySelector('#visaoBases .casca-tile[data-tab=\"estoque\"]').focus();})()",
+    );
+    await capture('casca-bases');
+    await press('Enter', 'Enter', 13, 0, '\r');
+    await wait("!document.getElementById('visaoEstoque').hidden && location.hash==='#estoque'");
+    await evaluate(
+      "(()=>{const back=document.querySelector('header .casca-back');if(!back||back.getAttribute('href')!=='#bases'||document.querySelector('header .casca-title').textContent!=='Estoque')throw Error('Topo do Estoque sem voltar');if(document.querySelector('.casca-rail [aria-current=\"page\"]').dataset.casca!=='bases')throw Error('Bases apagado no Estoque');back.click();})()",
+    );
+    await wait("!document.getElementById('visaoBases').hidden");
+    // Equipe e Ajustes: cartões que levam às abas reais (Setores aparece quando a aba existir).
+    await evaluate("location.hash='#equipe'");
+    await wait(
+      "!document.getElementById('visaoEquipe').hidden && !document.querySelector('#visaoEquipe [data-count][data-state]') && !!document.querySelector('#visaoEquipe [data-count=\"usuarios\"]')",
+    );
+    await evaluate(
+      `(()=>{const titles=[...document.querySelectorAll('#visaoEquipe .casca-tile b')].map(b=>b.textContent).join();if(titles!=='Avaliações,Usuários')throw Error('Equipe: '+titles);if(!document.querySelector('[data-count="usuarios"]').textContent.startsWith(${home.users.count}+' usuário'))throw Error('Número de usuários');if(document.querySelector('header .casca-back')?.getAttribute('href')!=='#mais')throw Error('Voltar da Equipe');})()`,
+    );
+    await capture('casca-equipe');
+    await evaluate("location.hash='#ajustes'");
+    await wait(
+      "!document.getElementById('visaoAjustes').hidden && !!document.querySelector('#visaoAjustes [data-count=\"backup\"]')",
+    );
+    await evaluate(
+      "(()=>{const titles=[...document.querySelectorAll('#visaoAjustes .casca-tile b')].map(b=>b.textContent).join();if(titles!=='Suporte,Backup')throw Error('Ajustes: '+titles);document.querySelector('#visaoAjustes .casca-tile[data-tab=\"suporte\"]').click();})()",
+    );
+    await wait("!document.getElementById('visaoSuporte').hidden && location.hash==='#suporte'");
+    await evaluate("location.hash='#ajustes'");
+    await wait("!document.getElementById('visaoAjustes').hidden");
+    await capture('casca-ajustes');
+    // Processos: o título vira o seletor de processo, como no protótipo.
+    await evaluate("location.hash='#cards'");
+    await wait(
+      "!document.getElementById('visaoOS').hidden && !!document.querySelector('.casca-pipesel')",
+    );
+    await tap('.casca-pipesel');
+    await wait(
+      "!document.getElementById('cascaPipeMenu').hidden && document.activeElement===document.querySelector('#cascaPipeMenu a')",
+    );
+    await evaluate(
+      "(()=>{const names=[...document.querySelectorAll('#cascaPipeMenu a')].map(a=>a.textContent).join();if(names!=='Solicitação de serviço,Chamados,Vistorias,Quebras,Feedbacks')throw Error('Seletor de processo: '+names);})()",
+    );
+    await capture('casca-seletor-processo');
+    // A foto troca o tema por clique e fecha o menu; abre de novo para testar o Esc.
+    await tap('.casca-pipesel');
+    await press('Escape', 'Escape', 27);
+    await wait(
+      "document.getElementById('cascaPipeMenu').hidden && document.activeElement===document.querySelector('.casca-pipesel')",
+    );
+    await tap('.casca-pipesel');
+    await tap('#cascaPipeMenu a[href="#quebras"]');
+    await wait(
+      "!document.getElementById('visaoDanos').hidden && document.querySelector('header .casca-title').textContent==='Quebras'",
+    );
+    // Endereço que não existe: página 404 do protótipo, sem o topo, com volta ao Início.
+    await evaluate("location.hash='#nao-existe'");
+    await wait(
+      "!document.getElementById('visaoErro').hidden && document.querySelector('#visaoErro .code').textContent==='Erro 404'",
+    );
+    await evaluate(
+      "if(document.querySelector('body > header').getClientRects().length||document.querySelector('#visaoErro a').getAttribute('href')!=='#inicio')throw Error('Página 404 dentro da casca')",
+    );
+    await capture('casca-404');
+    // Sessão que cai com o painel aberto: tela "Sessão expirada" com Entrar.
+    await evaluate("dispatchEvent(new Event('book:session-expired'))");
+    await wait(
+      "!document.getElementById('visaoErro').hidden && document.querySelector('#visaoErro .code').textContent==='Sessão expirada' && document.querySelector('#visaoErro a').getAttribute('href')==='/login.html'",
+    );
+    await capture('casca-sessao-expirada');
+    await evaluate("location.hash='#inicio'");
+    await wait("!document.getElementById('visaoInicio').hidden");
+    // Avisos do protótipo: nova versão (comparando /health com a versão carregada) e sem internet.
+    await evaluate(`(async () => {
+      const original=window.fetch;
+      window.fetch=async (url,...rest)=>String(url).includes('/health')?new Response(JSON.stringify({status:'ok',version:'nova-versao'}),{headers:{'Content-Type':'application/json'}}):original(url,...rest);
+      try{await BookNavigation.showUpdate();}finally{window.fetch=original;}
+    })()`);
+    await wait(
+      "document.getElementById('cascaToast').classList.contains('show') && document.getElementById('cascaToast').textContent.includes('Nova versão disponível') && document.getElementById('cascaToast').textContent.includes('Atualizar agora')",
+    );
+    await capture('aviso-nova-versao');
+    await evaluate(
+      "[...document.querySelectorAll('#cascaToast button')].find(b=>b.textContent==='Depois').click();if(!document.getElementById('cascaToast').hidden)throw Error('Depois não fechou o aviso')",
+    );
+    await evaluate("dispatchEvent(new Event('offline'))");
+    await wait(
+      "document.getElementById('cascaToast').classList.contains('offline') && document.getElementById('cascaToast').textContent.includes('Sem internet')",
+    );
+    await capture('aviso-sem-internet');
+    await evaluate(
+      "dispatchEvent(new Event('online'));if(!document.getElementById('cascaToast').hidden)throw Error('Aviso de internet não sumiu')",
+    );
+    // Notebook com janela baixa: o trilho cabe e o Início não rola de lado.
+    for (const [width, height] of [
+      [1366, 657],
+      [1280, 560],
+    ]) {
+      await send('Emulation.setDeviceMetricsOverride', {
+        width,
+        height,
+        deviceScaleFactor: 1,
+        mobile: false,
+      });
+      await evaluate(
+        `(()=>{const rail=document.querySelector('.casca-rail');if(rail.scrollHeight>rail.clientHeight+1)throw Error('Trilho não cabe em ${width}x${height}');if(document.documentElement.scrollWidth>innerWidth+1)throw Error('Rolagem lateral em ${width}x${height}');for(const n of document.querySelectorAll('.casca-rail .nl, header .casca-title, .casca-tile b, .casca-tile .cnt'))if(n.getClientRects().length&&n.scrollWidth>n.clientWidth+1)throw Error('Texto cortado em ${width}x${height}: '+n.textContent);})()`,
+      );
+      await capture('casca-inicio-' + width + 'x' + height);
+    }
+    await send('Emulation.setDeviceMetricsOverride', {
+      width: 1440,
+      height: 1000,
+      deviceScaleFactor: 1,
+      mobile: false,
     });
+    // Busca de telas (Ctrl K) e menu da conta (Avisos, IA, Suporte, Notas, Segurança): decisão R16.
+    await evaluate("mostrarAba('chamados')");
+    await press('k', 'KeyK', 75, 2);
     await wait(
       "document.querySelector('.layout-command').open && document.activeElement===document.querySelector('.layout-command input')",
     );
-    await evaluate("document.querySelector('.layout-command').close()");
     await evaluate(
-      "const shown=[...document.querySelectorAll('body > header > *')].filter(n=>n.getClientRects().length&&!n.classList.contains('brand-heading')).map(n=>n.className).join();if(shown!=='layout-breadcrumb,layout-search-button,layout-account-button')throw Error('Topo com botões a mais: '+shown);for(const s of ['#notificationsToggle','[data-workspace-target=\"aiDialog\"]','[data-workspace-target=\"supportDialog\"]','[data-workspace-target=\"notesDialog\"]','#themeToggle','[data-on-click=\"sair()\"]'])if(!document.querySelector('#layoutAccount '+s))throw Error('Fora do menu da conta: '+s)",
+      "document.querySelector('.layout-command input').value='estoque';document.querySelector('.layout-command input').dispatchEvent(new Event('input'));if(document.querySelectorAll('.layout-command-results button').length!==1)throw Error('Busca de telas não filtrou');document.querySelector('.layout-command-results button').click();if(document.getElementById('visaoEstoque').hidden||document.querySelector('.layout-command').open)throw Error('Busca não navegou');mostrarAba('chamados')",
+    );
+    await evaluate(
+      "for(const s of ['#notificationsToggle','[data-workspace-target=\"aiDialog\"]','[data-workspace-target=\"supportDialog\"]','[data-workspace-target=\"notesDialog\"]','.layout-search-button'])if(!document.querySelector('#layoutAccount '+s))throw Error('Fora do menu da conta: '+s);if([...document.querySelectorAll('#layoutAccount button')].filter(b=>b.textContent.includes('Segurança da conta')).length!==1)throw Error('Segurança da conta fora do menu')",
     );
     await tap('.layout-account-button');
     await wait(
       "document.getElementById('layoutAccount').matches(':popover-open') && document.getElementById('layoutAccount').contains(document.activeElement)",
     );
     await capture('menu-conta-desktop');
-    await send('Input.dispatchKeyEvent', {
-      type: 'keyDown',
-      key: 'Escape',
-      code: 'Escape',
-      windowsVirtualKeyCode: 27,
-    });
+    await press('Escape', 'Escape', 27);
     await wait(
       "!document.getElementById('layoutAccount').matches(':popover-open') && document.activeElement===document.querySelector('.layout-account-button')",
     );
-    await evaluate(
-      "if(document.querySelectorAll('body > nav .nav-group').length!==5)throw Error('Agrupamentos do menu');if(document.getElementById('abaOS').closest('details').id!=='menu-operacao'||document.getElementById('abaEstoque').closest('details').id!=='menu-gestao'||document.getElementById('abaOnboarding').closest('details').id!=='menu-imoveis')throw Error('Abas em grupos incorretos');if(!document.getElementById('menu-atendimento').open)throw Error('Grupo ativo fechado');",
+    await tap('.layout-account-button');
+    await tap('#layoutAccount .layout-search-button');
+    await wait(
+      "document.querySelector('.layout-command').open && !document.getElementById('layoutAccount').matches(':popover-open')",
     );
+    await evaluate("document.querySelector('.layout-command').close()");
     await evaluate(
       "if(['Reservas','Projetos','Compras'].some(name=>document.getElementById('aba'+name))||document.getElementById('onboardingHistory')||document.getElementById('routine-onboarding')||document.getElementById('flowPurchase'))throw Error('Abas ou ações removidas continuam presentes')",
     );
+    // Todas as abas abrem pelo endereço do protótipo; o trilho acende o grupo e o topo mostra o nome.
     const tabs = await evaluate(
-      `(() => {const result=[];for(const tab of ['chamados','chat','os','vistorias','condominios','estoque','financeiro','dashboard','usuarios','backup','suporte','feedbacks','avaliacoes','onboarding','danos']){document.getElementById('aba'+(tab==='os'?'OS':tab[0].toUpperCase()+tab.slice(1))).click();const id=tab==='os'?'OS':tab[0].toUpperCase()+tab.slice(1);if(document.getElementById('visao'+id).hidden)throw Error(tab);if(document.querySelector('nav').getBoundingClientRect().height===0)throw Error('nav');result.push(tab);}return result;})()`,
+      `(async () => {const result=[];const lit={chamados:'inicio',os:'inicio',vistorias:'inicio',danos:'inicio',feedbacks:'inicio',dashboard:'inicio',chat:'chat',condominios:'bases',onboarding:'bases',estoque:'bases',financeiro:'financeiro',usuarios:'equipe',avaliacoes:'equipe',suporte:'ajustes',backup:'ajustes'};for(const tab of ['chamados','chat','os','vistorias','condominios','estoque','financeiro','dashboard','usuarios','backup','suporte','feedbacks','avaliacoes','onboarding','danos']){mostrarAba('inicio');location.hash='#'+BookNavigation.hash(tab);await new Promise(r=>setTimeout(r,30));const id=tab==='os'?'OS':tab[0].toUpperCase()+tab.slice(1);if(document.getElementById('visao'+id).hidden)throw Error(tab);if(document.querySelector('.casca-rail [aria-current="page"]')?.dataset.casca!==lit[tab])throw Error('Trilho em '+tab);if(document.querySelector('header .casca-title').textContent!==BookNavigation.titles[tab])throw Error('Topo em '+tab);result.push(tab);}return result;})()`,
     );
     for (const tab of tabs) {
       await evaluate(`mostrarAba(${JSON.stringify(tab)})`);
@@ -1656,44 +1862,52 @@ async function main() {
       deviceScaleFactor: 1,
       mobile: true,
     });
+    // Celular: menu de baixo do protótipo (Início, Chat, Bases, Mais), sem trilho.
+    await evaluate("mostrarAba('inicio')");
     await evaluate(
-      "document.querySelector('.layout-menu-toggle').click();if(!document.body.classList.contains('layout-nav-open')||document.querySelector('.layout-menu-toggle').getAttribute('aria-expanded')!=='true')throw Error('Menu móvel não abriu');document.querySelector('.layout-nav-close').click();if(document.body.classList.contains('layout-nav-open'))throw Error('Menu móvel não fechou')",
+      "(()=>{if(document.querySelector('.casca-rail').getClientRects().length)throw Error('Trilho no celular');const links=[...document.querySelectorAll('.casca-bottom a')];if(links.map(a=>a.dataset.mobileTab).join()!=='home,chat,bases,more'||links.map(a=>a.querySelector('.casca-bottom-label').textContent).join()!=='Início,Chat,Bases,Mais')throw Error('Menu de baixo diferente do protótipo');if(document.querySelector('.casca-bottom [aria-current=\"page\"]').dataset.casca!=='inicio')throw Error('Início apagado no celular');if(!document.querySelector('.layout-account-button').getClientRects().length)throw Error('Menu da conta sumiu no celular');})()",
     );
-    await tap('.mobile-bottom [data-mobile-tab="more"]');
+    await tap('.casca-bottom [data-mobile-tab="more"]');
     await wait(
-      "document.body.classList.contains('layout-nav-open') && document.querySelector('main').inert",
+      "!document.getElementById('visaoMais').hidden && document.querySelector('.casca-bottom [aria-current=\"page\"]').dataset.casca==='mais'",
+    );
+    await evaluate(
+      "(()=>{const rows=[...document.querySelectorAll('#visaoMais .casca-hubrow b')].map(b=>b.textContent).join();if(rows!=='Financeiro,Equipe,Ajustes,Modo escuro,Sair')throw Error('Mais diferente do protótipo: '+rows);})()",
     );
     await capture('mais-mobile');
-    // Avisos, tema e Sair saíram do topo do celular e ficam no Mais, chamando os botões originais.
+    await tap('#visaoMais .casca-theme-row');
     await evaluate(
-      "const labels=[...document.querySelectorAll('.mobile-more-tools button')].map(b=>b.textContent.trim());for(const l of ['Avisos','Modo noturno','Sair'])if(!labels.some(t=>t.startsWith(l)))throw Error('Falta no Mais: '+l);const theme=[...document.querySelectorAll('.mobile-more-tools button')].find(b=>b.textContent.trim()==='Modo noturno');theme.click();if(document.documentElement.dataset.theme!=='dark'||theme.textContent.trim()!=='Modo diurno')throw Error('Tema pelo Mais');theme.click();if(document.documentElement.dataset.theme!=='light')throw Error('Tema pelo Mais (volta)');if(document.body.classList.contains('layout-nav-open'))throw Error('Mais não fechou ao escolher');",
+      "if(document.documentElement.dataset.theme!=='dark'||document.querySelector('#visaoMais .casca-theme-row b').textContent!=='Modo claro')throw Error('Tema pelo Mais')",
     );
-    await tap('.mobile-bottom [data-mobile-tab="more"]');
-    await wait(
-      "document.body.classList.contains('layout-nav-open') && document.querySelector('main').inert",
-    );
-    await tap('.mobile-more-tools button');
-    await wait("document.getElementById('aiDialog').open && !document.querySelector('main').inert");
-    await evaluate("document.querySelector('#aiDialog .workspace-heading button').click()");
-    // Menu de baixo do protótipo aprovado: Início, Chat, Bases e Mais.
+    await tap('#visaoMais .casca-theme-row');
     await evaluate(
-      "if([...document.querySelectorAll('.mobile-bottom button')].map(b=>b.dataset.mobileTab).join()!=='home,chat,bases,more')throw Error('Menu de baixo diferente do protótipo')",
+      "if(document.documentElement.dataset.theme!=='light')throw Error('Tema pelo Mais (volta)')",
     );
-    await tap('.mobile-bottom [data-mobile-tab="chat"]');
+    await tap('#visaoMais a[href="#equipe"]');
     await wait(
-      "!document.getElementById('visaoChat').hidden && document.querySelector('.mobile-bottom [data-mobile-tab=\"chat\"]').getAttribute('aria-current')==='page'",
+      "!document.getElementById('visaoEquipe').hidden && document.querySelector('.casca-bottom [aria-current=\"page\"]').dataset.casca==='mais' && document.querySelector('header .casca-back').getAttribute('href')==='#mais'",
     );
-    await tap('.mobile-bottom [data-mobile-tab="bases"]');
-    await wait("document.querySelector('.mobile-bases').open");
+    await tap('.casca-bottom [data-mobile-tab="chat"]');
+    await wait(
+      "!document.getElementById('visaoChat').hidden && document.querySelector('.casca-bottom [data-mobile-tab=\"chat\"]').getAttribute('aria-current')==='page'",
+    );
+    await tap('.casca-bottom [data-mobile-tab="bases"]');
+    await wait(
+      "!document.getElementById('visaoBases').hidden && document.querySelector('.casca-bottom [data-mobile-tab=\"bases\"]').getAttribute('aria-current')==='page'",
+    );
     await capture('bases-mobile');
-    await tap('.mobile-bases button');
+    await tap('#visaoBases .casca-tile[data-tab="condominios"]');
     await wait(
-      "!document.getElementById('visaoCondominios').hidden && !document.querySelector('.mobile-bases').open && document.querySelector('.mobile-bottom [data-mobile-tab=\"bases\"]').getAttribute('aria-current')==='page'",
+      "!document.getElementById('visaoCondominios').hidden && document.querySelector('.casca-bottom [data-mobile-tab=\"bases\"]').getAttribute('aria-current')==='page'",
     );
-    await tap('.mobile-profile');
+    // Menu da conta no celular: o mesmo avatar do topo (Avisos, IA, Suporte, Notas, Segurança).
+    await tap('.layout-account-button');
+    await wait("document.getElementById('layoutAccount').matches(':popover-open')");
     await capture('minha-conta-mobile');
-    await evaluate("document.querySelector('.mobile-account[open] button').click()");
-    // Topo e menu de baixo nas larguras de celular: sem rolagem lateral e sem texto cortado.
+    await tap('#layoutAccount [data-workspace-target="aiDialog"]');
+    await wait("document.getElementById('aiDialog').open");
+    await evaluate("document.querySelector('#aiDialog .workspace-heading button').click()");
+    // Topo, cartões e menu de baixo nas larguras de celular: sem rolagem lateral e sem texto cortado.
     for (const width of [320, 360, 390, 430]) {
       await send('Emulation.setDeviceMetricsOverride', {
         width,
@@ -1701,10 +1915,12 @@ async function main() {
         deviceScaleFactor: 1,
         mobile: true,
       });
-      await evaluate(
-        `mostrarAba('chamados');(()=>{if(document.documentElement.scrollWidth>innerWidth+1)throw Error('Rolagem lateral em ${width}px');for(const node of document.querySelectorAll('body > header > *, .mobile-bottom button:not([hidden])')){const r=node.getBoundingClientRect();if(r.width&&(r.left<-1||r.right>innerWidth+1))throw Error('Fora da tela em ${width}px: '+node.className);if(node.scrollWidth>node.clientWidth+1)throw Error('Texto cortado em ${width}px: '+node.textContent.trim())}})()`,
-      );
-      await capture('casca-mobile-' + width);
+      for (const screen of ['inicio', 'bases', 'mais', 'os', 'chamados']) {
+        await evaluate(
+          `mostrarAba('${screen}');(()=>{if(document.documentElement.scrollWidth>innerWidth+1)throw Error('Rolagem lateral em ${width}px (${screen})');for(const node of document.querySelectorAll('body > header *, .casca-bottom a:not([hidden]), .casca-tile b, .casca-tile .cnt, .casca-hubrow b')){if(!node.getClientRects().length||node.closest('#layoutAccount, .casca-pmenu, .sync-tools'))continue;const r=node.getBoundingClientRect();if(r.width&&(r.left<-1||r.right>innerWidth+1))throw Error('Fora da tela em ${width}px (${screen}): '+node.className);if(!node.children.length&&getComputedStyle(node).clipPath==='none'&&node.scrollWidth>node.clientWidth+1)throw Error('Texto cortado em ${width}px (${screen}): '+node.textContent.trim())}})()`,
+        );
+        if (screen === 'inicio') await capture('casca-mobile-' + width);
+      }
     }
     await send('Emulation.setDeviceMetricsOverride', {
       width: 390,
@@ -3664,7 +3880,7 @@ async function main() {
     await send('Page.navigate', { url: base + '/adm/admin.html' });
     await wait("typeof mostrarAba === 'function' && !document.body.hidden");
     await evaluate(
-      "if(!document.getElementById('abaFinanceiro').hidden||!document.getElementById('abaOS').hidden||document.getElementById('abaVistorias').hidden||document.getElementById('visaoVistorias').hidden)throw Error('Permissões por aba na interface');mostrarAba('financeiro');if(!document.getElementById('visaoFinanceiro').hidden)throw Error('Aba negada abriu');",
+      "if(!document.getElementById('abaFinanceiro').hidden||!document.getElementById('abaOS').hidden||document.getElementById('abaVistorias').hidden||document.getElementById('visaoInicio').hidden)throw Error('Permissões por aba na interface');mostrarAba('financeiro');if(!document.getElementById('visaoFinanceiro').hidden)throw Error('Aba negada abriu');",
     );
     await send('Emulation.setDeviceMetricsOverride', {
       width: 390,
@@ -3672,21 +3888,46 @@ async function main() {
       deviceScaleFactor: 1,
       mobile: true,
     });
+    // Quem só tem Vistorias: sem Chat e sem Bases no celular; o Mais não mostra o que não pode abrir.
     await evaluate(
-      "if(!document.querySelector('.mobile-bottom [data-mobile-tab=\"chat\"]').hidden||!document.querySelector('.mobile-bottom [data-mobile-tab=\"bases\"]').hidden)throw Error('Atalho sem permissao')",
+      "if(!document.querySelector('.casca-bottom [data-mobile-tab=\"chat\"]').hidden||!document.querySelector('.casca-bottom [data-mobile-tab=\"bases\"]').hidden)throw Error('Atalho sem permissao')",
     );
-    await tap('.mobile-bottom [data-mobile-tab="more"]');
+    await tap('.casca-bottom [data-mobile-tab="more"]');
+    await wait("!document.getElementById('visaoMais').hidden");
+    await evaluate(
+      "(()=>{const rows=[...document.querySelectorAll('#visaoMais .casca-hubrow b')].map(b=>b.textContent).join();if(rows!=='Modo escuro,Sair')throw Error('Mais com tela sem permissão: '+rows);})()",
+    );
     await capture('permissoes-mobile');
-    await tap('.mobile-bottom [data-mobile-tab="more"]');
     await send('Emulation.setDeviceMetricsOverride', {
       width: 1440,
       height: 1000,
       deviceScaleFactor: 1,
       mobile: false,
     });
-    await evaluate(
-      "if(document.querySelectorAll('body > nav .nav-group').length!==1||!document.getElementById('menu-operacao').open)throw Error('Grupo vazio ou não autorizado no menu');BookWorkspace.openNotes()",
+    // No computador: o trilho só mostra o que a pessoa pode abrir; o Início só o cartão liberado,
+    // e a rota do Início não traz número de aba sem permissão.
+    await evaluate("location.hash='#inicio'");
+    await wait(
+      "!document.getElementById('visaoInicio').hidden && !document.querySelector('#visaoInicio [data-count][data-state]')",
     );
+    const limitedHome = await evaluate("BookAPI.request('/api/home')");
+    if (
+      Object.keys(limitedHome).sort().join() !== 'inspections,referenceDate,unavailable' ||
+      limitedHome.unavailable.length
+    )
+      throw Error('Rota do Início com número sem permissão: ' + JSON.stringify(limitedHome));
+    await evaluate(
+      "(()=>{const labels=[...document.querySelectorAll('.casca-rail .casca-item')].filter(n=>n.getClientRects().length).map(n=>n.querySelector('.nl').textContent.trim()).join();if(labels!=='Início,Escuro,Sair')throw Error('Trilho com item sem permissão: '+labels);if(document.querySelector('.casca-rail .casca-sep').getClientRects().length)throw Error('Traço sem itens');const titles=[...document.querySelectorAll('#visaoInicio .casca-tile b')].map(b=>b.textContent).join();if(titles!=='Vistorias'||document.querySelectorAll('#visaoInicio h2').length!==1)throw Error('Início com cartão sem permissão: '+titles);if(document.querySelector('header .casca-tools a[href=\"#dashboard\"]'))throw Error('Painel do gestor sem permissão');})()",
+    );
+    await capture('permissoes-inicio');
+    await evaluate("location.hash='#financeiro'");
+    await evaluate(
+      "new Promise(r=>setTimeout(r,50)).then(()=>{if(!document.getElementById('visaoFinanceiro').hidden||location.hash==='#financeiro')throw Error('Endereço abriu tela sem permissão');})",
+    );
+    await evaluate(
+      "(()=>{document.dispatchEvent(new KeyboardEvent('keydown',{key:'k',ctrlKey:true,bubbles:true}));const names=[...document.querySelectorAll('.layout-command-results button')].map(b=>b.textContent).join();document.querySelector('.layout-command').close();if(names!=='Início,Vistorias')throw Error('Busca mostra tela sem permissão: '+names);})()",
+    );
+    await evaluate('BookWorkspace.openNotes()');
     await wait("document.getElementById('notesList').textContent.includes('Nenhuma nota')");
     await evaluate(
       "document.getElementById('notesDialog').querySelector('.workspace-heading button').click();BookWorkspace.openSupport()",
@@ -3822,6 +4063,11 @@ async function main() {
         interFont: true,
         mobileBottomNavigation: true,
         mobileMoreMenu: true,
+        cascaRailAndTop: true,
+        homeNumbersFromRoute: true,
+        cascaPermissions: true,
+        cascaErrorPages: true,
+        cascaNotices: true,
         mobileClientHome: true,
         externalDisk: 'simulated',
         logout: true,

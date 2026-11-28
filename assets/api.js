@@ -31,6 +31,13 @@ window.BookAPI = {
         'Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.',
       );
     }
+    // Sessão que caiu com o painel aberto: a casca mostra "Sessão expirada" em vez de erros soltos.
+    if (
+      response.status === 401 &&
+      globalThis.document?.body?.dataset?.screen &&
+      !['/api/session', '/api/login', '/api/logout'].includes(new URL(url, location.href).pathname)
+    )
+      globalThis.dispatchEvent?.(new Event('book:session-expired'));
     if (!response.ok)
       throw Object.assign(new Error(data?.message || 'Não foi possível concluir a operação.'), {
         status: response.status,
@@ -42,6 +49,7 @@ window.BookAPI = {
       await this.request('/api/logout', { method: 'POST', body: '{}' });
       try {
         localStorage.removeItem('usuarioLogado');
+        sessionStorage.removeItem('book:panel-open');
       } catch {}
       location.href = '/login.html';
     } catch (error) {

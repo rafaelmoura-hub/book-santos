@@ -7,7 +7,7 @@ window.BookWorkspace = (() => {
     condominios: 'Condomínios',
     estoque: 'Estoque',
     financeiro: 'Financeiro',
-    dashboard: 'Visão geral',
+    dashboard: 'Painel do gestor',
     feedbacks: 'Feedbacks',
     avaliacoes: 'Avaliações',
     onboarding: 'Onboarding',
@@ -115,11 +115,9 @@ window.BookWorkspace = (() => {
     const origin = document.querySelector(
       `.workspace-actions [data-workspace-target="${node.id}"]`,
     );
-    (matchMedia('(max-width:760px)').matches
-      ? document.querySelector('.mobile-bottom [data-mobile-tab="more"]')
-      : origin?.getClientRects().length
-        ? origin
-        : document.querySelector('.layout-account-button') || origin
+    (origin?.getClientRects().length
+      ? origin
+      : document.querySelector('.layout-account-button') || origin
     )?.focus({ preventScroll: true });
   }
   async function run(node, action) {

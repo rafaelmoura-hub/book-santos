@@ -6,8 +6,6 @@ body[data-screen] > nav.mobile-bottom {
 }
 .mobile-bottom,
 .mobile-profile,
-.mobile-more-heading,
-.mobile-more-tools,
 .client-mobile-home {
   display: none;
 }
@@ -214,35 +212,9 @@ body.login-page .account-recovery {
     padding-left: 8px;
     border-left: 1px solid var(--borda);
   }
-  body[data-screen] > header > .layout-menu-toggle,
-  body[data-screen] > header > .layout-breadcrumb,
   body[data-screen] > header > .workspace-actions,
-  body[data-screen] > header > button[data-on-click='sair()'],
-  body[data-screen] > header > .layout-account-button,
-  #layoutAccount {
+  body[data-screen] > header > button[data-on-click='sair()'] {
     display: none !important;
-  }
-  /* Topo do celular: marca, lupa (mesma busca do Ctrl K) e Minha conta. Tema e Avisos ficam no Mais. */
-  body[data-screen='admin.js'] > header > .layout-search-button {
-    order: 1;
-    flex: none;
-    justify-content: center;
-    width: 44px;
-    height: 44px;
-    min-width: 44px;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: var(--texto);
-    cursor: pointer;
-  }
-  body[data-screen='admin.js'] > header > .layout-search-button .layout-search-icon {
-    width: 22px;
-    height: 22px;
-  }
-  body[data-screen='admin.js'] > header > .layout-search-button .layout-search-label,
-  body[data-screen='admin.js'] > header > .layout-search-button kbd {
-    display: none;
   }
   body[data-screen] > header #themeToggle {
     order: 0;
@@ -424,110 +396,6 @@ body.login-page .account-recovery {
     min-height: 32px;
     padding: 5px 9px;
     font-size: 11px;
-  }
-  body[data-screen='admin.js'] > nav.grouped-navigation {
-    inset: 72px 0 calc(var(--mobile-bottom) + env(safe-area-inset-bottom, 0px));
-    width: 100%;
-    padding: 20px 14px;
-    background: var(--fundo);
-    color: var(--texto);
-    box-shadow: none;
-    border: 0;
-    overflow: auto;
-    overscroll-behavior: contain;
-    transform: none;
-    visibility: hidden;
-  }
-  body[data-screen='admin.js'].layout-nav-open > nav.grouped-navigation {
-    visibility: visible;
-  }
-  body[data-screen='admin.js'].layout-nav-open > main,
-  body[data-screen='admin.js'].layout-nav-open > .sync-toolbar {
-    visibility: hidden;
-  }
-  .mobile-more-heading {
-    display: block;
-    padding-right: 90px;
-    margin: 0 0 20px;
-  }
-  .mobile-more-heading h2 {
-    margin: 0;
-    font-size: 32px;
-    letter-spacing: -1px;
-  }
-  .mobile-more-heading p {
-    font-size: 14px;
-    color: var(--suave);
-    margin: 8px 0;
-  }
-  body[data-screen='admin.js'] > nav .layout-nav-close {
-    top: 20px;
-    right: 14px;
-    min-height: 40px;
-    padding: 8px 12px;
-    background: var(--surface);
-    color: var(--texto);
-    border-color: var(--borda);
-  }
-  body[data-screen='admin.js'] > nav .nav-group {
-    border: 1px solid var(--borda);
-    background: var(--surface);
-    border-radius: var(--r);
-    padding: 8px 10px;
-    margin: 12px 0;
-  }
-  body[data-screen='admin.js'] > nav .nav-group summary {
-    color: var(--texto);
-    font-size: 14px;
-    padding: 10px 4px;
-    text-transform: none;
-    letter-spacing: 0;
-  }
-  body[data-screen='admin.js'] > nav .nav-group summary::after {
-    display: none;
-  }
-  body[data-screen='admin.js'] > nav .aba {
-    display: flex;
-    align-items: center;
-    gap: 13px;
-    width: 100%;
-    min-height: 52px;
-    padding: 12px;
-    border: 1px solid var(--borda);
-    border-radius: var(--r);
-    margin: 5px 0;
-    background: var(--surface-soft);
-    color: var(--texto);
-    font-size: 15px;
-    text-align: left;
-  }
-  body[data-screen='admin.js'] > nav .aba[hidden] {
-    display: none;
-  }
-  body[data-screen='admin.js'] > nav .aba.ativa {
-    color: var(--brand-link);
-    border-color: var(--brand-link);
-    background: var(--surface-soft);
-  }
-  .mobile-more-tools {
-    display: grid;
-    gap: 8px;
-    padding: 12px 0;
-  }
-  .mobile-more-tools button {
-    display: flex;
-    gap: 12px;
-    align-items: center;
-    padding: 14px;
-    background: var(--surface);
-    color: var(--texto);
-    border: 1px solid var(--borda);
-    border-radius: var(--r);
-    font: inherit;
-    text-align: left;
-  }
-  .mobile-more-tools .layout-count {
-    margin-left: auto;
   }
   body[data-screen='admin.js'] .titulo-secao {
     display: flex;

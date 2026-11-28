@@ -31,7 +31,8 @@ function mostrarAba(aba) {
   if (window.BookWorkspace && aba in BookWorkspace.labels && !BookWorkspace.can(aba)) return;
   if (aba === 'suporte' && !ehAdministradorMestre) return;
   if (['usuarios', 'backup'].includes(aba) && !ehAdministradorMestre) return;
-  BookStore.activate(aba);
+  // Telas de cartões (Início, Bases, Equipe, Ajustes, Mais) não carregam coleções.
+  BookStore.activate(window.BookNavigation?.hub(aba) ? 'inicio' : aba);
   window.BookNavigation?.activate(aba);
   let enteredSection = null;
   [
@@ -51,6 +52,11 @@ function mostrarAba(aba) {
     'avaliacoes',
     'onboarding',
     'danos',
+    'bases',
+    'equipe',
+    'ajustes',
+    'mais',
+    'erro',
   ].forEach((nome) => {
     const sufixo = nome === 'os' ? 'OS' : nome[0].toUpperCase() + nome.slice(1);
     const section = document.getElementById(`visao${sufixo}`);
@@ -140,25 +146,12 @@ window.addEventListener('book:theme', () => {
 });
 
 document.getElementById('masterSupportRefresh').onclick = () => BookWorkspace.loadMaster();
-const primeiraAba =
-  Object.keys(BookWorkspace.labels).find((tab) => BookWorkspace.can(tab)) || 'inicio';
+// Abre a tela do endereço (#cards, #estoque...) ou o Início, como no protótipo.
+const pedida = BookNavigation.requested();
+const primeiraAba = pedida && BookNavigation.allowed(pedida) ? pedida : 'inicio';
 mostrarAba(primeiraAba);
-BookStore.activate(primeiraAba);
 document.getElementById('osVencimento').min = dataLocalHoje();
 atualizarPainel();
-const abaSolicitada = {
-  '#chamados': 'chamados',
-  '#chat': 'chat',
-  '#cards': 'os',
-  '#vistorias': 'vistorias',
-  '#dashboard': 'dashboard',
-  '#condominios': 'condominios',
-  '#estoque': 'estoque',
-  '#usuarios': 'usuarios',
-  '#financeiro': 'financeiro',
-  '#backup': 'backup',
-}[location.hash];
-if (abaSolicitada) mostrarAba(abaSolicitada);
 
 window.addEventListener('book:data', () => {
   atualizarPainel();

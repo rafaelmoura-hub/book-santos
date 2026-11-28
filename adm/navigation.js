@@ -1,39 +1,351 @@
+/* Casca do painel, igual ao protótipo aprovado (artifacts/sistema): trilho de 72 px com Início, Chat,
+   Bases, Financeiro, Equipe e Ajustes; tema e Sair no pé; topo por tela; menu de baixo no celular.
+   As abas continuam sendo os botões .aba de sempre (com as mesmas permissões e o mesmo mostrarAba):
+   eles ficam guardados num menu escondido e a casca só aponta para eles. */
 window.BookNavigation = (() => {
-  const groups = [
-    ['atendimento', 'Atendimento', ['chamados', 'chat', 'feedbacks']],
-    ['operacao', 'Operação', ['os', 'vistorias', 'danos']],
-    ['imoveis', 'Imóveis', ['condominios', 'onboarding']],
-    ['gestao', 'Gestão', ['estoque', 'financeiro']],
-    ['equipe', 'Equipe e sistema', ['avaliacoes', 'usuarios', 'suporte', 'backup']],
-  ];
-  const items = new Map();
-  let nav, breadcrumb, command, menuToggle, mobile;
-  const desktop = () => window.matchMedia('(min-width:1051px)').matches;
-  // Ícones do protótipo aprovado (assets/icons.js), um por aba.
-  const iconNames = {
-    dashboard: 'home',
-    chamados: 'inbox',
+  // Processos ficam no Início; o resto em três grupos de cartões (como no protótipo).
+  const PIPES = ['os', 'chamados', 'vistorias', 'danos', 'feedbacks'];
+  const GROUPS = {
+    bases: ['condominios', 'onboarding', 'estoque'],
+    equipe: ['avaliacoes', 'usuarios', 'setores'],
+    ajustes: ['suporte', 'backup'],
+  };
+  const HUBS = ['inicio', 'bases', 'equipe', 'ajustes', 'mais', 'erro'];
+  const TITLES = {
+    inicio: 'Início',
+    chat: 'Chat',
+    bases: 'Bases de dados',
+    financeiro: 'Financeiro',
+    equipe: 'Equipe',
+    ajustes: 'Ajustes',
+    mais: 'Mais',
+    os: 'Solicitação de serviço',
+    chamados: 'Chamados',
+    vistorias: 'Vistorias',
+    danos: 'Quebras',
+    feedbacks: 'Feedbacks',
+    condominios: 'Condomínios',
+    onboarding: 'Onboarding',
+    estoque: 'Estoque',
+    avaliacoes: 'Avaliações',
+    usuarios: 'Usuários',
+    setores: 'Setores',
+    suporte: 'Suporte',
+    backup: 'Backup',
+    dashboard: 'Painel do gestor',
+    erro: 'Página não encontrada',
+  };
+  const ICONS = {
+    inicio: 'home',
     chat: 'message',
-    feedbacks: 'star',
+    bases: 'building',
+    financeiro: 'wallet',
+    equipe: 'users',
+    ajustes: 'cog',
+    mais: 'more',
     os: 'kanban',
+    chamados: 'inbox',
     vistorias: 'check',
     danos: 'break',
+    feedbacks: 'star',
     condominios: 'building',
     onboarding: 'key',
     estoque: 'box',
-    financeiro: 'wallet',
     avaliacoes: 'award',
     usuarios: 'users',
+    setores: 'users',
     suporte: 'help',
     backup: 'drive',
+    dashboard: 'kanban',
   };
-  const icon = (tab) => BookIcons.svg(iconNames[tab] || 'doc', 'nav-icon');
+  const RAIL = [
+    ['inicio', 'Início'],
+    ['chat', 'Chat'],
+    ['bases', 'Bases'],
+    ['financeiro', 'Financeiro'],
+    '-',
+    ['equipe', 'Equipe'],
+    ['ajustes', 'Ajustes'],
+  ];
+  const BOTTOM = [
+    ['inicio', 'home', 'Início'],
+    ['chat', 'chat', 'Chat'],
+    ['bases', 'bases', 'Bases'],
+    ['mais', 'more', 'Mais'],
+  ];
+  // Endereço (#) de cada tela, com os nomes do protótipo.
+  const HASH = { os: 'cards', danos: 'quebras' };
+  const PARENT = { dashboard: 'inicio', equipe: 'mais', ajustes: 'mais' };
+  for (const pipe of PIPES) PARENT[pipe] = 'inicio';
+  for (const [group, kids] of Object.entries(GROUPS)) for (const kid of kids) PARENT[kid] = group;
+  // Ícones do protótipo que não estão em assets/icons.js.
+  const EXTRA = {
+    cog: ['M4 7.5h9M17.6 7.5H20M4 16.5h2.4M11 16.5h9', 'c15.3 7.5 2.3', 'c8.7 16.5 2.3'],
+    chev: ['m10 7 5 5-5 5'],
+    down: ['m7 10 5 5 5-5'],
+    refresh: ['M19.5 12a7.5 7.5 0 1 1-2.2-5.3', 'M19.5 4.5v4h-4'],
+  };
   const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
-  let account, accountButton, accountBadge;
-  function visible(node) {
-    return !!node && node.getClientRects().length > 0;
+  const small = () => matchMedia('(max-width:760px)').matches;
+  let registry, rail, header, top, bottom, command, account, accountButton, accountBadge, toast;
+  let current = 'inicio',
+    requestedTab = null,
+    dismissedVersion = null;
+  const slots = new Map();
+
+  function icon(name, className = 'casca-icon') {
+    if (window.BookIcons?.has(name)) return BookIcons.svg(name, className);
+    const ns = 'http://www.w3.org/2000/svg';
+    const node = document.createElementNS(ns, 'svg');
+    node.setAttribute('viewBox', '0 0 24 24');
+    node.setAttribute('aria-hidden', 'true');
+    node.setAttribute('focusable', 'false');
+    node.setAttribute('class', className);
+    for (const shape of EXTRA[name] || []) {
+      const circle = /^c([\d.]+) ([\d.]+) ([\d.]+)$/.exec(shape);
+      const child = document.createElementNS(ns, circle ? 'circle' : 'path');
+      if (circle) circle.slice(1).forEach((v, i) => child.setAttribute(['cx', 'cy', 'r'][i], v));
+      else child.setAttribute('d', shape);
+      node.append(child);
+    }
+    return node;
   }
-  // Soma os avisos que ficaram dentro do menu (Avisos, Suporte) e mostra no botão do menu.
+  // Símbolo da marca (book-task-simbolo.svg do protótipo), com as cores do tema.
+  function logo() {
+    const ns = 'http://www.w3.org/2000/svg';
+    const node = document.createElementNS(ns, 'svg');
+    node.setAttribute('viewBox', '0 0 100 72');
+    node.setAttribute('width', '34');
+    node.setAttribute('height', '24');
+    node.setAttribute('class', 'casca-logo');
+    node.setAttribute('role', 'img');
+    node.setAttribute('aria-label', 'BOOK TASK');
+    for (const [d, className] of [
+      ['M50 0 0 32v40l50-32z', 'casca-logo-a'],
+      ['m50 0 50 32v40L50 40z', 'casca-logo-b'],
+    ]) {
+      const path = document.createElementNS(ns, 'path');
+      path.setAttribute('d', d);
+      path.setAttribute('class', className);
+      node.append(path);
+    }
+    return node;
+  }
+  const el = (tag, className, text) => {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text != null) node.textContent = text;
+    return node;
+  };
+  const tabButton = (tab) =>
+    document.getElementById('aba' + (tab === 'os' ? 'OS' : tab[0].toUpperCase() + tab.slice(1)));
+  // Tela liberada: a aba existe e não está escondida (mesma regra de permissões de antes).
+  function allowed(tab) {
+    if (['inicio', 'mais', 'erro'].includes(tab)) return true;
+    if (GROUPS[tab]) return GROUPS[tab].some(allowed);
+    const button = tabButton(tab);
+    return !!button && !button.hidden;
+  }
+  const hashFor = (tab) => HASH[tab] || tab;
+  function tabFor(hash) {
+    const name = decodeURIComponent(String(hash || '').replace(/^#/, ''));
+    if (!name) return null;
+    const found = Object.entries(HASH).find(([, value]) => value === name)?.[0] || name;
+    if (found === 'erro') return null;
+    return TITLES[found] ? found : 'erro';
+  }
+  // Item do trilho (computador) e do menu de baixo (celular) que fica aceso em cada tela.
+  function railKey(tab) {
+    if (tab === 'mais') return small() ? 'mais' : null;
+    let key = tab;
+    while (PARENT[key] && !RAIL.some((r) => r[0] === key)) key = PARENT[key];
+    return key;
+  }
+  function bottomKey(tab) {
+    if (tab === 'chat') return 'chat';
+    if (tab === 'bases' || PARENT[tab] === 'bases') return 'bases';
+    if (tab === 'inicio' || PARENT[tab] === 'inicio') return 'inicio';
+    if (tab === 'erro') return null;
+    return 'mais';
+  }
+  function count(host) {
+    const badge = el('span', 'layout-count');
+    badge.setAttribute('aria-hidden', 'true');
+    badge.hidden = true;
+    host.append(badge);
+    return badge;
+  }
+
+  /* ---------- trilho ---------- */
+  function buildRail() {
+    rail = el('div', 'casca-rail');
+    rail.id = 'cascaRail';
+    rail.setAttribute('role', 'navigation');
+    rail.setAttribute('aria-label', 'Menu principal');
+    rail.append(logo());
+    for (const item of RAIL) {
+      if (item === '-') {
+        rail.append(el('hr', 'casca-sep'));
+        continue;
+      }
+      const [key, label] = item;
+      const link = el('a', 'casca-item');
+      link.href = '#' + hashFor(key);
+      link.dataset.casca = key;
+      link.append(icon(ICONS[key]), el('span', 'nl', label));
+      rail.append(link);
+    }
+    rail.append(el('span', 'casca-grow'));
+    // Tema e Sair: os mesmos botões de antes (mesmas funções), no pé do trilho.
+    const theme = document.getElementById('themeToggle');
+    if (theme) {
+      theme.classList.add('casca-item', 'casca-theme');
+      theme.prepend(
+        icon('moon', 'casca-icon casca-theme-moon'),
+        icon('sun', 'casca-icon casca-theme-sun'),
+      );
+      theme.append(el('span', 'nl casca-theme-label'));
+      rail.append(theme);
+    }
+    const logout = header.querySelector(':scope > button[data-on-click="sair()"]');
+    if (logout) {
+      logout.classList.add('casca-item', 'casca-logout');
+      logout.replaceChildren(icon('logout'), el('span', 'nl', 'Sair'));
+      rail.append(logout);
+    }
+    document.body.prepend(rail);
+    const chatBadge = document.getElementById('chatBadge');
+    const chatLink = rail.querySelector('[data-casca="chat"]');
+    if (chatBadge && chatLink) mirrorChat(chatBadge, chatLink, count(chatLink));
+  }
+  function syncTheme() {
+    const dark = document.documentElement.dataset.theme === 'dark';
+    const theme = document.getElementById('themeToggle');
+    if (theme) {
+      const label = theme.querySelector('.casca-theme-label');
+      if (label) label.textContent = dark ? 'Claro' : 'Escuro';
+      theme.setAttribute(
+        'aria-label',
+        dark ? 'Mudar para o modo claro' : 'Mudar para o modo escuro',
+      );
+    }
+    document.querySelectorAll('.casca-theme-row b').forEach((b) => {
+      b.textContent = dark ? 'Modo claro' : 'Modo escuro';
+    });
+  }
+  // Contador de conversas não lidas: o mesmo #chatBadge de antes, repetido no trilho e no celular.
+  function mirrorChat(source, host, badge) {
+    const sync = () => {
+      const value = Number.parseInt(source.textContent, 10) || 0;
+      badge.textContent = source.textContent;
+      badge.hidden = source.hidden || !value;
+      host.setAttribute(
+        'aria-label',
+        'Chat' + (badge.hidden ? '' : ', ' + source.textContent + ' não lidas'),
+      );
+    };
+    new MutationObserver(sync).observe(source, {
+      attributes: true,
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
+    sync();
+  }
+
+  /* ---------- topo ---------- */
+  function buildTop() {
+    header.classList.add('casca-top');
+    header.querySelector(':scope > .brand-heading')?.setAttribute('hidden', '');
+    top = el('div', 'casca-top-main');
+    const sync = document.querySelector('body > .sync-toolbar');
+    header.prepend(top);
+    if (sync) header.append(sync);
+  }
+  function pipeMenu(tab) {
+    const wrap = el('div', 'casca-pipe');
+    const button = el('button', 'casca-pipesel');
+    button.type = 'button';
+    button.setAttribute('aria-haspopup', 'true');
+    button.setAttribute('aria-expanded', 'false');
+    const title = el('h1', 'casca-title', TITLES[tab]);
+    button.append(title, icon('down', 'casca-icon casca-icon-sm'));
+    const menu = el('div', 'casca-pmenu');
+    menu.id = 'cascaPipeMenu';
+    menu.hidden = true;
+    button.setAttribute('aria-controls', menu.id);
+    for (const pipe of PIPES.filter(allowed)) {
+      const link = el('a');
+      link.href = '#' + hashFor(pipe);
+      if (pipe === tab) link.setAttribute('aria-current', 'page');
+      link.append(
+        icon(ICONS[pipe], 'casca-icon casca-icon-sm'),
+        document.createTextNode(TITLES[pipe]),
+      );
+      menu.append(link);
+    }
+    const close = (focus) => {
+      menu.hidden = true;
+      button.setAttribute('aria-expanded', 'false');
+      if (focus) button.focus();
+    };
+    button.onclick = (event) => {
+      event.stopPropagation();
+      menu.hidden = !menu.hidden;
+      button.setAttribute('aria-expanded', String(!menu.hidden));
+      if (!menu.hidden) menu.querySelector('a')?.focus();
+    };
+    menu.addEventListener('keydown', (event) => {
+      const links = [...menu.querySelectorAll('a')];
+      const at = links.indexOf(document.activeElement);
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        close(true);
+      } else if (['ArrowDown', 'ArrowUp'].includes(event.key)) {
+        event.preventDefault();
+        links[(at + (event.key === 'ArrowDown' ? 1 : -1) + links.length) % links.length]?.focus();
+      }
+    });
+    menu.addEventListener('click', () => close(false));
+    document.addEventListener('click', (event) => {
+      if (!wrap.contains(event.target)) close(false);
+    });
+    wrap.append(button, menu);
+    return wrap;
+  }
+  function renderTop(tab) {
+    if (!top) return;
+    const parts = [];
+    const parent = PARENT[tab];
+    if (parent && !PIPES.includes(tab) && allowed(parent)) {
+      const back = el('a', 'casca-back');
+      back.href = '#' + hashFor(parent);
+      back.setAttribute('aria-label', 'Voltar para ' + TITLES[parent]);
+      back.append(icon('chev', 'casca-icon casca-icon-sm'));
+      parts.push(back);
+    }
+    parts.push(
+      PIPES.includes(tab) ? pipeMenu(tab) : el('h1', 'casca-title', TITLES[tab] || 'Início'),
+    );
+    const slot = el('div', 'casca-slot');
+    const tools = slots.get(tab);
+    if (tools) slot.append(tools);
+    parts.push(slot);
+    top.replaceChildren(...parts);
+    header.classList.toggle('casca-top-hidden', tab === 'erro');
+    document.title = (TITLES[tab] || 'Início') + ' · BOOK TASK';
+  }
+
+  /* ---------- menu da conta (avatar): Avisos, IA, Suporte, Notas, Segurança e a busca ---------- */
+  function decorate(button, name, label) {
+    if (!button || button.querySelector('.layout-menu-icon')) return;
+    const text = el('span', 'layout-menu-label', label);
+    button.replaceChildren(
+      BookIcons.svg(name, 'layout-menu-icon'),
+      text,
+      ...button.querySelectorAll('.workspace-badge'),
+    );
+  }
   function syncBadges() {
     if (!account) return;
     let total = 0,
@@ -44,35 +356,49 @@ window.BookNavigation = (() => {
       total += Number.parseInt(marker.textContent, 10) || 0;
     }
     const text = overflow || total > 99 ? '99+' : String(total);
-    for (const host of [
-      accountBadge,
-      document.querySelector('.mobile-bottom [data-mobile-tab="more"] .layout-count'),
-    ]) {
-      if (!host) continue;
-      host.textContent = text;
-      host.hidden = !total;
-    }
+    accountBadge.textContent = text;
+    accountBadge.hidden = !total;
     accountButton.setAttribute(
       'aria-label',
       'Conta e ferramentas' + (total ? ', ' + text + ' avisos novos' : ''),
     );
   }
-  function decorate(button, name, label) {
-    if (!button || button.querySelector('.layout-menu-icon')) return;
-    const text = document.createElement('span');
-    text.className = 'layout-menu-label';
-    text.textContent = label;
-    button.replaceChildren(
-      BookIcons.svg(name, 'layout-menu-icon'),
-      text,
-      ...button.querySelectorAll('.workspace-badge'),
+  function initAccount() {
+    let user = {};
+    try {
+      user = JSON.parse(BookStore.getItem('usuarioLogado') || '{}') || {};
+    } catch {}
+    const name = user.nome || 'Minha conta';
+    accountButton = el('button', 'layout-account-button');
+    accountButton.type = 'button';
+    accountButton.setAttribute('aria-expanded', 'false');
+    accountButton.setAttribute('aria-controls', 'layoutAccount');
+    const avatar = el(
+      'span',
+      'layout-avatar',
+      name
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((word) => word[0])
+        .join('')
+        .toLocaleUpperCase('pt-BR') || '?',
     );
-  }
-  // Leva Avisos, IA, Suporte, Notas, tema e Sair para o menu da conta, sem trocar os botões
-  // originais: as mesmas funções, estados (aria-pressed) e contadores continuam valendo.
-  function adopt(header) {
-    const tools = account.querySelector('.layout-account-tools'),
-      bottom = account.querySelector('.layout-account-bottom');
+    avatar.setAttribute('aria-hidden', 'true');
+    accountBadge = count(accountButton);
+    accountButton.prepend(avatar);
+    account = el('div', 'layout-account');
+    account.id = 'layoutAccount';
+    account.setAttribute('popover', '');
+    account.setAttribute('role', 'region');
+    account.setAttribute('aria-label', 'Conta e ferramentas');
+    const who = el('div', 'layout-account-who');
+    who.append(el('strong', '', name), el('span', '', user.login || ''));
+    const tools = el('div', 'layout-account-tools');
+    tools.setAttribute('role', 'group');
+    tools.setAttribute('aria-label', 'Ferramentas');
+    const bottomTools = el('div', 'layout-account-bottom');
     const notices = header.querySelector(':scope > .notifications-control');
     if (notices) {
       tools.append(notices);
@@ -81,85 +407,33 @@ window.BookNavigation = (() => {
     const actions = header.querySelector(':scope > .workspace-actions');
     if (actions) {
       tools.append(actions);
-      for (const [target, name, label] of [
+      for (const [target, glyph, label] of [
         ['aiDialog', 'chat', 'Assistente de IA'],
         ['supportDialog', 'help', 'Suporte'],
         ['notesDialog', 'doc', 'Notas e lembretes'],
       ])
-        decorate(actions.querySelector(`[data-workspace-target="${target}"]`), name, label);
+        decorate(actions.querySelector(`[data-workspace-target="${target}"]`), glyph, label);
     }
-    const theme = header.querySelector(':scope > #themeToggle');
-    if (theme) {
-      theme.prepend(
-        BookIcons.svg('moon', 'layout-menu-icon layout-theme-moon'),
-        BookIcons.svg('sun', 'layout-menu-icon layout-theme-sun'),
-      );
-      bottom.prepend(theme);
-    }
-    const logout = header.querySelector(':scope > button[data-on-click="sair()"]');
-    if (logout) {
-      decorate(logout, 'logout', 'Sair');
-      account.append(document.createElement('hr'), logout);
-    }
-    syncBadges();
-  }
-  function initAccount(header) {
-    let user = {};
-    try {
-      user = JSON.parse(BookStore.getItem('usuarioLogado') || '{}') || {};
-    } catch {}
-    const name = user.nome || 'Minha conta';
-    accountButton = document.createElement('button');
-    accountButton.type = 'button';
-    accountButton.className = 'layout-account-button';
-    accountButton.setAttribute('aria-expanded', 'false');
-    accountButton.setAttribute('aria-controls', 'layoutAccount');
-    const avatar = document.createElement('span');
-    avatar.className = 'layout-avatar';
-    avatar.setAttribute('aria-hidden', 'true');
-    avatar.textContent =
-      name
-        .trim()
-        .split(/\s+/)
-        .filter(Boolean)
-        .slice(0, 2)
-        .map((word) => word[0])
-        .join('')
-        .toLocaleUpperCase('pt-BR') || '?';
-    accountBadge = document.createElement('span');
-    accountBadge.className = 'layout-count';
-    accountBadge.setAttribute('aria-hidden', 'true');
-    accountBadge.hidden = true;
-    accountButton.append(avatar, accountBadge);
-    account = document.createElement('div');
-    account.id = 'layoutAccount';
-    account.className = 'layout-account';
-    account.setAttribute('popover', '');
-    account.setAttribute('role', 'region');
-    account.setAttribute('aria-label', 'Conta e ferramentas');
-    const who = document.createElement('div');
-    who.className = 'layout-account-who';
-    const strong = document.createElement('strong');
-    strong.textContent = name;
-    const login = document.createElement('span');
-    login.textContent = user.login || '';
-    who.append(strong, login);
-    const tools = document.createElement('div');
-    tools.className = 'layout-account-tools';
-    tools.setAttribute('role', 'group');
-    tools.setAttribute('aria-label', 'Ferramentas');
-    const bottom = document.createElement('div');
-    bottom.className = 'layout-account-bottom';
     if (window.BookAccount) {
-      const security = document.createElement('button');
+      const security = el('button');
       security.type = 'button';
       decorate(security, 'lock', 'Segurança da conta');
       security.onclick = () => BookAccount.security();
-      bottom.append(security);
+      bottomTools.append(security);
     }
-    account.append(who, tools, bottom);
+    const search = el('button', 'layout-search-button');
+    search.type = 'button';
+    search.setAttribute('aria-haspopup', 'dialog');
+    search.setAttribute('aria-keyshortcuts', mac ? 'Meta+K' : 'Control+K');
+    search.append(
+      BookIcons.svg('search', 'layout-menu-icon'),
+      el('span', 'layout-menu-label', 'Buscar uma tela'),
+      el('kbd', '', mac ? '⌘ K' : 'Ctrl K'),
+    );
+    search.onclick = openCommand;
+    bottomTools.append(search);
+    account.append(who, tools, bottomTools);
     header.append(accountButton, account);
-    // popovertarget: o navegador abre, fecha com Esc ou clique fora e trata o botão como dono.
     accountButton.setAttribute('popovertarget', account.id);
     account.addEventListener('toggle', (event) => {
       const open = event.newState === 'open';
@@ -168,15 +442,16 @@ window.BookNavigation = (() => {
       else if (document.activeElement === document.body || account.contains(document.activeElement))
         accountButton.focus({ preventScroll: true });
     });
-    // Escolher um item (clique ou Enter) fecha o menu; o painel aberto pelo item fica com o foco.
-    // Cliques feitos por código (atalhos do celular que chamam o botão original) não mexem no menu.
+    // Escolher um item fecha o menu; o painel aberto pelo item fica com o foco.
     account.addEventListener('click', (event) => {
       if (event.isTrusted && event.target.closest('button') && account.matches(':popover-open'))
         account.hidePopover();
     });
     account.addEventListener('keydown', (event) => {
       if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
-      const items = [...account.querySelectorAll('button')].filter(visible);
+      const items = [...account.querySelectorAll('button')].filter(
+        (b) => b.getClientRects().length,
+      );
       const at = items.indexOf(document.activeElement);
       const next =
         event.key === 'Home'
@@ -194,120 +469,52 @@ window.BookNavigation = (() => {
       attributes: true,
       attributeFilter: ['hidden'],
     });
-    adopt(header);
+    syncBadges();
   }
-  function closeMenu() {
-    document.body.classList.remove('layout-nav-open');
-    menuToggle?.setAttribute('aria-expanded', 'false');
-    mobile?.menu(false);
-    if (document.querySelector('main')) document.querySelector('main').inert = false;
-  }
-  function initShell() {
-    const header = document.querySelector('body > header');
-    if (!header) return;
-    menuToggle = document.createElement('button');
-    menuToggle.type = 'button';
-    menuToggle.className = 'layout-menu-toggle';
-    menuToggle.textContent = '☰ Menu';
-    menuToggle.setAttribute('aria-expanded', 'false');
-    nav.id = 'principalNavigation';
-    menuToggle.setAttribute('aria-controls', nav.id);
-    menuToggle.onclick = () => {
-      const open = document.body.classList.toggle('layout-nav-open');
-      menuToggle.setAttribute('aria-expanded', String(open));
-      mobile?.menu(open);
-      if (matchMedia('(max-width:760px)').matches) {
-        document.querySelector('main').inert = open;
-        if (open) nav.querySelectorAll('.nav-group').forEach((group) => (group.open = true));
-      }
-      if (open) nav.querySelector('.aba:not([hidden])')?.focus();
-    };
-    const close = document.createElement('button');
-    close.type = 'button';
-    close.className = 'layout-nav-close';
-    close.textContent = 'Fechar menu';
-    close.onclick = () => {
-      closeMenu();
-      (matchMedia('(max-width:760px)').matches
-        ? document.querySelector('.mobile-bottom [data-mobile-tab="more"]')
-        : menuToggle
-      )?.focus();
-    };
-    nav.prepend(close);
-    breadcrumb = document.createElement('div');
-    breadcrumb.className = 'layout-breadcrumb';
-    breadcrumb.setAttribute('aria-label', 'Localização atual');
-    // Busca do topo, como no protótipo: campo "Buscar" com Ctrl K. Abre a busca de abas que já existia.
-    const search = document.createElement('button');
-    search.type = 'button';
-    search.className = 'layout-search-button';
-    search.setAttribute('aria-haspopup', 'dialog');
-    search.setAttribute('aria-label', 'Buscar uma aba (' + (mac ? 'Command' : 'Ctrl') + ' K)');
-    search.setAttribute('aria-keyshortcuts', mac ? 'Meta+K' : 'Control+K');
-    const searchLabel = document.createElement('span');
-    searchLabel.className = 'layout-search-label';
-    searchLabel.textContent = 'Buscar';
-    const key = document.createElement('kbd');
-    key.textContent = mac ? '⌘ K' : 'Ctrl K';
-    search.append(BookIcons.svg('search', 'layout-search-icon'), searchLabel, key);
-    command = document.createElement('dialog');
-    command.className = 'layout-command';
+
+  /* ---------- busca de telas (Ctrl K) ---------- */
+  const fold = (text) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase('pt-BR');
+  function buildCommand() {
+    command = el('dialog', 'layout-command');
     command.setAttribute('aria-labelledby', 'layoutCommandTitle');
-    const heading = document.createElement('h2');
+    const heading = el('h2', '', 'Ir para uma tela');
     heading.id = 'layoutCommandTitle';
-    heading.textContent = 'Ir para uma aba';
-    const cancel = document.createElement('button');
+    const cancel = el('button', 'botao-secundario', 'Fechar');
     cancel.type = 'button';
-    cancel.className = 'botao-secundario';
-    cancel.textContent = 'Fechar';
     cancel.onclick = () => command.close();
-    const input = document.createElement('input');
+    const input = el('input');
     input.type = 'search';
-    input.placeholder = 'Buscar uma aba…';
-    input.setAttribute('aria-label', 'Buscar uma aba');
-    const results = document.createElement('div');
-    results.className = 'layout-command-results';
-    const sync = document.querySelector('body > .sync-toolbar');
-    if (sync) header.after(sync);
+    input.placeholder = 'Buscar uma tela…';
+    input.setAttribute('aria-label', 'Buscar uma tela');
+    const results = el('div', 'layout-command-results');
     const render = () => {
-      const filter = input.value
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .toLocaleLowerCase('pt-BR');
-      const buttons = [...nav.querySelectorAll('.aba:not([hidden])')].filter((b) =>
-        tabLabel(b)
-          .normalize('NFD')
-          .replace(/[\u0300-\u036f]/g, '')
-          .toLocaleLowerCase('pt-BR')
-          .includes(filter),
-      );
+      const filter = fold(input.value);
+      const screens = [
+        'inicio',
+        'chat',
+        'financeiro',
+        ...PIPES,
+        'dashboard',
+        ...Object.entries(GROUPS).flatMap(([group, kids]) => [group, ...kids]),
+      ].filter((tab) => allowed(tab) && fold(TITLES[tab]).includes(filter));
       results.replaceChildren(
-        ...buttons.map((b) => {
-          const option = document.createElement('button');
+        ...screens.map((tab) => {
+          const option = el('button');
           option.type = 'button';
-          const text = document.createElement('span');
-          text.textContent = tabLabel(b);
-          const glyph = b.querySelector('.nav-icon')?.cloneNode(true);
-          if (glyph) option.append(glyph);
-          option.append(text);
+          option.append(icon(ICONS[tab], 'nav-icon'), el('span', '', TITLES[tab]));
           option.onclick = () => {
             command.close();
-            b.click();
+            go(tab);
             document.querySelector('main')?.focus({ preventScroll: true });
           };
           return option;
         }),
       );
-      if (!buttons.length) results.textContent = 'Nenhuma aba encontrada.';
+      if (!screens.length) results.textContent = 'Nenhuma tela encontrada.';
     };
-    const open = () => {
-      input.value = '';
-      render();
-      command.showModal();
-      input.focus();
-    };
+    command.render = render;
+    command.input = input;
     input.oninput = render;
-    // Enter abre o primeiro resultado; setas andam pela lista.
     command.addEventListener('keydown', (e) => {
       const options = [...results.querySelectorAll('button')];
       if (e.key === 'Enter' && e.target === input && options.length) {
@@ -321,14 +528,10 @@ window.BookNavigation = (() => {
         else options[Math.min(options.length - 1, e.key === 'ArrowDown' ? at + 1 : at - 1)].focus();
       }
     });
-    search.onclick = open;
     command.append(heading, cancel, input, results);
     document.body.append(command);
-    header.prepend(menuToggle, breadcrumb, search);
-    initAccount(header);
     document.addEventListener('keydown', (e) => {
-      // Ctrl K (Command K no Mac). Só com essa combinação exata: digitar num campo não dispara a
-      // busca, e no Mac o Ctrl K dos campos de texto (apagar até o fim da linha) continua igual.
+      // Ctrl K (Command K no Mac), só com a combinação exata: digitar num campo não abre a busca.
       const combo = mac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
       if (
         combo &&
@@ -341,116 +544,212 @@ window.BookNavigation = (() => {
         !document.querySelector('.modal[style*="display: block"]')
       ) {
         e.preventDefault();
-        open();
+        openCommand();
       }
-      if (e.key === 'Escape' && document.body.classList.contains('layout-nav-open')) {
-        closeMenu();
-        (matchMedia('(max-width:760px)').matches
-          ? document.querySelector('.mobile-bottom [data-mobile-tab="more"]')
-          : menuToggle
-        )?.focus();
-      }
-    });
-    document.addEventListener('click', (e) => {
-      if (
-        document.body.classList.contains('layout-nav-open') &&
-        !nav.contains(e.target) &&
-        !menuToggle.contains(e.target) &&
-        !mobile?.contains(e.target) &&
-        !(matchMedia('(max-width:760px)').matches && header.contains(e.target))
-      )
-        closeMenu();
     });
   }
-  const tabButton = (tab) =>
-    document.getElementById('aba' + (tab === 'os' ? 'OS' : tab[0].toUpperCase() + tab.slice(1)));
-  // Nome da aba sem o contador (ex.: "Chat" e não "Chat 2").
-  const tabLabel = (button) =>
-    [...button.childNodes]
-      .filter((node) => node.nodeType === Node.TEXT_NODE)
-      .map((node) => node.textContent)
-      .join(' ')
-      .replace(/\s+/g, ' ')
-      .trim();
+  function openCommand() {
+    if (account?.matches(':popover-open')) account.hidePopover();
+    command.input.value = '';
+    command.render();
+    command.showModal();
+    command.input.focus();
+  }
+
+  /* ---------- menu de baixo (celular) ---------- */
+  function buildBottom() {
+    bottom = el('nav', 'mobile-bottom casca-bottom');
+    bottom.setAttribute('aria-label', 'Atalhos do celular');
+    for (const [key, tab, label] of BOTTOM) {
+      const link = el('a');
+      link.href = '#' + hashFor(key);
+      link.dataset.mobileTab = tab;
+      link.dataset.casca = key;
+      link.append(icon(ICONS[key]), el('span', 'casca-bottom-label', label));
+      link.hidden = !allowed(key);
+      bottom.append(link);
+    }
+    document.body.append(bottom);
+    const chatBadge = document.getElementById('chatBadge');
+    const chat = bottom.querySelector('[data-casca="chat"]');
+    if (chatBadge && chat) mirrorChat(chatBadge, chat, count(chat));
+  }
+
+  /* ---------- avisos: nova versão e sem internet (sem fila: decisão R14) ---------- */
+  function showToast(kind, glyph, title, text, actions = []) {
+    toast.className = 'casca-toast ' + kind;
+    const close = el('button', 'casca-toast-x');
+    close.type = 'button';
+    close.setAttribute('aria-label', 'Fechar aviso');
+    close.append(icon('x', 'casca-icon casca-icon-sm'));
+    close.onclick = () => hideToast(kind);
+    const mark = el('span', 'casca-toast-i');
+    mark.append(icon(glyph));
+    const parts = [mark, el('b', '', title), close, el('p', '', text)];
+    if (actions.length) {
+      const row = el('div', 'casca-toast-acts');
+      row.append(...actions);
+      parts.push(row);
+    }
+    toast.replaceChildren(...parts);
+    toast.hidden = false;
+    requestAnimationFrame(() => toast.classList.add('show'));
+  }
+  function hideToast(kind) {
+    if (kind && !toast.classList.contains(kind)) return;
+    toast.classList.remove('show');
+    toast.hidden = true;
+  }
+  const pageVersion = () =>
+    new URL(
+      document.querySelector('script[src*="navigation.js"]')?.src || location.href,
+    ).searchParams.get('v');
+  async function checkVersion() {
+    if (document.hidden || navigator.onLine === false) return;
+    let version;
+    try {
+      const response = await fetch('/health', { cache: 'no-store', credentials: 'same-origin' });
+      version = (await response.json())?.version;
+    } catch {
+      return;
+    }
+    const loaded = pageVersion();
+    if (!version || !loaded || version === loaded || version === dismissedVersion) return;
+    const now = el('button', 'acao-principal', 'Atualizar agora');
+    now.type = 'button';
+    now.onclick = () => location.reload();
+    const later = el('button', 'botao-secundario casca-ghost', 'Depois');
+    later.type = 'button';
+    later.onclick = () => {
+      dismissedVersion = version;
+      hideToast('update');
+    };
+    showToast('update', 'refresh', 'Nova versão disponível', 'Atualize para usar as melhorias.', [
+      now,
+      later,
+    ]);
+  }
+  function offline() {
+    showToast(
+      'offline',
+      'help',
+      'Sem internet',
+      'Confira a conexão. Os dados voltam a atualizar quando ela voltar.',
+    );
+  }
+  function buildToasts() {
+    toast = el('div', 'casca-toast');
+    toast.id = 'cascaToast';
+    toast.hidden = true;
+    toast.setAttribute('role', 'status');
+    toast.setAttribute('aria-live', 'polite');
+    document.body.append(toast);
+    window.addEventListener('offline', offline);
+    window.addEventListener('online', () => hideToast('offline'));
+    if (navigator.onLine === false) offline();
+    setInterval(checkVersion, 5 * 60 * 1000);
+    document.addEventListener('visibilitychange', checkVersion);
+    setTimeout(checkVersion, 4000);
+  }
+
+  /* ---------- navegação ---------- */
+  function go(tab) {
+    if (!tab) return;
+    if (!allowed(tab)) tab = 'inicio';
+    if (tab === current && !document.getElementById('visao' + suffix(tab))?.hidden) return;
+    mostrarAba(tab);
+  }
+  const suffix = (tab) => (tab === 'os' ? 'OS' : tab[0].toUpperCase() + tab.slice(1));
   function activate(tab) {
-    if (!nav) return;
-    for (const [details, tabs] of items) {
-      const selected = tabs.includes(tab);
-      details.open = desktop() || selected;
-      details.classList.toggle('nav-group-active', selected);
-    }
-    if (breadcrumb) {
-      const group = groups.find((g) => g[2].includes(tab));
-      const home = BookIcons.svg('home', 'layout-breadcrumb-icon');
-      const label = document.createElement('span');
-      label.className = 'layout-group';
-      label.textContent = group ? group[1] + ' ›' : '';
-      const current = document.createElement('strong');
-      current.textContent = (tabButton(tab) && tabLabel(tabButton(tab))) || 'Seu acesso';
-      breadcrumb.replaceChildren(home, label, current);
-    }
-    closeMenu();
-    mobile?.activate(tab);
+    current = tab;
+    const lit = railKey(tab);
+    rail?.querySelectorAll('[data-casca]').forEach((link) => {
+      if (link.dataset.casca === lit) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    });
+    const below = bottomKey(tab);
+    bottom?.querySelectorAll('[data-casca]').forEach((link) => {
+      if (link.dataset.casca === below) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    });
+    renderTop(tab);
+    const hash = '#' + hashFor(tab);
+    if (location.hash !== hash) history.replaceState(history.state, '', hash);
+    window.BookHubs?.activate(tab);
+  }
+  function syncPermissions() {
+    rail?.querySelectorAll('a[data-casca]').forEach((link) => {
+      link.hidden = !allowed(link.dataset.casca);
+    });
+    const sep = rail?.querySelector('.casca-sep');
+    if (sep) sep.hidden = !['equipe', 'ajustes'].some(allowed);
+    bottom?.querySelectorAll('a[data-casca]').forEach((link) => {
+      link.hidden = !allowed(link.dataset.casca);
+    });
   }
   function init() {
-    nav = document.querySelector('body > nav');
-    if (!nav) return;
-    nav.classList.add('grouped-navigation');
-    const overview = tabButton('dashboard');
-    if (overview) nav.prepend(overview);
-    for (const [key, title, tabs] of groups) {
-      const buttons = tabs.map(tabButton).filter(Boolean);
-      if (!buttons.some((button) => !button.hidden)) continue;
-      const details = document.createElement('details');
-      details.className = 'nav-group';
-      details.id = 'menu-' + key;
-      const summary = document.createElement('summary');
-      summary.textContent = title;
-      const list = document.createElement('div');
-      list.className = 'nav-group-items';
-      list.setAttribute('role', 'group');
-      list.setAttribute('aria-label', title);
-      list.append(...buttons);
-      details.append(summary, list);
-      nav.append(details);
-      items.set(details, tabs);
-      details.open = desktop();
-      summary.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape') {
-          details.open = false;
-          summary.focus();
-        }
-      });
-      list.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape') {
-          event.preventDefault();
-          details.open = false;
-          summary.focus();
-        }
-      });
-    }
-    for (const tab of ['dashboard', ...groups.flatMap((g) => g[2])]) {
-      const button = tabButton(tab);
-      if (button) button.prepend(icon(tab));
-    }
-    initShell();
-    mobile = BookMobile.initAdmin({
-      button: tabButton,
-      label: (tab) => (tabButton(tab) && tabLabel(tabButton(tab))) || tab,
-      toggle: () => menuToggle.click(),
-      close: closeMenu,
-      home: () => mostrarAba('inicio'),
+    registry = document.querySelector('body > nav');
+    header = document.querySelector('body > header');
+    if (!registry || !header) return;
+    requestedTab = tabFor(location.hash);
+    // Os botões .aba continuam valendo (permissões, contador do chat, mostrarAba), fora da tela.
+    registry.classList.add('casca-registry');
+    registry.setAttribute('aria-label', 'Abas');
+    registry.hidden = true;
+    buildRail();
+    buildTop();
+    initAccount();
+    buildCommand();
+    buildBottom();
+    buildToasts();
+    syncPermissions();
+    syncTheme();
+    window.addEventListener('book:theme', syncTheme);
+    new MutationObserver(syncPermissions).observe(registry, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ['hidden'],
     });
-    syncBadges();
-    matchMedia('(max-width:760px)').addEventListener('change', closeMenu);
-    const hotelList = document.querySelector('#visaoCondominios .hoteis'),
-      history = document.getElementById('historico');
-    if (hotelList && history) {
-      const columns = document.createElement('div');
-      columns.className = 'layout-properties';
-      hotelList.before(columns);
-      columns.append(hotelList, history);
-    }
+    window.addEventListener('hashchange', () => {
+      const tab = tabFor(location.hash);
+      if (!tab) return;
+      if (tab === 'erro') return mostrarAba('erro');
+      go(tab);
+      // Tela sem permissão: o endereço volta para a tela aberta.
+      if (current !== tab && location.hash !== '#' + hashFor(current))
+        history.replaceState(history.state, '', '#' + hashFor(current));
+    });
+    matchMedia('(max-width:760px)').addEventListener('change', () => activate(current));
+    window.addEventListener('book:session-expired', () => error('sessao'));
   }
-  return { init, activate };
+  // Telas de erro dentro da casca (404 e sessão expirada), com o desenho do protótipo.
+  function error(kind) {
+    window.BookHubs?.error(kind);
+    mostrarAba('erro');
+  }
+  // Ferramentas de uma tela no topo (por exemplo o quadro): o contêiner só aparece nessa tela.
+  function tools(tab) {
+    if (!slots.has(tab)) slots.set(tab, el('div', 'casca-tools'));
+    if (tab === current) renderTop(tab);
+    return slots.get(tab);
+  }
+  return {
+    init,
+    activate,
+    tools,
+    error,
+    allowed,
+    go,
+    hub: (tab) => HUBS.includes(tab),
+    requested: () => requestedTab,
+    titles: TITLES,
+    icons: ICONS,
+    groups: GROUPS,
+    pipes: PIPES,
+    hash: hashFor,
+    icon,
+    showUpdate: checkVersion,
+    offline,
+  };
 })();

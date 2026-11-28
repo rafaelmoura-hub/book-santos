@@ -1,4 +1,4 @@
-/* Mobile shell uses existing actions and permissions; no parallel data store. */
+/* Celular do portal do cliente. O painel do administrador usa a casca de adm/navigation.js. */
 window.BookMobile = (() => {
   const small = () => matchMedia('(max-width:760px)').matches;
   const paths = {
@@ -81,8 +81,7 @@ window.BookMobile = (() => {
     avatar.onclick = () => profileDialog.showModal();
     node.append(avatar);
     const notices = document.getElementById('notificationsToggle');
-    // No admin o botão Avisos já foi para o menu da conta (adm/navigation.js), com ícone próprio.
-    if (notices && !notices.closest('.layout-account')) {
+    if (notices) {
       const label = document.createElement('span');
       label.className = 'mobile-notification-label';
       label.textContent = 'Avisos';
@@ -108,202 +107,6 @@ window.BookMobile = (() => {
       if (b.dataset.mobileTab === key) b.setAttribute('aria-current', 'page');
       else b.removeAttribute('aria-current');
     });
-  }
-  function initAdmin(options) {
-    header();
-    const nav = document.querySelector('body > nav.grouped-navigation');
-    const allowed = (tab) => {
-      const b = options.button(tab);
-      return b && !b.hidden;
-    };
-    const go = (tab) => {
-      options.button(tab)?.click();
-      if (small()) {
-        scrollTo({ top: 0, behavior: 'instant' });
-        document.querySelector('main')?.focus({ preventScroll: true });
-      }
-    };
-    const home = allowed('dashboard') ? 'dashboard' : allowed('chamados') ? 'chamados' : null;
-    // Menu de baixo do protótipo: Início, Chat, Bases (condomínios, onboarding, estoque) e Mais.
-    const baseTabs = [
-      ['condominios', 'building'],
-      ['onboarding', 'key'],
-      ['estoque', 'box'],
-    ];
-    const activeKey = (tab) =>
-      tab === home || tab === 'inicio'
-        ? 'home'
-        : tab === 'chat'
-          ? 'chat'
-          : baseTabs.some(([key]) => key === tab)
-            ? 'bases'
-            : 'more';
-    const bases = document.createElement('dialog');
-    bases.className = 'mobile-account mobile-bases';
-    bases.setAttribute('aria-labelledby', 'mobileBasesTitle');
-    const basesTitle = document.createElement('h2');
-    basesTitle.id = 'mobileBasesTitle';
-    basesTitle.textContent = 'Bases de dados';
-    bases.append(basesTitle);
-    for (const [tab, glyph] of baseTabs)
-      if (allowed(tab))
-        bases.append(
-          action(options.label(tab), glyph, () => {
-            bases.close();
-            go(tab);
-          }),
-        );
-    bases.append(action('Fechar', 'x', () => bases.close()));
-    document.body.append(bases);
-    createBottom([
-      ['home', 'Início', 'home', () => (home ? go(home) : options.home())],
-      ['chat', 'Chat', 'chat', () => go('chat')],
-      [
-        'bases',
-        'Bases',
-        'building',
-        () => {
-          options.close();
-          mark('bases');
-          bases.showModal();
-        },
-      ],
-      ['more', 'Mais', 'more', () => options.toggle()],
-    ]);
-    const more = bottom.querySelector('[data-mobile-tab="more"]');
-    more.setAttribute('aria-controls', nav.id);
-    more.setAttribute('aria-expanded', 'false');
-    const basesButton = bottom.querySelector('[data-mobile-tab="bases"]');
-    basesButton.setAttribute('aria-haspopup', 'dialog');
-    basesButton.hidden = !baseTabs.some(([tab]) => allowed(tab));
-    const chatButton = bottom.querySelector('[data-mobile-tab="chat"]');
-    chatButton.hidden = !allowed('chat');
-    // Contadores: conversas não lidas no Chat; avisos do menu da conta no Mais.
-    for (const host of [chatButton, more]) {
-      const count = document.createElement('span');
-      count.className = 'layout-count';
-      count.hidden = true;
-      host.append(count);
-    }
-    const chatBadge = document.getElementById('chatBadge');
-    if (chatBadge) {
-      const syncChat = () => {
-        const count = chatButton.querySelector('.layout-count');
-        count.textContent = chatBadge.textContent;
-        count.hidden = chatBadge.hidden || !Number.parseInt(chatBadge.textContent, 10);
-        chatButton.setAttribute(
-          'aria-label',
-          'Chat' + (count.hidden ? '' : ', ' + chatBadge.textContent + ' não lidas'),
-        );
-      };
-      new MutationObserver(syncChat).observe(chatBadge, {
-        attributes: true,
-        childList: true,
-        characterData: true,
-        subtree: true,
-      });
-      syncChat();
-    }
-    const heading = document.createElement('div');
-    heading.className = 'mobile-more-heading';
-    const h = document.createElement('h2');
-    h.textContent = 'Mais';
-    const p = document.createElement('p');
-    p.textContent = 'Acessos da sua operação';
-    heading.append(h, p);
-    nav.prepend(heading);
-    const tools = document.createElement('section');
-    tools.className = 'mobile-more-tools';
-    tools.setAttribute('aria-label', 'Ferramentas pessoais');
-    // Os bot\u00f5es do topo (Avisos, tema, Sair) ficam no menu da conta, que no celular some:
-    // aqui no Mais eles chamam os mesmos bot\u00f5es originais, sem duplicar a l\u00f3gica.
-    const proxy = (selector, label, glyph) => {
-      const original = document.querySelector(selector);
-      if (!original) return null;
-      const button = action(label, glyph, () => {
-        options.close();
-        original.click();
-      });
-      tools.append(button);
-      return button;
-    };
-    for (const [target, label, glyph] of [
-      ['aiDialog', 'Assistente IA', 'chat'],
-      ['notesDialog', 'Minhas notas e lembretes', 'doc'],
-      ['supportDialog', 'Falar com o suporte', 'help'],
-    ])
-      proxy('.workspace-actions [data-workspace-target="' + target + '"]', label, glyph);
-    const notices = proxy('#notificationsToggle', 'Avisos', 'bell');
-    if (notices) {
-      const count = document.createElement('span');
-      count.className = 'layout-count';
-      count.hidden = true;
-      notices.append(count);
-      const source = document.getElementById('notificationsToggle');
-      const syncNotices = () => {
-        const marker = source.querySelector('.workspace-badge');
-        count.textContent = marker?.textContent || '';
-        count.hidden = !marker || marker.hidden;
-      };
-      new MutationObserver(syncNotices).observe(source, {
-        attributes: true,
-        childList: true,
-        characterData: true,
-        subtree: true,
-      });
-    }
-    if (window.BookAccount)
-      tools.append(
-        action('Seguran\u00e7a da conta', 'lock', () => {
-          options.close();
-          BookAccount.security();
-        }),
-      );
-    tools.append(
-      action('Ir para uma aba', 'search', () => {
-        options.close();
-        document.querySelector('.layout-search-button').click();
-      }),
-    );
-    const theme = proxy('#themeToggle', 'Modo noturno', 'moon');
-    if (theme) {
-      const syncTheme = () => {
-        const dark = document.documentElement.dataset.theme === 'dark';
-        theme.replaceChildren(
-          icon(dark ? 'sun' : 'moon'),
-          document.createTextNode(
-            document.querySelector('#themeToggle .theme-label')?.textContent ||
-              (dark ? 'Modo diurno' : 'Modo noturno'),
-          ),
-        );
-      };
-      window.addEventListener('book:theme', syncTheme);
-      syncTheme();
-    }
-    tools.append(
-      action('Minha conta', 'user', () => {
-        options.close();
-        profileDialog.showModal();
-      }),
-    );
-    proxy('button[data-on-click="sair()"]', 'Sair', 'logout');
-    nav.append(tools);
-    const currentTab = () => {
-      const id = nav.querySelector('.aba.ativa')?.id || '';
-      return id === 'abaOS' ? 'os' : id ? id[3].toLowerCase() + id.slice(4) : 'inicio';
-    };
-    bases.addEventListener('close', () => mark(activeKey(currentTab())));
-    // Fixed navigation stays below all modal and editing surfaces.
-    return {
-      activate(tab) {
-        mark(activeKey(tab));
-      },
-      menu(open) {
-        more.setAttribute('aria-expanded', String(open));
-        mark(open ? 'more' : activeKey(currentTab()));
-      },
-      contains: (node) => bottom.contains(node),
-    };
   }
   function showClient(view) {
     clientView = view;
@@ -407,5 +210,5 @@ window.BookMobile = (() => {
     updateClient();
     window.addEventListener('book:data', updateClient);
   }
-  return { initAdmin, initClient };
+  return { initClient };
 })();
