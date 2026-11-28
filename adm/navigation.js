@@ -9,34 +9,192 @@ window.BookNavigation = (() => {
   const items = new Map();
   let nav, breadcrumb, command, menuToggle, mobile;
   const desktop = () => window.matchMedia('(min-width:1051px)').matches;
-  const paths = {
-    dashboard: 'M3 10 12 3l9 7M5 9v12h5v-7h4v7h5V9',
-    chamados: 'M4 5h16v5a2 2 0 0 0 0 4v5H4v-5a2 2 0 0 0 0-4Z',
-    chat: 'M3 4h18v13H8l-5 4Z',
-    feedbacks: 'm12 3 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z',
-    os: 'M4 4h16v16H4ZM8 8h8M8 12h8M8 16h5',
-    vistorias: 'M8 5H4v16h16V5h-4M8 3h8v4H8Zm0 11 3 3 6-7',
-    danos: 'm4 20 8-8M15 3a5 5 0 0 0-3 8l-9 9 2 2 9-9a5 5 0 0 0 7-6l-4 4-4-4 4-4Z',
-    condominios: 'M5 21V3h14v18M9 7h1m4 0h1M9 11h1m4 0h1M9 15h1m4 0h1M10 21v-3h4v3',
-    onboarding: 'M3 10 12 3l9 7M5 9v12h14V9M12 12v6m-3-3h6',
-    estoque: 'm3 7 9-4 9 4-9 5Zm0 0v10l9 4 9-4V7M12 12v9',
-    financeiro:
-      'M20 6c0 2-4 3-8 3S4 8 4 6s4-3 8-3 8 1 8 3ZM4 6v12c0 2 4 3 8 3s8-1 8-3V6M4 12c0 2 4 3 8 3s8-1 8-3',
-    avaliacoes: 'M4 21v-8h4v8M10 21V7h4v14M16 21V3h4v18',
-    usuarios:
-      'M8 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM2 21v-3a6 6 0 0 1 12 0v3M17 4a4 4 0 0 1 0 8m0 3a5 5 0 0 1 5 5v1',
-    suporte: 'M4 14v-3a8 8 0 0 1 16 0v3M4 12H2v7h4v-7Zm16 0h2v7h-4v-7ZM18 20l-4 2h-3',
-    backup: 'M5 4h14l3 11v5H2v-5Zm-3 11h20M17 18h2',
+  // Ícones do protótipo aprovado (assets/icons.js), um por aba.
+  const iconNames = {
+    dashboard: 'home',
+    chamados: 'inbox',
+    chat: 'message',
+    feedbacks: 'star',
+    os: 'kanban',
+    vistorias: 'check',
+    danos: 'break',
+    condominios: 'building',
+    onboarding: 'key',
+    estoque: 'box',
+    financeiro: 'wallet',
+    avaliacoes: 'award',
+    usuarios: 'users',
+    suporte: 'help',
+    backup: 'drive',
   };
-  function icon(tab) {
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('viewBox', '0 0 24 24');
-    svg.setAttribute('aria-hidden', 'true');
-    svg.classList.add('nav-icon');
-    const path = document.createElementNS(svg.namespaceURI, 'path');
-    path.setAttribute('d', paths[tab] || paths.os);
-    svg.append(path);
-    return svg;
+  const icon = (tab) => BookIcons.svg(iconNames[tab] || 'doc', 'nav-icon');
+  const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+  let account, accountButton, accountBadge;
+  function visible(node) {
+    return !!node && node.getClientRects().length > 0;
+  }
+  // Soma os avisos que ficaram dentro do menu (Avisos, Suporte) e mostra no botão do menu.
+  function syncBadges() {
+    if (!account) return;
+    let total = 0,
+      overflow = false;
+    for (const marker of account.querySelectorAll('.workspace-badge')) {
+      if (marker.hidden) continue;
+      if (marker.textContent.includes('+')) overflow = true;
+      total += Number.parseInt(marker.textContent, 10) || 0;
+    }
+    const text = overflow || total > 99 ? '99+' : String(total);
+    for (const host of [
+      accountBadge,
+      document.querySelector('.mobile-bottom [data-mobile-tab="more"] .layout-count'),
+    ]) {
+      if (!host) continue;
+      host.textContent = text;
+      host.hidden = !total;
+    }
+    accountButton.setAttribute(
+      'aria-label',
+      'Conta e ferramentas' + (total ? ', ' + text + ' avisos novos' : ''),
+    );
+  }
+  function decorate(button, name, label) {
+    if (!button || button.querySelector('.layout-menu-icon')) return;
+    const text = document.createElement('span');
+    text.className = 'layout-menu-label';
+    text.textContent = label;
+    button.replaceChildren(
+      BookIcons.svg(name, 'layout-menu-icon'),
+      text,
+      ...button.querySelectorAll('.workspace-badge'),
+    );
+  }
+  // Leva Avisos, IA, Suporte, Notas, tema e Sair para o menu da conta, sem trocar os botões
+  // originais: as mesmas funções, estados (aria-pressed) e contadores continuam valendo.
+  function adopt(header) {
+    const tools = account.querySelector('.layout-account-tools'),
+      bottom = account.querySelector('.layout-account-bottom');
+    const notices = header.querySelector(':scope > .notifications-control');
+    if (notices) {
+      tools.append(notices);
+      decorate(notices.querySelector('#notificationsToggle'), 'bell', 'Avisos');
+    }
+    const actions = header.querySelector(':scope > .workspace-actions');
+    if (actions) {
+      tools.append(actions);
+      for (const [target, name, label] of [
+        ['aiDialog', 'chat', 'Assistente de IA'],
+        ['supportDialog', 'help', 'Suporte'],
+        ['notesDialog', 'doc', 'Notas e lembretes'],
+      ])
+        decorate(actions.querySelector(`[data-workspace-target="${target}"]`), name, label);
+    }
+    const theme = header.querySelector(':scope > #themeToggle');
+    if (theme) {
+      theme.prepend(
+        BookIcons.svg('moon', 'layout-menu-icon layout-theme-moon'),
+        BookIcons.svg('sun', 'layout-menu-icon layout-theme-sun'),
+      );
+      bottom.prepend(theme);
+    }
+    const logout = header.querySelector(':scope > button[data-on-click="sair()"]');
+    if (logout) {
+      decorate(logout, 'logout', 'Sair');
+      account.append(document.createElement('hr'), logout);
+    }
+    syncBadges();
+  }
+  function initAccount(header) {
+    let user = {};
+    try {
+      user = JSON.parse(BookStore.getItem('usuarioLogado') || '{}') || {};
+    } catch {}
+    const name = user.nome || 'Minha conta';
+    accountButton = document.createElement('button');
+    accountButton.type = 'button';
+    accountButton.className = 'layout-account-button';
+    accountButton.setAttribute('aria-expanded', 'false');
+    accountButton.setAttribute('aria-controls', 'layoutAccount');
+    const avatar = document.createElement('span');
+    avatar.className = 'layout-avatar';
+    avatar.setAttribute('aria-hidden', 'true');
+    avatar.textContent =
+      name
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((word) => word[0])
+        .join('')
+        .toLocaleUpperCase('pt-BR') || '?';
+    accountBadge = document.createElement('span');
+    accountBadge.className = 'layout-count';
+    accountBadge.setAttribute('aria-hidden', 'true');
+    accountBadge.hidden = true;
+    accountButton.append(avatar, accountBadge);
+    account = document.createElement('div');
+    account.id = 'layoutAccount';
+    account.className = 'layout-account';
+    account.setAttribute('popover', '');
+    account.setAttribute('role', 'region');
+    account.setAttribute('aria-label', 'Conta e ferramentas');
+    const who = document.createElement('div');
+    who.className = 'layout-account-who';
+    const strong = document.createElement('strong');
+    strong.textContent = name;
+    const login = document.createElement('span');
+    login.textContent = user.login || '';
+    who.append(strong, login);
+    const tools = document.createElement('div');
+    tools.className = 'layout-account-tools';
+    tools.setAttribute('role', 'group');
+    tools.setAttribute('aria-label', 'Ferramentas');
+    const bottom = document.createElement('div');
+    bottom.className = 'layout-account-bottom';
+    if (window.BookAccount) {
+      const security = document.createElement('button');
+      security.type = 'button';
+      decorate(security, 'lock', 'Segurança da conta');
+      security.onclick = () => BookAccount.security();
+      bottom.append(security);
+    }
+    account.append(who, tools, bottom);
+    header.append(accountButton, account);
+    // popovertarget: o navegador abre, fecha com Esc ou clique fora e trata o botão como dono.
+    accountButton.setAttribute('popovertarget', account.id);
+    account.addEventListener('toggle', (event) => {
+      const open = event.newState === 'open';
+      accountButton.setAttribute('aria-expanded', String(open));
+      if (open) account.querySelector('button:not([hidden])')?.focus();
+      else if (document.activeElement === document.body || account.contains(document.activeElement))
+        accountButton.focus({ preventScroll: true });
+    });
+    // Escolher um item (clique ou Enter) fecha o menu; o painel aberto pelo item fica com o foco.
+    // Cliques feitos por código (atalhos do celular que chamam o botão original) não mexem no menu.
+    account.addEventListener('click', (event) => {
+      if (event.isTrusted && event.target.closest('button') && account.matches(':popover-open'))
+        account.hidePopover();
+    });
+    account.addEventListener('keydown', (event) => {
+      if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+      const items = [...account.querySelectorAll('button')].filter(visible);
+      const at = items.indexOf(document.activeElement);
+      const next =
+        event.key === 'Home'
+          ? 0
+          : event.key === 'End'
+            ? items.length - 1
+            : (at + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+      event.preventDefault();
+      items[next]?.focus();
+    });
+    new MutationObserver(syncBadges).observe(account, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ['hidden'],
+    });
+    adopt(header);
   }
   function closeMenu() {
     document.body.classList.remove('layout-nav-open');
@@ -79,14 +237,19 @@ window.BookNavigation = (() => {
     breadcrumb = document.createElement('div');
     breadcrumb.className = 'layout-breadcrumb';
     breadcrumb.setAttribute('aria-label', 'Localização atual');
+    // Busca do topo, como no protótipo: campo "Buscar" com Ctrl K. Abre a busca de abas que já existia.
     const search = document.createElement('button');
     search.type = 'button';
     search.className = 'layout-search-button';
-    search.textContent = '⌕ Ir para uma aba';
     search.setAttribute('aria-haspopup', 'dialog');
+    search.setAttribute('aria-label', 'Buscar uma aba (' + (mac ? 'Command' : 'Ctrl') + ' K)');
+    search.setAttribute('aria-keyshortcuts', mac ? 'Meta+K' : 'Control+K');
+    const searchLabel = document.createElement('span');
+    searchLabel.className = 'layout-search-label';
+    searchLabel.textContent = 'Buscar';
     const key = document.createElement('kbd');
-    key.textContent = 'Ctrl K';
-    search.append(key);
+    key.textContent = mac ? '⌘ K' : 'Ctrl K';
+    search.append(BookIcons.svg('search', 'layout-search-icon'), searchLabel, key);
     command = document.createElement('dialog');
     command.className = 'layout-command';
     command.setAttribute('aria-labelledby', 'layoutCommandTitle');
@@ -112,7 +275,7 @@ window.BookNavigation = (() => {
         .replace(/[\u0300-\u036f]/g, '')
         .toLocaleLowerCase('pt-BR');
       const buttons = [...nav.querySelectorAll('.aba:not([hidden])')].filter((b) =>
-        b.textContent
+        tabLabel(b)
           .normalize('NFD')
           .replace(/[\u0300-\u036f]/g, '')
           .toLocaleLowerCase('pt-BR')
@@ -122,7 +285,11 @@ window.BookNavigation = (() => {
         ...buttons.map((b) => {
           const option = document.createElement('button');
           option.type = 'button';
-          option.textContent = b.textContent;
+          const text = document.createElement('span');
+          text.textContent = tabLabel(b);
+          const glyph = b.querySelector('.nav-icon')?.cloneNode(true);
+          if (glyph) option.append(glyph);
+          option.append(text);
           option.onclick = () => {
             command.close();
             b.click();
@@ -140,13 +307,35 @@ window.BookNavigation = (() => {
       input.focus();
     };
     input.oninput = render;
+    // Enter abre o primeiro resultado; setas andam pela lista.
+    command.addEventListener('keydown', (e) => {
+      const options = [...results.querySelectorAll('button')];
+      if (e.key === 'Enter' && e.target === input && options.length) {
+        e.preventDefault();
+        options[0].click();
+      } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        if (!options.length) return;
+        const at = options.indexOf(document.activeElement);
+        e.preventDefault();
+        if (e.key === 'ArrowUp' && at <= 0) input.focus();
+        else options[Math.min(options.length - 1, e.key === 'ArrowDown' ? at + 1 : at - 1)].focus();
+      }
+    });
     search.onclick = open;
     command.append(heading, cancel, input, results);
     document.body.append(command);
     header.prepend(menuToggle, breadcrumb, search);
+    initAccount(header);
     document.addEventListener('keydown', (e) => {
+      // Ctrl K (Command K no Mac). Só com essa combinação exata: digitar num campo não dispara a
+      // busca, e no Mac o Ctrl K dos campos de texto (apagar até o fim da linha) continua igual.
+      const combo = mac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
       if (
-        (e.ctrlKey || e.metaKey) &&
+        combo &&
+        !e.altKey &&
+        !e.shiftKey &&
+        !e.isComposing &&
+        !e.repeat &&
         e.key.toLowerCase() === 'k' &&
         !document.querySelector('dialog[open]') &&
         !document.querySelector('.modal[style*="display: block"]')
@@ -175,6 +364,14 @@ window.BookNavigation = (() => {
   }
   const tabButton = (tab) =>
     document.getElementById('aba' + (tab === 'os' ? 'OS' : tab[0].toUpperCase() + tab.slice(1)));
+  // Nome da aba sem o contador (ex.: "Chat" e não "Chat 2").
+  const tabLabel = (button) =>
+    [...button.childNodes]
+      .filter((node) => node.nodeType === Node.TEXT_NODE)
+      .map((node) => node.textContent)
+      .join(' ')
+      .replace(/\s+/g, ' ')
+      .trim();
   function activate(tab) {
     if (!nav) return;
     for (const [details, tabs] of items) {
@@ -184,14 +381,12 @@ window.BookNavigation = (() => {
     }
     if (breadcrumb) {
       const group = groups.find((g) => g[2].includes(tab));
-      const home = document.createElement('span');
-      home.textContent = '⌂';
-      home.setAttribute('aria-hidden', 'true');
+      const home = BookIcons.svg('home', 'layout-breadcrumb-icon');
       const label = document.createElement('span');
       label.className = 'layout-group';
       label.textContent = group ? group[1] + ' ›' : '';
       const current = document.createElement('strong');
-      current.textContent = tabButton(tab)?.textContent || 'Seu acesso';
+      current.textContent = (tabButton(tab) && tabLabel(tabButton(tab))) || 'Seu acesso';
       breadcrumb.replaceChildren(home, label, current);
     }
     closeMenu();
@@ -241,10 +436,12 @@ window.BookNavigation = (() => {
     initShell();
     mobile = BookMobile.initAdmin({
       button: tabButton,
+      label: (tab) => (tabButton(tab) && tabLabel(tabButton(tab))) || tab,
       toggle: () => menuToggle.click(),
       close: closeMenu,
       home: () => mostrarAba('inicio'),
     });
+    syncBadges();
     matchMedia('(max-width:760px)').addEventListener('change', closeMenu);
     const hotelList = document.querySelector('#visaoCondominios .hoteis'),
       history = document.getElementById('historico');

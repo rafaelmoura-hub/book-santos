@@ -5,7 +5,7 @@ const { fail } = require('../app/http');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const ALLOWED_FILE =
-  /^\/(login\.(html|css|js)|assets\/(api|session|store|money|periods|catalog|events|notifications|processes|accessibility|legal|theme|mobile|auth|dictation)\.js|assets\/(ui|legal|brand|layout|mobile)\.css|assets\/book-task-logo\.png|assets\/inter\.woff2|assets\/login-skyline\.svg|(adm|cliente|hotel)\/[a-z]+\.(html|css|js))$/;
+  /^\/(login\.(html|css|js)|assets\/(api|session|store|money|periods|catalog|events|notifications|processes|accessibility|legal|theme|mobile|auth|dictation|icons)\.js|assets\/(ui|legal|brand|layout|mobile)\.css|assets\/book-task-logo\.png|assets\/inter\.woff2|assets\/login-skyline\.svg|(adm|cliente|hotel)\/[a-z]+\.(html|css|js))$/;
 const TEXT_TYPES = {
   '.html': 'text/html',
   '.css': 'text/css',

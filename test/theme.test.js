@@ -77,14 +77,14 @@ test('tema usa preferência válida, segue sistema sem preferência e atualiza e
   assert.equal(s.storage.get('book:theme'), 'dark');
   assert.equal(s.button.attributes['data-dark'], 'true');
   assert.equal(s.button.querySelector('.theme-label').textContent, 'Modo diurno');
-  assert.equal(s.button.querySelector('.theme-icon').textContent, '☀');
+  assert.match(s.button.querySelector('.theme-icon').innerHTML, /<svg[^>]*><circle/);
   s.media.matches = false;
   s.handlers.media();
   assert.equal(s.root.dataset.theme, 'dark');
   s.handlers.storage({ key: 'book:theme', newValue: 'light' });
   assert.equal(s.root.dataset.theme, 'light');
   assert.equal(s.button.querySelector('.theme-label').textContent, 'Modo noturno');
-  assert.equal(s.button.querySelector('.theme-icon').textContent, '☾');
+  assert.match(s.button.querySelector('.theme-icon').innerHTML, /<svg[^>]*><path d="M19.5/);
   assert.equal(screen({ saved: 'light', dark: true }).root.dataset.theme, 'light');
   assert.equal(screen({ saved: 'inválido', dark: true }).root.dataset.theme, 'dark');
 });

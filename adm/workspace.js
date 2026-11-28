@@ -111,9 +111,15 @@ window.BookWorkspace = (() => {
     document
       .querySelectorAll('[data-workspace-target]')
       .forEach((button) => button.setAttribute('aria-pressed', 'false'));
+    // O botão de origem pode estar dentro do menu da conta (fechado): o foco volta para o menu.
+    const origin = document.querySelector(
+      `.workspace-actions [data-workspace-target="${node.id}"]`,
+    );
     (matchMedia('(max-width:760px)').matches
       ? document.querySelector('.mobile-bottom [data-mobile-tab="more"]')
-      : document.querySelector(`.workspace-actions [data-workspace-target="${node.id}"]`)
+      : origin?.getClientRects().length
+        ? origin
+        : document.querySelector('.layout-account-button') || origin
     )?.focus({ preventScroll: true });
   }
   async function run(node, action) {

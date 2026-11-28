@@ -705,24 +705,27 @@ body[data-screen] header > .theme-toggle {
   min-width: 44px;
   min-height: 44px;
   margin: 0;
-  padding: 9px 12px;
-  border: 1px solid var(--n500);
+  padding: 9px 10px;
+  border: 0;
   border-radius: var(--r);
   color: var(--texto);
-  background: var(--surface);
+  background: transparent;
   cursor: pointer;
   font: inherit;
   font-size: 13px;
   order: 1;
 }
 .theme-icon {
-  font-size: 22px;
-  line-height: 1;
+  display: inline-flex;
+  line-height: 0;
+}
+.theme-icon svg {
+  width: 22px;
+  height: 22px;
 }
 .theme-toggle[data-dark='true'],
 body[data-screen] header > .theme-toggle[data-dark='true'] {
-  background: var(--surface);
-  border-color: var(--n500);
+  background: transparent;
 }
 .theme-toggle:hover {
   background: var(--n300);

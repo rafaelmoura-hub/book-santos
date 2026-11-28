@@ -129,13 +129,18 @@ body[data-screen='admin.js'] > nav .nav-group-items {
   box-shadow: none;
   min-width: 0;
 }
-.nav-icon {
-  width: 21px;
-  height: 21px;
+/* Ícones do protótipo (assets/icons.js): grade 24 px, desenhados em 20 px com traço 1,75. */
+.nav-icon,
+.book-icon,
+.layout-menu-icon,
+.layout-search-icon,
+.layout-breadcrumb-icon {
+  width: 20px;
+  height: 20px;
   flex: none;
   stroke: currentColor;
   fill: none;
-  stroke-width: 1.7;
+  stroke-width: 1.75;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -172,23 +177,213 @@ body[data-screen='admin.js'] > main section {
 .layout-breadcrumb strong {
   color: var(--texto);
 }
+.layout-breadcrumb-icon {
+  width: 16px;
+  height: 16px;
+}
+/* Topo enxuto (etapa 2 do visual aprovado): localização, busca com Ctrl K e menu da conta. */
 .layout-search-button {
+  order: 1;
   font: inherit;
+  font-size: 13px;
   color: var(--suave);
   border: 1px solid var(--borda);
   border-radius: var(--r);
   background: var(--control, var(--surface));
-  padding: 9px 12px;
+  width: 260px;
+  height: 36px;
+  box-sizing: border-box;
+  padding: 0 6px 0 10px;
   display: flex;
-  gap: 14px;
+  gap: 8px;
   align-items: center;
   white-space: nowrap;
+  cursor: text;
+  transition: border-color 0.15s ease;
+}
+.layout-search-button:hover {
+  border-color: var(--n500);
+}
+.layout-search-icon {
+  width: 16px;
+  height: 16px;
+}
+.layout-search-label {
+  flex: 1;
+  text-align: left;
 }
 .layout-search-button kbd {
-  font: 11px inherit;
+  font: 500 11px/1 var(--font);
+  color: var(--suave);
+  background: var(--n200);
+  border: 1px solid var(--n400);
+  border-bottom-width: 2px;
+  padding: 3px 6px;
+  border-radius: 5px;
+}
+.layout-account-button {
+  order: 2;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+.layout-avatar {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--brand-soft);
+  color: var(--brand-ink);
+  font: 700 12px/1 var(--font);
+  transition: box-shadow 0.15s ease;
+}
+.layout-account-button:hover .layout-avatar,
+.layout-account-button[aria-expanded='true'] .layout-avatar {
+  box-shadow: 0 0 0 3px var(--n300);
+}
+.layout-count {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--brand-action);
+  color: #fff;
+  font: 700 11px/1 var(--font);
+}
+.layout-count[hidden] {
+  display: none;
+}
+.layout-account-button .layout-count {
+  position: absolute;
+  top: -2px;
+  right: -4px;
+  border: 2px solid var(--surface);
+  height: 20px;
+  min-width: 20px;
+}
+/* Menu da conta: os botões originais (Avisos, IA, Suporte, Notas, tema, Sair) viram linhas. */
+#layoutAccount {
+  position: fixed;
+  inset: auto;
+  top: calc(var(--layout-top) - 4px);
+  right: 16px;
+  margin: 0;
+  width: 272px;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - var(--layout-top) - 16px);
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 6px;
   border: 1px solid var(--borda);
-  padding: 2px 4px;
-  border-radius: 4px;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  color: var(--texto);
+  box-shadow: var(--sh2);
+}
+#layoutAccount:popover-open {
+  display: grid;
+  gap: 2px;
+}
+#layoutAccount .layout-account-who {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px 10px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--borda);
+  overflow-wrap: anywhere;
+}
+#layoutAccount .layout-account-who strong {
+  font-size: 14px;
+}
+#layoutAccount .layout-account-who span {
+  font-size: 12px;
+  color: var(--suave);
+}
+#layoutAccount .layout-account-who span:empty {
+  display: none;
+}
+#layoutAccount .layout-account-tools,
+#layoutAccount .layout-account-bottom {
+  display: grid;
+  gap: 2px;
+}
+#layoutAccount .layout-account-bottom {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--borda);
+}
+#layoutAccount .workspace-actions,
+#layoutAccount .notifications-control {
+  display: contents;
+}
+#layoutAccount hr {
+  width: 100%;
+  margin: 4px 0;
+  border: 0;
+  border-top: 1px solid var(--borda);
+}
+#layoutAccount button {
+  position: static;
+  order: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  height: auto;
+  margin: 0;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--r);
+  background: transparent;
+  color: var(--texto);
+  font: 500 14px/1.3 var(--font);
+  text-align: left;
+  white-space: nowrap;
+  box-shadow: none;
+}
+#layoutAccount button:hover {
+  background: var(--n200);
+  color: var(--texto);
+}
+#layoutAccount button[aria-pressed='true'] {
+  background: var(--brand-soft);
+  color: var(--brand-ink);
+}
+#layoutAccount .layout-menu-icon {
+  color: var(--suave);
+}
+#layoutAccount .layout-menu-label,
+#layoutAccount .theme-label {
+  flex: 1;
+}
+#layoutAccount .workspace-badge {
+  min-width: 18px;
+  padding: 2px 6px;
+  border-radius: 9px;
+  font-size: 11px;
+  font-weight: 700;
+}
+#layoutAccount .theme-icon,
+html[data-theme='dark'] #layoutAccount .layout-theme-moon,
+html:not([data-theme='dark']) #layoutAccount .layout-theme-sun {
+  display: none;
 }
 .layout-menu-toggle {
   display: none;
@@ -223,6 +418,9 @@ body[data-screen='admin.js'] > main section {
   gap: 6px;
 }
 .layout-command-results button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   padding: 11px;
   text-align: left;
   border: 1px solid var(--borda);
@@ -230,29 +428,6 @@ body[data-screen='admin.js'] > main section {
   background: var(--surface-soft);
   color: var(--texto);
   font: inherit;
-}
-body[data-screen='admin.js'] > header .workspace-actions {
-  position: static;
-  display: flex;
-  margin: 0;
-  gap: 7px;
-  order: 2;
-}
-body[data-screen='admin.js'] > header #themeToggle {
-  position: static;
-  margin: 0;
-  order: 3;
-}
-body[data-screen='admin.js'] > header > button[data-on-click='sair()'] {
-  order: 5;
-  background: transparent;
-  color: var(--suave);
-  border: 1px solid var(--borda);
-  padding: 8px 12px;
-  border-radius: var(--r);
-}
-body[data-screen='admin.js'] > header .notifications {
-  order: 4;
 }
 body[data-screen='admin.js'] > .sync-toolbar {
   position: relative;
@@ -580,9 +755,6 @@ body.login-page #themeToggle {
   }
 }
 @media (max-width: 1250px) {
-  .layout-search-button kbd {
-    display: none;
-  }
   .layout-breadcrumb {
     font-size: 12px;
   }
@@ -591,14 +763,7 @@ body.login-page #themeToggle {
     gap: 8px;
   }
   .layout-search-button {
-    font-size: 12px;
-    padding: 8px;
-  }
-  body[data-screen='admin.js'] > header .workspace-actions {
-    gap: 4px;
-  }
-  body[data-screen='admin.js'] > header button {
-    font-size: 12px;
+    width: 220px;
   }
 }
 @media (max-width: 1050px) {
@@ -651,12 +816,6 @@ body.login-page #themeToggle {
   }
   body[data-screen='admin.js'] > .sync-toolbar {
     padding: 8px 16px;
-  }
-  body[data-screen='admin.js'] > header .workspace-actions {
-    margin-left: auto;
-  }
-  .layout-search-button {
-    order: 1;
   }
   .layout-nav-close {
     position: absolute;
@@ -723,9 +882,6 @@ body.login-page #themeToggle {
     top: 14px;
     right: 16px;
   }
-  .layout-search-button {
-    font-size: 12px;
-  }
   .layout-breadcrumb {
     flex: 1;
   }
@@ -734,13 +890,6 @@ body.login-page #themeToggle {
   }
   body[data-screen='admin.js'] > header {
     gap: 6px;
-  }
-  body[data-screen='admin.js'] > header .workspace-actions {
-    width: auto;
-    margin: 0;
-  }
-  body[data-screen='admin.js'] > header .theme-label {
-    display: none;
   }
   body[data-screen='admin.js'] #backupOpcoes {
     grid-template-columns: 1fr;

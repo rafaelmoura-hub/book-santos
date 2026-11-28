@@ -163,7 +163,13 @@ window.BookNotifications = (() => {
           toggle(false);
           event.preventDefault();
           event.stopPropagation();
-          el('notificationsToggle').focus();
+          // No admin o botão Avisos fica dentro do menu da conta (fechado): o foco volta para o menu.
+          const back = [
+            el('notificationsToggle'),
+            document.querySelector('.layout-account-button'),
+            document.querySelector('.mobile-bottom [data-mobile-tab="more"]'),
+          ].find((node) => node?.getClientRects().length);
+          (back || el('notificationsToggle')).focus();
         }
       },
       true,

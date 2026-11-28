@@ -1174,6 +1174,35 @@ async function main() {
     await evaluate(
       "document.querySelector('.layout-search-button').click();document.querySelector('.layout-command input').value='estoque';document.querySelector('.layout-command input').dispatchEvent(new Event('input'));if(document.querySelectorAll('.layout-command-results button').length!==1)throw Error('Busca de abas não filtrou');document.querySelector('.layout-command-results button').click();if(document.getElementById('visaoEstoque').hidden||document.querySelector('.layout-command').open)throw Error('Busca não navegou');mostrarAba('chamados')",
     );
+    // Topo enxuto: só localização, busca e menu da conta; o resto foi para o menu, sem perder função.
+    await send('Input.dispatchKeyEvent', {
+      type: 'keyDown',
+      key: 'k',
+      code: 'KeyK',
+      windowsVirtualKeyCode: 75,
+      modifiers: 2,
+    });
+    await wait(
+      "document.querySelector('.layout-command').open && document.activeElement===document.querySelector('.layout-command input')",
+    );
+    await evaluate("document.querySelector('.layout-command').close()");
+    await evaluate(
+      "const shown=[...document.querySelectorAll('body > header > *')].filter(n=>n.getClientRects().length&&!n.classList.contains('brand-heading')).map(n=>n.className).join();if(shown!=='layout-breadcrumb,layout-search-button,layout-account-button')throw Error('Topo com botões a mais: '+shown);for(const s of ['#notificationsToggle','[data-workspace-target=\"aiDialog\"]','[data-workspace-target=\"supportDialog\"]','[data-workspace-target=\"notesDialog\"]','#themeToggle','[data-on-click=\"sair()\"]'])if(!document.querySelector('#layoutAccount '+s))throw Error('Fora do menu da conta: '+s)",
+    );
+    await tap('.layout-account-button');
+    await wait(
+      "document.getElementById('layoutAccount').matches(':popover-open') && document.getElementById('layoutAccount').contains(document.activeElement)",
+    );
+    await capture('menu-conta-desktop');
+    await send('Input.dispatchKeyEvent', {
+      type: 'keyDown',
+      key: 'Escape',
+      code: 'Escape',
+      windowsVirtualKeyCode: 27,
+    });
+    await wait(
+      "!document.getElementById('layoutAccount').matches(':popover-open') && document.activeElement===document.querySelector('.layout-account-button')",
+    );
     await evaluate(
       "if(document.querySelectorAll('body > nav .nav-group').length!==5)throw Error('Agrupamentos do menu');if(document.getElementById('abaOS').closest('details').id!=='menu-operacao'||document.getElementById('abaEstoque').closest('details').id!=='menu-gestao'||document.getElementById('abaOnboarding').closest('details').id!=='menu-imoveis')throw Error('Abas em grupos incorretos');if(!document.getElementById('menu-atendimento').open)throw Error('Grupo ativo fechado');",
     );
@@ -1219,16 +1248,54 @@ async function main() {
       "document.body.classList.contains('layout-nav-open') && document.querySelector('main').inert",
     );
     await capture('mais-mobile');
+    // Avisos, tema e Sair saíram do topo do celular e ficam no Mais, chamando os botões originais.
+    await evaluate(
+      "const labels=[...document.querySelectorAll('.mobile-more-tools button')].map(b=>b.textContent.trim());for(const l of ['Avisos','Modo noturno','Sair'])if(!labels.some(t=>t.startsWith(l)))throw Error('Falta no Mais: '+l);const theme=[...document.querySelectorAll('.mobile-more-tools button')].find(b=>b.textContent.trim()==='Modo noturno');theme.click();if(document.documentElement.dataset.theme!=='dark'||theme.textContent.trim()!=='Modo diurno')throw Error('Tema pelo Mais');theme.click();if(document.documentElement.dataset.theme!=='light')throw Error('Tema pelo Mais (volta)');if(document.body.classList.contains('layout-nav-open'))throw Error('Mais não fechou ao escolher');",
+    );
+    await tap('.mobile-bottom [data-mobile-tab="more"]');
+    await wait(
+      "document.body.classList.contains('layout-nav-open') && document.querySelector('main').inert",
+    );
     await tap('.mobile-more-tools button');
     await wait("document.getElementById('aiDialog').open && !document.querySelector('main').inert");
     await evaluate("document.querySelector('#aiDialog .workspace-heading button').click()");
-    await tap('.mobile-bottom [data-mobile-tab="os"]');
+    // Menu de baixo do protótipo aprovado: Início, Chat, Bases e Mais.
+    await evaluate(
+      "if([...document.querySelectorAll('.mobile-bottom button')].map(b=>b.dataset.mobileTab).join()!=='home,chat,bases,more')throw Error('Menu de baixo diferente do protótipo')",
+    );
+    await tap('.mobile-bottom [data-mobile-tab="chat"]');
     await wait(
-      "!document.getElementById('visaoOS').hidden && document.querySelector('.mobile-bottom [data-mobile-tab=\"os\"]').getAttribute('aria-current')==='page'",
+      "!document.getElementById('visaoChat').hidden && document.querySelector('.mobile-bottom [data-mobile-tab=\"chat\"]').getAttribute('aria-current')==='page'",
+    );
+    await tap('.mobile-bottom [data-mobile-tab="bases"]');
+    await wait("document.querySelector('.mobile-bases').open");
+    await capture('bases-mobile');
+    await tap('.mobile-bases button');
+    await wait(
+      "!document.getElementById('visaoCondominios').hidden && !document.querySelector('.mobile-bases').open && document.querySelector('.mobile-bottom [data-mobile-tab=\"bases\"]').getAttribute('aria-current')==='page'",
     );
     await tap('.mobile-profile');
     await capture('minha-conta-mobile');
     await evaluate("document.querySelector('.mobile-account[open] button').click()");
+    // Topo e menu de baixo nas larguras de celular: sem rolagem lateral e sem texto cortado.
+    for (const width of [320, 360, 390, 430]) {
+      await send('Emulation.setDeviceMetricsOverride', {
+        width,
+        height: 800,
+        deviceScaleFactor: 1,
+        mobile: true,
+      });
+      await evaluate(
+        `mostrarAba('chamados');(()=>{if(document.documentElement.scrollWidth>innerWidth+1)throw Error('Rolagem lateral em ${width}px');for(const node of document.querySelectorAll('body > header > *, .mobile-bottom button:not([hidden])')){const r=node.getBoundingClientRect();if(r.width&&(r.left<-1||r.right>innerWidth+1))throw Error('Fora da tela em ${width}px: '+node.className);if(node.scrollWidth>node.clientWidth+1)throw Error('Texto cortado em ${width}px: '+node.textContent.trim())}})()`,
+      );
+      await capture('casca-mobile-' + width);
+    }
+    await send('Emulation.setDeviceMetricsOverride', {
+      width: 390,
+      height: 844,
+      deviceScaleFactor: 1,
+      mobile: true,
+    });
     for (const tab of tabs) {
       await evaluate(`mostrarAba(${JSON.stringify(tab)})`);
       await evaluate(
@@ -2098,7 +2165,7 @@ async function main() {
       mobile: true,
     });
     await evaluate(
-      "if(!document.querySelector('.mobile-bottom [data-mobile-tab=\"os\"]').hidden||!document.querySelector('.mobile-bottom [data-mobile-tab=\"chamados\"]').hidden)throw Error('Atalho sem permissao')",
+      "if(!document.querySelector('.mobile-bottom [data-mobile-tab=\"chat\"]').hidden||!document.querySelector('.mobile-bottom [data-mobile-tab=\"bases\"]').hidden)throw Error('Atalho sem permissao')",
     );
     await tap('.mobile-bottom [data-mobile-tab="more"]');
     await capture('permissoes-mobile');
@@ -2217,7 +2284,7 @@ async function main() {
         chatBothDirections: true,
         clientPermissions: true,
         backupAndVerification: true,
-        responsiveWidths: [320, 360, 390, 1440],
+        responsiveWidths: [320, 360, 390, 430, 1440],
         interFont: true,
         mobileBottomNavigation: true,
         mobileMoreMenu: true,
