@@ -950,7 +950,9 @@ async function main() {
       const original = await evaluate('document.documentElement.dataset.theme');
       for (const theme of ['light', 'dark']) {
         if ((await evaluate('document.documentElement.dataset.theme')) !== theme)
-          await evaluate("document.getElementById('themeToggle').click()");
+          await evaluate(
+            "(()=>{const t=document.getElementById('themeToggle');if(t)t.click();else document.documentElement.dataset.theme=document.documentElement.dataset.theme==='dark'?'light':'dark';})()",
+          );
         await evaluate(
           'new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))',
         );
@@ -993,7 +995,9 @@ async function main() {
         }
       }
       if ((await evaluate('document.documentElement.dataset.theme')) !== original)
-        await evaluate("document.getElementById('themeToggle').click()");
+        await evaluate(
+          "(()=>{const t=document.getElementById('themeToggle');if(t)t.click();else document.documentElement.dataset.theme=document.documentElement.dataset.theme==='dark'?'light':'dark';})()",
+        );
     };
     const contrastAudit = () =>
       evaluate(`(() => {
@@ -1082,17 +1086,20 @@ async function main() {
       mobile: false,
     });
     await wait(
-      "!!document.getElementById('themeToggle') && document.querySelector('.brand-logo').naturalWidth===256 && document.querySelector('.lg-brand').textContent.trim()==='BOOK TASK' ",
+      "!document.getElementById('themeToggle') && document.querySelector('.brand-logo').naturalWidth===256 && document.querySelector('.lg-brand').textContent.trim()==='BOOK TASK' ",
     );
-    await evaluate("document.getElementById('themeToggle').click()");
-    await wait("document.documentElement.dataset.theme==='dark'");
-    await capture('login-night');
+    // Sem botão no login: o tema salvo no sistema vale aqui também, inclusive depois de recarregar.
+    await evaluate("localStorage.setItem('book:theme','dark')");
     await send('Page.reload');
     await wait(
-      "document.readyState==='complete' && document.documentElement.dataset.theme==='dark' && document.querySelector('#themeToggle .theme-label')?.textContent==='Modo diurno'",
+      "document.readyState==='complete' && document.documentElement.dataset.theme==='dark' && !document.getElementById('themeToggle')",
     );
-    await evaluate("document.getElementById('themeToggle').click()");
-    await wait("document.documentElement.dataset.theme==='light'");
+    await capture('login-night');
+    await evaluate("localStorage.setItem('book:theme','light')");
+    await send('Page.reload');
+    await wait(
+      "document.readyState==='complete' && document.documentElement.dataset.theme==='light' && !document.getElementById('themeToggle')",
+    );
     await send('Page.addScriptToEvaluateOnNewDocument', {
       source:
         "Object.defineProperty(window,'localStorage',{get(){throw new DOMException('Armazenamento bloqueado','SecurityError');}});",
@@ -2131,7 +2138,9 @@ async function main() {
       "window.requestText.includes('Pessoa de teste') && document.getElementById('privacyStatus').textContent.includes('Nenhuma solicitação foi enviada')",
     );
     await capture('lgpd-desktop');
-    await evaluate("document.getElementById('themeToggle').click()");
+    await evaluate(
+      "if(document.getElementById('themeToggle'))throw Error('Botão de tema nos documentos');document.documentElement.dataset.theme=document.documentElement.dataset.theme==='dark'?'light':'dark'",
+    );
     const legalContrast = await contrastAudit();
     if (legalContrast.length)
       throw Error('Contraste nos documentos: ' + JSON.stringify(legalContrast));
@@ -2148,7 +2157,9 @@ async function main() {
     await capture('lgpd-mobile');
     for (const page of ['privacidade', 'termos', 'cookies', 'reembolso', 'empresa']) {
       await send('Page.navigate', { url: base + '/legal/' + page });
-      await wait("document.readyState==='complete' && !!document.getElementById('themeToggle')");
+      await wait(
+        "document.readyState==='complete' && !!document.querySelector('.lp-nav [aria-current=page]')",
+      );
       await capture('legal-' + page);
     }
     if (errors.length) throw new Error(errors.join('; '));

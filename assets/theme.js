@@ -63,6 +63,8 @@
   apply();
   function init() {
     if (document.getElementById('themeToggle')) return;
+    // Login e documentos legais não mostram o botão: segue o tema do aparelho ou o último escolhido no sistema.
+    if (['lg-page', 'legal-page'].some((c) => document.body?.classList?.contains?.(c))) return;
     const button = document.createElement('button');
     button.id = 'themeToggle';
     button.type = 'button';

@@ -213,8 +213,8 @@ body.lg-page .legal-footer p {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 40px;
-  padding: 48px;
+  gap: 24px;
+  padding: 32px 48px;
   overflow: hidden;
   background:
     radial-gradient(60% 55% at 70% 35%, #e5efff 0, rgba(229, 239, 255, 0) 70%),
@@ -225,60 +225,127 @@ html[data-theme='dark'] .lg-r {
     radial-gradient(60% 55% at 70% 35%, #132544 0, rgba(19, 37, 68, 0) 70%),
     radial-gradient(50% 50% at 30% 75%, #1e1838 0, rgba(30, 24, 56, 0) 70%), #0e1217;
 }
-.lg-pv {
-  width: min(460px, 100%);
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  padding: 14px;
-  border: 1px solid var(--n400);
-  border-radius: 8px;
-  background: var(--n100);
-  box-shadow: 0 24px 48px rgba(16, 24, 32, 0.1);
+/* Ilustração própria (SVG embutido no login.html): um prédio claro e discreto; checks acendem
+   nas janelas um de cada vez. Sem movimento para quem pede menos movimento. */
+.lg-r {
+  --il-halo: rgba(0, 94, 252, 0.06);
+  --il-bld: #ffffff;
+  --il-edge: #dcdfe5;
+  --il-roof: #e5efff;
+  --il-win: #edf2fa;
+  --il-ck-bg: #e3f4ea;
+  --il-ck: #1e8a5a;
+  --il-door: #dbe6fb;
 }
-.lg-c {
-  display: grid;
-  gap: 6px;
-  align-content: start;
+html[data-theme='dark'] .lg-r {
+  --il-halo: rgba(92, 155, 255, 0.07);
+  --il-bld: #1a2028;
+  --il-edge: #2a3440;
+  --il-roof: #22304a;
+  --il-win: #232b35;
+  --il-ck-bg: #173326;
+  --il-ck: #4cc38a;
+  --il-door: #22304a;
 }
-.lg-c > b {
-  padding-bottom: 4px;
-  border-bottom: 3px solid var(--brand);
-  font-size: 12px;
-}
-.lg-c2 > b {
-  border-bottom-color: #eb9d00;
-}
-.lg-c3 > b {
-  border-bottom-color: var(--ok);
-}
-.lg-k {
+.lg-il {
   display: block;
-  height: 46px;
-  border: 1px solid var(--n400);
-  border-left: 3px solid var(--n500);
-  border-radius: 4px;
-  background:
-    linear-gradient(var(--n500), var(--n500)) 7px 10px / 70% 6px no-repeat,
-    linear-gradient(var(--n300), var(--n300)) 7px 24px / 45% 6px no-repeat;
+  width: auto;
+  max-width: 100%;
+  /* Encolhe em janelas baixas para o painel nunca rolar. */
+  height: min(360px, calc(100svh - 230px));
+  min-height: 160px;
 }
-.lg-late {
-  border-left-color: var(--late);
+.il-halo {
+  fill: var(--il-halo);
 }
-.lg-warn {
-  border-left-color: #eb9d00;
+.il-shadow {
+  fill: rgba(16, 24, 32, 0.06);
 }
-.lg-ok {
-  border-left-color: var(--ok);
+.il-bld {
+  fill: var(--il-bld);
+  stroke: var(--il-edge);
+  stroke-width: 1.5;
 }
-.lg-r > p {
-  width: min(460px, 100%);
-  margin: 0;
+.il-roof {
+  fill: var(--il-roof);
+}
+.il-win > rect {
+  fill: var(--il-win);
+}
+.il-door {
+  fill: var(--il-door);
+}
+.il-ckm {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.il-ckm circle {
+  fill: var(--il-ck);
+}
+.il-ckm path {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.il-ckbg {
+  fill: var(--il-ck-bg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .il-ckm {
+    animation: il-pisca 7.2s ease-in-out infinite both;
+  }
+  .il-d2 .il-ckm {
+    animation-delay: 1.2s;
+  }
+  .il-d3 .il-ckm {
+    animation-delay: 2.4s;
+  }
+  .il-d4 .il-ckm {
+    animation-delay: 3.6s;
+  }
+  .il-d5 .il-ckm {
+    animation-delay: 4.8s;
+  }
+  .il-d6 .il-ckm {
+    animation-delay: 6s;
+  }
+}
+@keyframes il-pisca {
+  0%,
+  8% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  16%,
+  62% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  72%,
+  100% {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+}
+.lg-r-txt {
+  width: min(420px, 100%);
+  text-align: center;
+}
+.lg-r-t {
+  margin: 0 0 8px;
   color: var(--n1000);
-  font-size: 20px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  line-height: 1.35;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+}
+.lg-r-s {
+  margin: 0;
+  color: var(--suave);
+  font-size: 15px;
+  line-height: 1.5;
 }
 
 /* Celular e janelas estreitas: só o formulário, alinhado em cima. */

@@ -7,7 +7,7 @@ async function entrar(event) {
   button.disabled = true;
   event.target.setAttribute('aria-busy', 'true');
   logo?.classList.add('login-loading');
-  mensagem.textContent = 'Entrando...';
+  mensagem.textContent = '';
   try {
     const usuario = await BookAPI.request('/api/login', {
       method: 'POST',

@@ -1,4 +1,11 @@
 (() => {
+  // No celular a lista de documentos desliza para o lado: mostra o documento aberto.
+  const current = document.querySelector('.lp-nav [aria-current="page"]');
+  if (current && current.parentElement.scrollWidth > current.parentElement.clientWidth)
+    current.parentElement.scrollLeft +=
+      current.getBoundingClientRect().left -
+      current.parentElement.getBoundingClientRect().left -
+      16;
   const form = document.getElementById('privacyRequest');
   if (!form) return;
   const status = document.getElementById('privacyStatus');
