@@ -199,8 +199,12 @@ before(async () => {
   `);
   const dir = path.join(__dirname, '..', 'supabase', 'migrations');
   const files = readdirSync(dir)
-    // Até a 29, mais a 37 (opções e card da quebra), que só depende da 29.
-    .filter((f) => f.endsWith('.sql') && (f < '202611280030' || f.startsWith('202611280037')))
+    // Até a 29, mais a 37 (opções e card da quebra) e a 39 (opções do Pipefy em Quem informou).
+    .filter(
+      (f) =>
+        f.endsWith('.sql') &&
+        (f < '202611280030' || f.startsWith('202611280037') || f.startsWith('202611280039')),
+    )
     .sort();
   // Mesma ordem do teste principal: a 22 (MFA) entra depois da 24.
   const mfa = files.splice(
@@ -222,6 +226,8 @@ test('banco aceita cada opção de "Quem informou" que a tela oferece', async ()
   await actor(master);
   const origem = definitions.danos.fields.find((f) => f.key === 'origem');
   assert.equal(origem.label, 'Quem informou');
+  for (const option of ['Vistoria pós Check-out', 'Administração Condomínio', 'Prevenção'])
+    assert.ok(origem.options.includes(option), option);
   for (const option of origem.options)
     await save(randomUUID(), 'Comunicação', baseDocument({ origem: option }));
   await assert.rejects(
