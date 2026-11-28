@@ -225,27 +225,45 @@ html[data-theme='dark'] .lg-r {
     radial-gradient(60% 55% at 70% 35%, #132544 0, rgba(19, 37, 68, 0) 70%),
     radial-gradient(50% 50% at 30% 75%, #1e1838 0, rgba(30, 24, 56, 0) 70%), #0e1217;
 }
-/* Ilustração própria (SVG embutido no login.html): um prédio claro e discreto; checks acendem
-   nas janelas um de cada vez. Sem movimento para quem pede menos movimento. */
+/* Ilustração própria (SVG embutido no login.html): sobrado com jardim, telhado no formato da logo
+   (livro em seta para cima). Checks acendem nas janelas um de cada vez; parado para quem pede menos movimento. */
 .lg-r {
   --il-halo: rgba(0, 94, 252, 0.06);
-  --il-bld: #ffffff;
+  --il-grass: #e3f1e8;
+  --il-walk: #eef1f5;
+  --il-wall: #ffffff;
   --il-edge: #dcdfe5;
-  --il-roof: #e5efff;
-  --il-win: #edf2fa;
+  --il-win: #eaf1fc;
+  --il-frame: #d3deef;
+  --il-door: #dbe6fb;
+  --il-roofl: #0b1f3f;
+  --il-roofr: #005efc;
+  --il-leaf: #bfe1cb;
+  --il-leaf2: #a9d6b9;
+  --il-trunk: #c9b8a3;
+  --il-bush: #b2dcc0;
+  --il-flower: #f3b6c4;
   --il-ck-bg: #e3f4ea;
   --il-ck: #1e8a5a;
-  --il-door: #dbe6fb;
 }
 html[data-theme='dark'] .lg-r {
   --il-halo: rgba(92, 155, 255, 0.07);
-  --il-bld: #1a2028;
+  --il-grass: #15261d;
+  --il-walk: #1c232c;
+  --il-wall: #1a2028;
   --il-edge: #2a3440;
-  --il-roof: #22304a;
   --il-win: #232b35;
+  --il-frame: #2e3946;
+  --il-door: #22304a;
+  --il-roofl: #ffffff;
+  --il-roofr: #5c9bff;
+  --il-leaf: #1f4632;
+  --il-leaf2: #1a3c2b;
+  --il-trunk: #4a3f33;
+  --il-bush: #1d4030;
+  --il-flower: #8a4d5b;
   --il-ck-bg: #173326;
   --il-ck: #4cc38a;
-  --il-door: #22304a;
 }
 .lg-il {
   display: block;
@@ -258,26 +276,68 @@ html[data-theme='dark'] .lg-r {
 .il-halo {
   fill: var(--il-halo);
 }
-.il-shadow {
-  fill: rgba(16, 24, 32, 0.06);
+.il-grass {
+  fill: var(--il-grass);
 }
-.il-bld {
-  fill: var(--il-bld);
+.il-walk {
+  fill: var(--il-walk);
+}
+.il-wall {
+  fill: var(--il-wall);
   stroke: var(--il-edge);
   stroke-width: 1.5;
 }
-.il-roof {
-  fill: var(--il-roof);
+.il-floor,
+.il-frame {
+  fill: none;
+  stroke: var(--il-frame);
+  stroke-width: 1.5;
 }
-.il-win > rect {
+.il-floor {
+  stroke: var(--il-edge);
+}
+.il-win {
   fill: var(--il-win);
 }
 .il-door {
   fill: var(--il-door);
 }
+.il-knob {
+  fill: var(--il-roofr);
+}
+.il-roofl {
+  fill: var(--il-roofl);
+}
+.il-roofr {
+  fill: var(--il-roofr);
+}
+.il-trunk {
+  fill: var(--il-trunk);
+}
+.il-leaf {
+  fill: var(--il-leaf);
+}
+.il-leaf2 {
+  fill: var(--il-leaf2);
+}
+.il-bush {
+  fill: var(--il-bush);
+}
+.il-flower {
+  fill: var(--il-flower);
+}
+.il-fence {
+  fill: none;
+  stroke: var(--il-edge);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
 .il-ckm {
   transform-box: fill-box;
   transform-origin: center;
+}
+.il-ckbg {
+  fill: var(--il-ck-bg);
 }
 .il-ckm circle {
   fill: var(--il-ck);
@@ -289,27 +349,18 @@ html[data-theme='dark'] .lg-r {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.il-ckbg {
-  fill: var(--il-ck-bg);
-}
 @media (prefers-reduced-motion: no-preference) {
   .il-ckm {
-    animation: il-pisca 7.2s ease-in-out infinite both;
+    animation: il-pisca 6.4s ease-in-out infinite both;
   }
-  .il-d2 .il-ckm {
-    animation-delay: 1.2s;
+  .il-d2 {
+    animation-delay: 1.6s;
   }
-  .il-d3 .il-ckm {
-    animation-delay: 2.4s;
+  .il-d3 {
+    animation-delay: 3.2s;
   }
-  .il-d4 .il-ckm {
-    animation-delay: 3.6s;
-  }
-  .il-d5 .il-ckm {
+  .il-d4 {
     animation-delay: 4.8s;
-  }
-  .il-d6 .il-ckm {
-    animation-delay: 6s;
   }
 }
 @keyframes il-pisca {
