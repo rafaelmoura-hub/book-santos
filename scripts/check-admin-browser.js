@@ -1395,9 +1395,16 @@ async function main() {
       ['danos', { item: 'Taça', quantidade: '1', origem: 'Vistoria' }],
       ['desempenho', { funcionario: master.id, inicio: '2026-10-01', fim: '2026-10-28' }],
     ];
+    // Quebra nova exige foto: confere o aviso, tenta salvar sem foto (deve ser recusado) e anexa um PNG.
+    const damagePhotoStep =
+      "if(!document.getElementById('processFilesHint').textContent.includes('Obrigatório'))throw Error('Aviso de foto obrigatória');" +
+      "document.getElementById('processForm').requestSubmit();" +
+      "if(!document.getElementById('processDialog').open||!document.getElementById('processStatus').textContent.includes('foto do item danificado'))throw Error('Quebra sem foto foi aceita');" +
+      "const t=new DataTransfer();t.items.add(new File([Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg=='),c=>c.charCodeAt(0))],'quebra.png',{type:'image/png'}));" +
+      "document.getElementById('processFiles').files=t.files;document.getElementById('processFiles').dispatchEvent(new Event('change'));";
     for (const [kind, fields] of routineCases) {
       await evaluate(
-        `(() => {mostrarAba(${JSON.stringify(kind === 'desempenho' ? 'avaliacoes' : kind)});${kind === 'desempenho' ? "document.querySelector('.routine-team-plans').open=true;" : ''}document.querySelector('#routine-${kind} .routine-actions .acao-principal').click();document.getElementById('processName').value=${JSON.stringify('Rotina ' + kind)};document.getElementById('processHotel').value='Be Urban';document.getElementById('processHotel').dispatchEvent(new Event('change'));document.getElementById('processApartment').value='214';document.getElementById('processDue').value='2026-11-10';document.getElementById('processAssignee').value=${JSON.stringify(master.id)};for(const [key,value]of Object.entries(${JSON.stringify(fields)}))document.getElementById('process-field-'+key).value=value;document.getElementById('processForm').requestSubmit();})()`,
+        `(() => {mostrarAba(${JSON.stringify(kind === 'desempenho' ? 'avaliacoes' : kind)});${kind === 'desempenho' ? "document.querySelector('.routine-team-plans').open=true;" : ''}document.querySelector('#routine-${kind} .routine-actions .acao-principal').click();document.getElementById('processName').value=${JSON.stringify('Rotina ' + kind)};document.getElementById('processHotel').value='Be Urban';document.getElementById('processHotel').dispatchEvent(new Event('change'));document.getElementById('processApartment').value='214';document.getElementById('processDue').value='2026-11-10';document.getElementById('processAssignee').value=${JSON.stringify(master.id)};for(const [key,value]of Object.entries(${JSON.stringify(fields)}))document.getElementById('process-field-'+key).value=value;${kind === 'danos' ? damagePhotoStep : ''}document.getElementById('processForm').requestSubmit();})()`,
       );
       await wait(
         `!document.getElementById('processDialog').open && document.getElementById('processDialog').getAttribute('aria-busy')==='false' && document.getElementById('routine-${kind}-area').textContent.includes('Rotina ${kind}')`,

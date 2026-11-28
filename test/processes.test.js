@@ -5,6 +5,8 @@ const { definitions, date, csv, nextInspection } = require('../assets/processes'
 const { validateProcess, validateFlow } = require('../server/processes');
 const { createSupabaseApp } = require('../server/supabase-app');
 const id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const photo =
+  'data:image/png;base64,' + Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0]).toString('base64');
 test('quadro contém quatro etapas e agrupa os registros antigos sem concluir cards reabertos', () => {
   const { flowPhases, phaseLabel, servicePhase, orderStatusLabel } = require('../assets/processes');
   assert.deepEqual(flowPhases.ordensServico.map(phaseLabel), [
@@ -66,6 +68,8 @@ function example(kind) {
               : 'Teste'
       : '';
   if (kind === 'reservas') data.checkout = '2026-11-12';
+  // Quebra nova exige foto do item danificado.
+  if (kind === 'danos') data.anexos = [{ nome: 'quebra.png', dados: photo }];
   return {
     id,
     kind,
@@ -150,6 +154,8 @@ test('rotina: API protege abas, condomínio e recebimento de estoque', async (t)
     async saveProcess(token, input) {
       saved.push(input);
     },
+    async upload() {},
+    async removeFiles() {},
   };
   const app = createSupabaseApp(provider);
   app.listen(0, '127.0.0.1');

@@ -391,9 +391,15 @@ window.BookRoutine = (() => {
     select.value = value;
     select.disabled = !hotel;
     el('processFiles').disabled = !hotel;
-    el('processFilesHint').textContent = hotel
-      ? 'Até 20 anexos, 5 MB por arquivo e 10 MB por envio.'
-      : 'Para anexos, vincule o registro a um condomínio e apartamento.';
+    el('processFilesHint').textContent =
+      (hotel
+        ? 'Até 20 anexos, 5 MB por arquivo e 10 MB por envio.'
+        : 'Para anexos, vincule o registro a um condomínio e apartamento.') +
+      (needsDamagePhoto() ? ' Obrigatório: pelo menos uma foto do item danificado.' : '');
+  }
+  // Só a quebra nova exige foto; registros antigos sem foto continuam editáveis.
+  function needsDamagePhoto() {
+    return editing?.kind === 'danos' && Number(editing.version) === 0;
   }
   function attachmentList() {
     el('processExisting').replaceChildren(
@@ -486,6 +492,12 @@ window.BookRoutine = (() => {
         files = [...el('processFiles').files];
       BookStore.validateFiles(files);
       if (files.length + attached.length > 20) throw Error('Limite de 20 anexos por registro.');
+      if (
+        needsDamagePhoto() &&
+        !files.some((f) => f.type.startsWith('image/')) &&
+        !attached.some((a) => String(a.dados).startsWith('data:image/'))
+      )
+        throw Error('Anexe pelo menos uma foto do item danificado para abrir a quebra.');
       const data = {
         titulo: el('processName').value.trim(),
         observacoes: el('processObservations').value,

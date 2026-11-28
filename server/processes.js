@@ -2,6 +2,9 @@ const { definitions, flowPhases, date } = require('../assets/processes');
 const { uuid } = require('./workspace');
 const Money = require('../assets/money');
 const fail = (m) => Object.assign(new Error(m), { status: 400 });
+const DAMAGE_PHOTO_MESSAGE = 'Anexe pelo menos uma foto do item danificado para abrir a quebra.';
+// Na criação os anexos chegam como data URL; o conteúdo é conferido depois em storeAttachments.
+const isNewImage = (a) => /^data:image\/(?:jpeg|png|webp|gif);base64,/.test(a.dados);
 function validateProcess(input) {
   if (
     !input ||
@@ -77,6 +80,10 @@ function validateProcess(input) {
     }
     data[field.key] = value;
   }
+  // Quebra nova (versão 0) exige foto do item, como o campo obrigatório "Registros do item
+  // danificado" do Pipefy. Registros antigos sem foto continuam editáveis.
+  if (input.kind === 'danos' && input.version === 0 && !data.anexos.some(isNewImage))
+    throw fail(DAMAGE_PHOTO_MESSAGE);
   if (input.kind === 'reservas' && data.checkout <= data.checkin)
     throw fail('O check-out deve ser posterior ao check-in.');
   if (
@@ -154,4 +161,4 @@ function validateFlow(input) {
     data: d,
   };
 }
-module.exports = { validateProcess, validateFlow };
+module.exports = { validateProcess, validateFlow, DAMAGE_PHOTO_MESSAGE };
