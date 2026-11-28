@@ -176,21 +176,37 @@
           <div><h2>Cards</h2></div>
           <button class="acao-principal" data-on-click="abrirFormularioOS()">+ Abrir Card</button>
         </div>
-        <div class="filtros-card">
-          <div>
-            <label class="filtro-apartamento" for="filtroApartamento"
-              >Filtrar por apartamento</label
-            >
+        <!-- Quadro único dos cards: visual do protótipo e busca/filtros feitos no servidor. -->
+        <div class="kb-bar">
+          <div class="kb-views" role="group" aria-label="Forma de ver os cards">
+            <button type="button" data-kb-view="board" aria-pressed="true">Quadro</button>
+            <button type="button" data-kb-view="lista" aria-pressed="false">Lista</button>
+            <button type="button" data-kb-view="agenda" aria-pressed="false">Agenda</button>
+          </div>
+          <label class="kb-search" for="filtroApartamento">
+            <span class="kb-sr">Buscar cards por título ou apartamento</span>
             <input
               id="filtroApartamento"
               type="search"
-              maxlength="20"
-              placeholder="Ex.: 214 ou 194A"
-              data-on-input="mostrarOS()"
+              maxlength="200"
+              placeholder="Buscar"
+              autocomplete="off"
+              data-on-input="BookRoutine.filterServicesFromList()"
             />
-          </div>
+          </label>
+          <button
+            type="button"
+            id="filtrosOSBotao"
+            class="kb-filter"
+            aria-expanded="false"
+            aria-controls="filtrosOS"
+          >
+            Filtrar
+          </button>
+        </div>
+        <div class="filtros-card" id="filtrosOS" hidden>
           <div>
-            <label class="filtro-apartamento" for="filtroStatusOS">Filtrar por status</label>
+            <label for="filtroStatusOS">Status</label>
             <select id="filtroStatusOS" data-on-change="BookRoutine.filterServicesFromList()">
               <option value="">Todos os status</option>
               <option value="Aberta">Novo</option>
@@ -200,7 +216,7 @@
             </select>
           </div>
           <div>
-            <label for="filtroUrgenciaOS">Filtrar por urgência</label
+            <label for="filtroUrgenciaOS">Urgência</label
             ><select id="filtroUrgenciaOS" data-on-change="BookRoutine.filterServicesFromList()">
               <option value="">Todas as urgências</option>
               <option value="Urgente">🔴⚠️ Alta</option>
@@ -209,7 +225,56 @@
               <option value="unknown">Não informada</option>
             </select>
           </div>
+          <div>
+            <label for="filtroCondominioOS">Condomínio</label>
+            <select id="filtroCondominioOS" data-on-change="BookRoutine.filterServicesFromList()">
+              <option value="">Todos os condomínios</option>
+            </select>
+          </div>
+          <div>
+            <label for="filtroResponsavelOS">Responsável</label>
+            <select id="filtroResponsavelOS" data-on-change="BookRoutine.filterServicesFromList()">
+              <option value="">Todos os responsáveis</option>
+            </select>
+          </div>
+          <div>
+            <label for="filtroPrazoOS">Prazo</label>
+            <select id="filtroPrazoOS" data-on-change="BookRoutine.filterServicesFromList()">
+              <option value="all">Todos os prazos</option>
+              <option value="today">Vencem hoje</option>
+              <option value="week">Vencem esta semana</option>
+              <option value="late">Vencidos</option>
+            </select>
+          </div>
+          <div>
+            <label for="filtroEtiquetaOS">Etiqueta</label>
+            <select
+              id="filtroEtiquetaOS"
+              data-label-filter=""
+              data-on-change="BookRoutine.filterServicesFromList()"
+            >
+              <option value="">Todas as etiquetas</option>
+            </select>
+          </div>
+          <div class="kb-filter-actions">
+            <button type="button" class="botao-secundario" data-kb-action="mine">
+              Minhas demandas
+            </button>
+            <button type="button" class="botao-secundario" data-kb-action="clear">
+              Limpar filtros
+            </button>
+            <button type="button" class="botao-secundario" data-kb-action="reload">
+              Atualizar
+            </button>
+            <button type="button" class="botao-secundario" data-kb-action="export">
+              Exportar carregados
+            </button>
+            <button type="button" class="botao-secundario" data-kb-action="labels">
+              Gerenciar etiquetas
+            </button>
+          </div>
         </div>
+        <p id="avisoQuadroOS" class="kb-notice" role="status" aria-live="polite"></p>
         <p id="resumoListaOS" aria-live="polite"></p>
         <div id="listaOS"></div>
       </section>

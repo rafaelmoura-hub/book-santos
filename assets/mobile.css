@@ -1379,3 +1379,153 @@ body.login-page .account-recovery {
     min-height: 44px;
   }
 }
+
+/* ===== Quadro único no celular: abas com indicador que desliza, card em duas linhas, sem arrastar ===== */
+.kb-ind {
+  display: none;
+}
+@media (max-width: 760px) {
+  .kb-bar {
+    gap: 0 8px;
+  }
+  .kb-views {
+    flex: 1 1 100%;
+  }
+  body[data-screen='admin.js'] .kb-views button {
+    flex: 1;
+  }
+  .kb-search {
+    flex: 1 1 160px;
+    min-width: 0;
+  }
+  body[data-screen='admin.js'] .kb-search input {
+    width: 100%;
+    height: 44px;
+  }
+  body[data-screen='admin.js'] .kb-filter {
+    height: 44px;
+  }
+  body[data-screen='admin.js'] #listaOS .kb-tabs {
+    position: relative;
+  }
+  body[data-screen='admin.js'] #listaOS .kb-tabs button.on {
+    border-bottom-color: transparent;
+  }
+  #listaOS .kb-ind {
+    display: block;
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 25%;
+    height: 2px;
+    background: var(--texto);
+    will-change: transform;
+  }
+  #listaOS .kb-board > .kb-phase {
+    flex: 0 0 100%;
+    min-width: 0;
+  }
+  body[data-screen='admin.js'] #listaOS .kb-add {
+    display: none;
+  }
+  /* Como no protótipo: título numa linha, apartamento e prazo na outra; a urgência fica na faixa. */
+  body[data-screen='admin.js'] #listaOS .kb-card {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 10px;
+    row-gap: 3px;
+    padding: 11px 12px;
+  }
+  #listaOS .kb-card .kb-lbls {
+    display: none;
+  }
+  #listaOS .kb-card .kb-title {
+    flex: 1 1 100%;
+    font-size: 14.5px;
+    line-height: 1.3;
+  }
+  #listaOS .kb-card .kb-apt {
+    font-size: 12.5px;
+  }
+  #listaOS .kb-card .kb-foot {
+    gap: 0;
+    font-size: 12.5px;
+  }
+  #listaOS .kb-card .kb-foot > span:not(:first-child) {
+    display: none;
+  }
+  #listaOS .kb-card .kb-foot > span:first-child::before {
+    content: '·';
+    margin: 0 8px 0 -2px;
+    color: var(--n700);
+  }
+  #listaOS .kb-card .kb-foot .kb-ico {
+    display: none;
+  }
+  body[data-screen='admin.js'] #listaOS .kb-card .kb-move {
+    flex: 1 1 100%;
+    margin-top: 6px;
+  }
+  /* Lista e Agenda: cada linha vira um cartão com o nome do campo ao lado. */
+  .kb-table thead {
+    display: none;
+  }
+  .kb-table,
+  .kb-table tbody,
+  .kb-table tr,
+  .kb-table td,
+  .kb-table th {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .kb-table {
+    border: 0;
+    background: transparent;
+  }
+  .kb-table tbody tr:not(.kb-day) {
+    margin-bottom: 8px;
+    padding: 8px 12px;
+    background: var(--surface);
+    border: 1px solid var(--borda);
+    border-left: 4px solid var(--n500);
+    border-radius: var(--r);
+  }
+  .kb-table tbody tr[data-urgency='Urgente'] {
+    border-left-color: var(--red);
+  }
+  .kb-table tbody tr[data-urgency='Alta'] {
+    border-left-color: var(--orange);
+  }
+  .kb-table tbody tr:not(.kb-day) td:first-child {
+    border-left: 0;
+  }
+  .kb-table td {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 3px 0;
+    border: 0;
+    text-align: right;
+  }
+  .kb-table td::before {
+    content: attr(data-l);
+    flex: none;
+    color: var(--suave);
+    font-weight: 500;
+    text-align: left;
+  }
+  .kb-table td:first-child {
+    display: block;
+    font-size: 14px;
+    text-align: left;
+  }
+  .kb-table td:first-child::before {
+    display: none;
+  }
+  .kb-table .kb-day th {
+    padding: 8px 0 6px;
+    background: transparent;
+  }
+}

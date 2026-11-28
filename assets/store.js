@@ -176,7 +176,7 @@ window.BookStore = (() => {
     });
     document
       .querySelectorAll(
-        '#hotel,#osHotel,#feedbackHotel,#processHotel,#decisionHotel,select[id^="routine-"][id$="-hotel"],#onboardingExisting',
+        '#hotel,#osHotel,#feedbackHotel,#processHotel,#decisionHotel,#filtroCondominioOS,select[id^="routine-"][id$="-hotel"],#onboardingExisting',
       )
       .forEach((select) => {
         const value = select.value,

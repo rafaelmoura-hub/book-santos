@@ -192,8 +192,9 @@ window.BookRoutine = (() => {
     return node;
   }
   async function load(kind) {
-    if ((kind === 'services' && !BookWorkspace.can('os')) || (kind !== 'services' && !can(kind)))
-      return;
+    // O antigo quadro de serviços virou o quadro único da aba Cards (adm/cards.js).
+    if (kind === 'services') return window.carregarQuadroOS?.();
+    if (!can(kind)) return;
     const state = states.get(kind),
       generation = ++state.generation;
     status('routine-' + kind + '-summary', 'Carregando…');
@@ -709,7 +710,6 @@ window.BookRoutine = (() => {
   }
   async function activate(tab) {
     if (defs[tab] && tab !== 'desempenho') load(tab);
-    if (tab === 'os' && !el('routine-services').hidden) load('services');
     if (tab === 'avaliacoes' && !el('routine-desempenho').hidden) load('desempenho');
   }
   function init(profile) {
@@ -748,18 +748,6 @@ window.BookRoutine = (() => {
     team.ontoggle = () => {
       if (team.open) load('desempenho');
     };
-    const services = surface('services', el('visaoOS'));
-    services.hidden = true;
-    const toggle = button('Quadro e agenda dos cards', () => {
-      services.hidden = !services.hidden;
-      const show = services.hidden;
-      el('listaOS').hidden = !show;
-      el('resumoListaOS').hidden = !show;
-      el('visaoOS').querySelector('.filtros-card').hidden = !show;
-      toggle.textContent = show ? 'Quadro e agenda dos cards' : 'Voltar à lista de cards';
-      if (!show) load('services');
-    });
-    el('visaoOS').querySelector('.titulo-secao').after(toggle);
     const dialog = document.createElement('dialog');
     dialog.id = 'processDialog';
     dialog.className = 'collaboration-dialog routine-dialog';
@@ -928,9 +916,6 @@ window.BookRoutine = (() => {
       }
     };
     BookStore.setupAttachments();
-    window.addEventListener('book:data', () => {
-      if (!el('visaoOS').hidden && !el('routine-services').hidden) load('services');
-    });
     req('/api/users')
       .then((rows) => {
         people = rows.filter((p) => p.funcao === 'adm');
@@ -942,39 +927,12 @@ window.BookRoutine = (() => {
       })
       .catch(() => {});
   }
+  // Atalhos antigos (painel de decisão, condomínios e filtros da aba) abrem o quadro único.
   function openServices(query = {}, view = 'list') {
-    if (!BookWorkspace.can('os')) return;
-    for (const key of ['search', 'phase', 'hotel', 'assignee', 'period', 'label', 'urgency']) {
-      const input = el('routine-services-' + key),
-        value = query[key] || (key === 'period' ? 'all' : '');
-      if (key === 'assignee' && value && ![...input.options].some((o) => o.value === value))
-        input.append(new Option('Responsável selecionado', value));
-      input.value = value;
-    }
-    const state = states.get('services');
-    state.offset = 0;
-    state.view = view;
-    el('routine-services').hidden = false;
-    el('listaOS').hidden = true;
-    el('resumoListaOS').hidden = true;
-    el('visaoOS').querySelector('.filtros-card').hidden = true;
-    el('visaoOS').querySelector('.titulo-secao').nextElementSibling.textContent =
-      'Voltar à lista de cards';
-    mostrarAba('os');
+    window.abrirQuadroOS?.(query, view);
   }
   function filterServicesFromList() {
-    openServices({
-      search: el('filtroApartamento').value.trim(),
-      phase:
-        {
-          Aberta: 'Novo',
-          'Em andamento': 'Em andamento',
-          Recusada: 'Recusa proprietário',
-          Finalizada: 'Resolvido',
-        }[el('filtroStatusOS').value] || '',
-      label: el('filtroEtiquetaOS')?.value || '',
-      urgency: el('filtroUrgenciaOS').value,
-    });
+    window.filtrarQuadroOS?.();
   }
   return { filterServicesFromList, init, activate, openFlow, orderOpened, load, openServices };
 })();

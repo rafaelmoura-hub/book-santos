@@ -88,6 +88,7 @@ window.BookIcons = (() => {
       'M13.5 3.5V8.5h5M8.5 13h7M8.5 16.5h5',
     ],
     plus: ['M12 5v14M5 12h14'],
+    filter: ['M4 6.5h16M7 12h10M10 17.5h4'],
     cal: [
       ['rect', { x: '3.5', y: '5', width: '17', height: '15.5', rx: '2.5' }],
       'M3.5 10h17M8 3v4M16 3v4',

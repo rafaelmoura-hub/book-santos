@@ -51,7 +51,8 @@ async function main() {
   // A conversa do chamado tem id próprio (uuid), como book_support_tickets.
   const ticketUuid = (id) => '00000000-0000-4000-8000-' + String(id).padStart(12, '0').slice(-12);
   let notificationState = { chat: { count: 0 }, support: { count: 0 } },
-    dueReminderQueue = [];
+    dueReminderQueue = [],
+    refuseCardCommit = null;
   const identity = (token) =>
     token === 'client-token' ? client : token === 'limited-token' ? users[1] : master;
   records.set('chamados/101', {
@@ -173,9 +174,37 @@ async function main() {
             phase: flowMetas.get('ordensServico:' + r.id)?.phase,
           }),
         }));
+      // Mesmos filtros do book_service_page: busca no título e no apartamento, condomínio,
+      // responsável e prazo (vencidos não contam os finalizados e recusados).
+      const today = new Date().toISOString().slice(0, 10),
+        search = String(filters.search || '').toLowerCase(),
+        assignee = users.find((u) => u.id === filters.assignee)?.login,
+        monday = new Date(today + 'T12:00:00Z');
+      monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
+      const weekStart = monday.toISOString().slice(0, 10),
+        weekEnd = new Date(monday.getTime() + 7 * 86400000).toISOString().slice(0, 10);
       rows = rows.filter(
         (r) =>
           (!filters.phase || r.phase === filters.phase) &&
+          (!search ||
+            String(r.data.titulo || '')
+              .toLowerCase()
+              .includes(search) ||
+            String(r.data.apartamento || '')
+              .toLowerCase()
+              .includes(search)) &&
+          (!filters.hotel || r.data.hotel === filters.hotel) &&
+          (!filters.assignee || r.data.responsavelLogin === assignee) &&
+          (!filters.period ||
+            filters.period === 'all' ||
+            (filters.period === 'late' &&
+              r.data.vencimento &&
+              r.data.vencimento < today &&
+              !['Resolvido', 'Recusa proprietário'].includes(r.phase)) ||
+            (filters.period === 'today' && r.data.vencimento === today) ||
+            (filters.period === 'week' &&
+              r.data.vencimento >= weekStart &&
+              r.data.vencimento < weekEnd)) &&
           (!filters.label || cardLabelRows.get(r.id)?.labelIds.includes(filters.label)) &&
           (!filters.urgency ||
             (filters.urgency === 'unknown'
@@ -183,6 +212,7 @@ async function main() {
                 !['Normal', 'Alta', 'Urgente'].includes(r.data.prioridade)
               : !r.data.importacao?.parcial && r.data.prioridade === filters.urgency)),
       );
+      rows.sort((a, b) => String(b.id).localeCompare(String(a.id)));
       const counts = {};
       rows.forEach((r) => (counts[r.phase] = (counts[r.phase] || 0) + 1));
       return { rows: rows.slice(offset, offset + 50), total: rows.length, counts };
@@ -801,6 +831,11 @@ async function main() {
       };
     },
     async commit(token, changes) {
+      // Simula o banco recusando a troca de fase (ex.: regra de finalização ou de aprovação).
+      if (refuseCardCommit && changes.some((change) => change.id === refuseCardCommit)) {
+        refuseCardCommit = null;
+        throw Object.assign(new Error('Recusado pelo servidor no teste'), { status: 422 });
+      }
       for (const change of changes) {
         const key = change.collection + '/' + change.id,
           old = records.get(key);
@@ -1399,11 +1434,13 @@ async function main() {
     await evaluate(
       "[...document.querySelectorAll('#decisionContent button')].find(b=>b.textContent==='Ver serviços vencidos').click()",
     );
+    // O atalho do painel abre o quadro único da aba Cards já filtrado (não existe mais o segundo quadro).
     await wait(
-      "!document.getElementById('visaoOS').hidden && !document.getElementById('routine-services').hidden && document.getElementById('routine-services-period').value==='late' && document.getElementById('routine-services-hotel').value==='Be Urban'",
+      "!document.getElementById('visaoOS').hidden && document.getElementById('filtroPrazoOS').value==='late' && document.getElementById('filtroCondominioOS').value==='Be Urban' && !document.getElementById('filtrosOS').hidden && !quadroOS.carregando && quadroOS.carregado",
     );
-    await evaluate(
-      "BookRoutine.openServices({},'board');document.querySelector('#visaoOS > .botao-secundario').click()",
+    await evaluate("BookRoutine.openServices({},'board')");
+    await wait(
+      "document.getElementById('filtroPrazoOS').value==='all' && !quadroOS.carregando && quadroOS.carregado",
     );
     // Add records after the initial list loaded: status must query the server, not cached rows.
     for (const [id, status] of [
@@ -1423,24 +1460,18 @@ async function main() {
           prioridade: 'Normal',
         },
       });
-    for (const [status, phase] of [
-      ['Finalizada', 'Resolvido'],
-      ['Recusada', 'Recusa proprietário'],
-      ['Aberta', 'Novo'],
-      ['Em andamento', 'Em andamento'],
-      ['', ''],
-    ]) {
+    // O status filtra no servidor: só a coluna escolhida é buscada e as outras ficam marcadas.
+    for (const status of ['Finalizada', 'Recusada', 'Aberta', 'Em andamento', '']) {
       await evaluate(
         `document.getElementById('filtroStatusOS').value=${JSON.stringify(status)};document.getElementById('filtroStatusOS').dispatchEvent(new Event('change',{bubbles:true}))`,
       );
       await wait(
-        `!document.getElementById('routine-services').hidden && document.getElementById('routine-services-phase').value===${JSON.stringify(phase)} && !document.getElementById('routine-services-summary').textContent.startsWith('Carregando')`,
+        `!quadroOS.carregando && [...document.querySelectorAll('#listaOS .kb-phase')].every(c=>(c.querySelector('.kb-empty')?.textContent==='Fora do filtro de status.')===(${JSON.stringify(status)}!=='' && c.dataset.fase!==${JSON.stringify(status)}))`,
       );
       if (['Finalizada', 'Recusada'].includes(status))
         await wait(
-          `document.getElementById('routine-services-area').textContent.includes(${JSON.stringify('Filtro remoto ' + status)})`,
+          `document.querySelector('#listaOS .kb-phase[data-fase=${JSON.stringify(status)}]').textContent.includes(${JSON.stringify('Filtro remoto ' + status)})`,
         );
-      await evaluate("document.querySelector('#visaoOS > .botao-secundario').click()");
     }
     records.delete('ordensServico/903001');
     records.delete('ordensServico/903002');
@@ -1629,9 +1660,11 @@ async function main() {
     if (processRows.size !== 2) throw Error('Novos processos não foram persistidos');
     await evaluate("mostrarAba('os');BookRoutine.openServices({})");
     await wait(
-      "!document.getElementById('routine-services-summary').textContent.startsWith('Carregando') && document.getElementById('routine-services-area').textContent.includes('Feedback do hóspede')",
+      "!quadroOS.carregando && document.getElementById('listaOS').textContent.includes('Feedback do hóspede')",
     );
-    await evaluate("document.querySelector('#routine-services-area .routine-card button').click()");
+    await evaluate(
+      "[...document.querySelectorAll('#listaOS [data-kb-open]')].find(b=>b.textContent==='Feedback do hóspede').click()",
+    );
     const originalEditTitle = await evaluate(
       "document.querySelector('#osDetalhes h2').textContent",
     );
@@ -1663,28 +1696,29 @@ async function main() {
     await wait(
       "!document.getElementById('labelsDialog').open && document.querySelector('#osDetalhes .label-chip')?.textContent==='Retorno proprietario'",
     );
+    // Etiqueta e urgência filtram no servidor, no mesmo quadro.
     await evaluate(
-      "document.getElementById('osDetalhesModal').style.display='none';const select=document.getElementById('routine-services-label');select.value=select.options[1].value;select.dispatchEvent(new Event('change',{bubbles:true}))",
+      "document.getElementById('osDetalhesModal').style.display='none';const select=document.getElementById('filtroEtiquetaOS');select.value=select.options[1].value;select.dispatchEvent(new Event('change',{bubbles:true}))",
     );
     await wait(
-      "document.querySelectorAll('#routine-services-area .routine-card').length===1 && document.querySelector('#routine-services-area .label-chip')?.textContent==='Retorno proprietario'",
+      "!quadroOS.carregando && document.querySelectorAll('#listaOS [data-kb-open]').length===1 && document.querySelector('#listaOS .label-chip')?.textContent==='Retorno proprietario' && document.querySelector('#filtrosOSBotao .kb-badge')?.textContent==='1'",
     );
     await evaluate(
-      "(() => {const select=document.getElementById('routine-services-urgency');select.value='invalid';select.value='unknown';select.dispatchEvent(new Event('change',{bubbles:true}));})()",
+      "(() => {const select=document.getElementById('filtroUrgenciaOS');select.value='invalid';select.value='unknown';select.dispatchEvent(new Event('change',{bubbles:true}));})()",
     );
     await wait(
-      "document.getElementById('routine-services-summary').textContent==='Nenhum registro encontrado.'",
+      "!quadroOS.carregando && document.getElementById('resumoListaOS').textContent==='Nenhum card encontrado com esses filtros.' && !document.querySelector('#listaOS [data-kb-open]')",
     );
     await evaluate(
-      "(() => {const select=document.getElementById('routine-services-urgency');select.value='';select.dispatchEvent(new Event('change',{bubbles:true}));})()",
+      "(() => {const select=document.getElementById('filtroUrgenciaOS');select.value='';select.dispatchEvent(new Event('change',{bubbles:true}));})()",
     );
-    await wait("document.querySelectorAll('#routine-services-area .routine-card').length===1");
+    await wait(
+      "!quadroOS.carregando && document.querySelectorAll('#listaOS [data-kb-open]').length===1",
+    );
     await evaluate(
-      "(() => {const select=document.getElementById('routine-services-label');select.value='';select.dispatchEvent(new Event('change',{bubbles:true}));})()",
+      "(() => {const select=document.getElementById('filtroEtiquetaOS');select.value='';select.dispatchEvent(new Event('change',{bubbles:true}));})()",
     );
-    await evaluate(
-      "BookRoutine.openServices({},'board');document.querySelector('#visaoOS .titulo-secao').nextElementSibling.click()",
-    );
+    await evaluate("BookRoutine.openServices({},'board')");
     const damage = [...processRows.values()].find((r) => r.kind === 'danos');
     await evaluate(`BookRoutine.openFlow('process',${JSON.stringify(damage.id)})`);
     await wait("document.getElementById('flowDialog').open");
@@ -1708,18 +1742,18 @@ async function main() {
       "document.getElementById('flowHistory').textContent.includes('Comentário da rotina')",
     );
     await evaluate(
-      "if(document.querySelector('#flowHistory img'))throw Error('Comentário de rotina executou HTML');document.getElementById('flowClose').click();mostrarAba('os');document.querySelector('#visaoOS > .botao-secundario').click()",
+      "if(document.querySelector('#flowHistory img'))throw Error('Comentário de rotina executou HTML');document.getElementById('flowClose').click();mostrarAba('os')",
     );
     await wait(
-      "!document.getElementById('routine-services').hidden && document.getElementById('routine-services-area').textContent.includes('Feedback do hóspede')",
+      "!quadroOS.carregando && document.getElementById('listaOS').textContent.includes('Feedback do hóspede')",
     );
     await evaluate(
-      "const columns=[...document.querySelectorAll('#routine-services-area .routine-column > h3')].map(h=>h.textContent.split(' · ')[0]);if(JSON.stringify(columns)!==JSON.stringify(['Novo','Andamento','Recusado','Finalizado']))throw Error('Colunas incorretas: '+columns)",
+      "const columns=[...document.querySelectorAll('#listaOS .kb-ph h3')].map(h=>h.textContent);if(JSON.stringify(columns)!==JSON.stringify(['Novo','Andamento','Recusado','Finalizado']))throw Error('Colunas incorretas: '+columns)",
     );
     await capture('servicos-quadro-desktop');
     const linkedService = feedbackRow.service_id;
     await evaluate(
-      "[...document.querySelectorAll('#routine-services-area .routine-card')].find(c=>c.textContent.includes('Feedback do hóspede')).querySelector('button').click()",
+      "[...document.querySelectorAll('#listaOS .kb-card')].find(c=>c.textContent.includes('Feedback do hóspede')).querySelector('.kb-open').click()",
     );
     await wait(
       "document.getElementById('osDetalhesModal').style.display==='block' && document.getElementById('osDetalhes').textContent.includes('Feedback do hóspede')",
@@ -1732,13 +1766,13 @@ async function main() {
       `(async()=>{abrirOS(${JSON.stringify(linkedService)});const old=window.prompt;window.prompt=()=> 'Serviço recusado pelo responsável';try{await alterarStatusOS(${JSON.stringify(linkedService)},'Recusada');}finally{window.prompt=old;}document.getElementById('osDetalhesModal').style.display='none';})()`,
     );
     await wait(
-      "[...document.querySelectorAll('#routine-services-area .routine-column')].some(c=>c.querySelector('h3').textContent.startsWith('Recusado')&&c.textContent.includes('Feedback do hóspede'))",
+      "!quadroOS.carregando && document.querySelector('#listaOS .kb-phase[data-fase=\"Recusada\"]').textContent.includes('Feedback do hóspede')",
     );
     await evaluate(
       `(async()=>{await alterarStatusOS(${JSON.stringify(linkedService)},'Em andamento');document.querySelector('#visaoOS .titulo-secao .acao-principal').click();if(document.getElementById('osModal').style.display!=='block'||document.querySelectorAll('#formOS').length!==1)throw Error('Criar pela agenda não reutilizou o formulário');document.getElementById('osModal').style.display='none';})()`,
     );
     await wait(
-      "[...document.querySelectorAll('#routine-services-area .routine-column')].some(c=>c.querySelector('h3').textContent.startsWith('Andamento')&&c.textContent.includes('Feedback do hóspede'))",
+      "!quadroOS.carregando && document.querySelector('#listaOS .kb-phase[data-fase=\"Em andamento\"]').textContent.includes('Feedback do hóspede')",
     );
     const catalogCheck = await evaluate(`(() => {
       mostrarAba('os');abrirFormularioOS();
@@ -1913,6 +1947,7 @@ async function main() {
     );
     await evaluate('BookFinance.load()');
     await evaluate("mostrarAba('os')");
+    await wait('!quadroOS.carregando && quadroOS.carregado');
     await capture('cards-finalizados');
     await evaluate('abrirOS(window.testOrderId)');
     await wait("!!document.querySelector('#cardActivity form textarea')");
@@ -1931,11 +1966,11 @@ async function main() {
     await capture('card-comentarios');
     // Etapa 3: quadro por fase e card aberto em janela central. Confere pelo teclado, em janela
     // baixa de notebook (onde o teste antigo de 1440x1000 não via nada) e nas larguras de celular.
-    const servicesWereOpen = await evaluate(
-      "(()=>{const open=!document.getElementById('routine-services').hidden;document.getElementById('osDetalhesModal').style.display='none';if(open)document.querySelector('#visaoOS > .botao-secundario').click();mostrarAba('os');return open;})()",
+    await evaluate(
+      "document.getElementById('osDetalhesModal').style.display='none';mostrarAba('os')",
     );
     await wait(
-      "document.querySelectorAll('#listaOS .kb-phase').length===4 && [...document.querySelectorAll('#listaOS .kb-open')].some(b=>b.textContent==='Card de teste')",
+      "!quadroOS.carregando && document.querySelectorAll('#listaOS .kb-phase').length===4 && [...document.querySelectorAll('#listaOS .kb-open')].some(b=>b.textContent==='Card de teste')",
     );
     await evaluate(`(() => {
       const names=[...document.querySelectorAll('#listaOS .kb-ph h3')].map(h=>h.textContent);
@@ -1952,6 +1987,220 @@ async function main() {
       if(document.documentElement.scrollWidth>innerWidth+1)throw Error('Quadro com rolagem lateral');
     })()`);
     await capture('quadro-cards');
+    // Quadro único: sem o segundo quadro, busca no servidor, Lista/Agenda e arrastar entre fases
+    // com as mesmas regras do seletor de status (motivo, fluxo de finalizar, reabertura e recusa).
+    const cardIn = (id, status) =>
+      `!arrastoOS && !quadroOS.carregando && !quadroOS.otimista && !!document.querySelector('#listaOS .kb-phase[data-fase="${status}"] .kb-card[data-id="${id}"]')`;
+    const dragCard = async (id, status, release = true) => {
+      const from = await evaluate(
+        `(()=>{const c=document.querySelector('#listaOS .kb-card[data-id="${id}"]');c.scrollIntoView({block:'center'});const r=c.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+18};})()`,
+      );
+      const to = await evaluate(
+        `(()=>{const r=document.querySelector('#listaOS .kb-phase[data-fase="${status}"]').getBoundingClientRect();return {x:r.left+r.width/2,y:Math.min(r.top+70,innerHeight-80)};})()`,
+      );
+      await send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...from });
+      await send('Input.dispatchMouseEvent', {
+        type: 'mousePressed',
+        ...from,
+        button: 'left',
+        buttons: 1,
+        clickCount: 1,
+      });
+      for (let i = 1; i <= 10; i++) {
+        await send('Input.dispatchMouseEvent', {
+          type: 'mouseMoved',
+          x: from.x + ((to.x - from.x) * i) / 10,
+          y: from.y + ((to.y - from.y) * i) / 10,
+          button: 'left',
+          buttons: 1,
+        });
+        await delay(16);
+      }
+      if (release)
+        await send('Input.dispatchMouseEvent', {
+          type: 'mouseReleased',
+          ...to,
+          button: 'left',
+          buttons: 0,
+          clickCount: 1,
+        });
+      return to;
+    };
+    // A troca de tema da foto tem transições quando o movimento está liberado; a foto sai sem elas.
+    const captureStill = async (name) => {
+      await send('Emulation.setEmulatedMedia', {
+        features: [{ name: 'prefers-reduced-motion', value: 'reduce' }],
+      });
+      await capture(name);
+      await send('Emulation.setEmulatedMedia', {
+        features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }],
+      });
+    };
+    const quadroUnicoEArrastar = async () => {
+      await evaluate(
+        "(()=>{mostrarAba('os');if(document.getElementById('routine-services')||[...document.querySelectorAll('#visaoOS button')].some(b=>/Quadro e agenda|Voltar à lista/.test(b.textContent)))throw Error('O segundo quadro ainda existe');if(document.querySelectorAll('#visaoOS .kb-board').length!==1)throw Error('Deve haver um quadro só');})()",
+      );
+      // Cards criados direto no servidor: só aparecem se a busca for mesmo ao servidor.
+      for (const [id, titulo, status] of [
+        ['903101', 'Arrastar teste', 'Aberta'],
+        ['903102', 'Arrastar finalizado', 'Finalizada'],
+      ])
+        records.set('ordensServico/' + id, {
+          id,
+          version: 1,
+          owner_id: master.id,
+          data: {
+            id,
+            hotel: 'Be Urban',
+            apartamento: '214',
+            titulo,
+            descricao: 'Card do teste de arrastar',
+            status,
+            prioridade: 'Alta',
+            vencimento: '2099-01-01',
+            ...(status === 'Finalizada'
+              ? { fechamento: { data: '2026-11-01', custoTotal: 1 } }
+              : {}),
+          },
+        });
+      await evaluate(
+        "document.getElementById('filtroApartamento').value='Arrastar';BookRoutine.filterServicesFromList()",
+      );
+      await wait(
+        '!quadroOS.carregando && document.querySelectorAll(\'#listaOS .kb-card\').length===2 && !!document.querySelector(\'#listaOS .kb-phase[data-fase="Aberta"] .kb-card[data-id="903101"]\') && !!document.querySelector(\'#listaOS .kb-phase[data-fase="Finalizada"] .kb-card[data-id="903102"]\')',
+      );
+      await evaluate(
+        "if(!document.querySelector('#listaOS .kb-phase[data-fase=\"Aberta\"] > .kb-add'))throw Error('Criar card no topo da primeira coluna');if(document.documentElement.scrollWidth>innerWidth+1)throw Error('Rolagem lateral no quadro')",
+      );
+      // Notebook com janela baixa: as quatro fases cabem sem rolagem lateral e sem texto cortado.
+      for (const [width, height] of [
+        [1366, 657],
+        [1280, 560],
+      ]) {
+        await send('Emulation.setDeviceMetricsOverride', {
+          width,
+          height,
+          deviceScaleFactor: 1,
+          mobile: false,
+        });
+        await evaluate(
+          `(()=>{if(document.documentElement.scrollWidth>innerWidth+1)throw Error('Rolagem lateral no quadro em ${width}x${height}');for(const c of document.querySelectorAll('#listaOS .kb-phase')){const r=c.getBoundingClientRect();if(r.left<0||r.right>innerWidth+1)throw Error('Fase fora da tela em ${width}x${height}: '+c.dataset.fase);}for(const n of document.querySelectorAll('#visaoOS .kb-bar button,#listaOS .kb-ph h3,#listaOS .kb-add'))if(n.scrollWidth>n.clientWidth+1)throw Error('Texto cortado em ${width}x${height}: '+n.textContent.trim());})()`,
+        );
+        await capture('quadro-' + width + 'x' + height);
+      }
+      await send('Emulation.setDeviceMetricsOverride', {
+        width: 1440,
+        height: 1000,
+        deviceScaleFactor: 1,
+        mobile: false,
+      });
+      // Agenda: mesma busca, em ordem de prazo e agrupada por dia.
+      await evaluate('document.querySelector(\'#visaoOS [data-kb-view="agenda"]\').click()');
+      await wait(
+        "!quadroOS.carregando && document.querySelectorAll('#listaOS .kb-table tbody tr[data-id]').length===2 && document.querySelector('#listaOS .kb-day')?.textContent.startsWith('01/01/2099')",
+      );
+      await capture('quadro-agenda');
+      await send('Emulation.setDeviceMetricsOverride', {
+        width: 320,
+        height: 800,
+        deviceScaleFactor: 1,
+        mobile: true,
+      });
+      await evaluate(
+        "if(document.documentElement.scrollWidth>innerWidth+1)throw Error('Rolagem lateral na agenda em 320px')",
+      );
+      await capture('quadro-agenda-mobile-320');
+      await send('Emulation.setDeviceMetricsOverride', {
+        width: 1440,
+        height: 1000,
+        deviceScaleFactor: 1,
+        mobile: false,
+      });
+
+      await evaluate('document.querySelector(\'#visaoOS [data-kb-view="board"]\').click()');
+      await wait(cardIn('903101', 'Aberta'));
+      await send('Emulation.setEmulatedMedia', {
+        features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }],
+      });
+      // Novo para Andamento: muda a fase no servidor.
+      await dragCard('903101', 'Em andamento');
+      await wait(cardIn('903101', 'Em andamento'));
+      if (records.get('ordensServico/903101').data.status !== 'Em andamento')
+        throw Error('Arrastar para Andamento não gravou');
+      await captureStill('arrastar-andamento');
+      // Para Finalizado: abre o mesmo fluxo de finalizar; cancelar devolve o card.
+      await dragCard('903101', 'Finalizada');
+      await wait(
+        "document.getElementById('fechamentoModal').style.display==='block' && document.getElementById('fechamentoIdOS').value==='903101' && !arrastoOS",
+      );
+      await captureStill('arrastar-finalizar');
+      await evaluate("document.querySelector('#fechamentoModal .fechar').click()");
+      await wait(cardIn('903101', 'Em andamento'));
+      if (records.get('ordensServico/903101').data.status !== 'Em andamento')
+        throw Error('Cancelar o fechamento mudou o card');
+      // Para Recusado: pede o motivo; cancelar devolve, informar grava.
+      await evaluate(
+        "window.__promptOriginal=window.prompt;window.__promptMsg='';window.prompt=(m)=>{window.__promptMsg=m;return null;}",
+      );
+      await dragCard('903101', 'Recusada');
+      await wait("window.__promptMsg.startsWith('Motivo da recusa')");
+      await wait(cardIn('903101', 'Em andamento'));
+      await evaluate(
+        "window.prompt=(m)=>{window.__promptMsg=m;return 'Proprietário recusou no teste';}",
+      );
+      await dragCard('903101', 'Recusada');
+      await wait(cardIn('903101', 'Recusada'));
+      await evaluate('window.prompt=window.__promptOriginal');
+      const refused = records.get('ordensServico/903101').data;
+      if (refused.status !== 'Recusada' || refused.motivoRecusa !== 'Proprietário recusou no teste')
+        throw Error('Arrastar para Recusado não gravou o motivo');
+      // Servidor recusou: o card volta e o erro aparece.
+      refuseCardCommit = '903101';
+      const before = dialogs.length;
+      await dragCard('903101', 'Aberta');
+      await wait(cardIn('903101', 'Recusada'));
+      if (!dialogs.slice(before).some((m) => m.includes('Recusado pelo servidor no teste')))
+        throw Error('Erro do servidor não apareceu');
+      dialogs.splice(before);
+      if (records.get('ordensServico/903101').data.status !== 'Recusada')
+        throw Error('Card recusado pelo servidor mudou de fase');
+      // Finalizado só sai para Andamento (reabertura): as outras colunas ficam indisponíveis.
+      await dragCard('903102', 'Aberta', false);
+      await wait(
+        "!!arrastoOS && document.querySelector('#listaOS .kb-phase[data-fase=\"Aberta\"]').classList.contains('kb-off') && document.querySelector('#listaOS .kb-phase[data-fase=\"Recusada\"]').classList.contains('kb-off') && !document.querySelector('#listaOS .kb-phase[data-fase=\"Em andamento\"]').classList.contains('kb-off') && document.querySelector('#listaOS .kb-phase[data-fase=\"Aberta\"] .kb-deny')?.textContent.includes('Reabra o card como Andamento') && document.getElementById('avisoQuadroOS').textContent.includes('Reabra')",
+      );
+      await captureStill('arrastar-bloqueado');
+      await send('Input.dispatchMouseEvent', {
+        type: 'mouseReleased',
+        x: 10,
+        y: 10,
+        button: 'left',
+        buttons: 0,
+        clickCount: 1,
+      });
+      await wait(cardIn('903102', 'Finalizada'));
+      if (records.get('ordensServico/903102').data.status !== 'Finalizada')
+        throw Error('Coluna indisponível aceitou o card');
+      // Sair de Finalizado para Andamento segue a reabertura (pede o motivo).
+      await evaluate(
+        "window.__promptOriginal=window.prompt;window.__promptMsg='';window.prompt=(m)=>{window.__promptMsg=m;return null;}",
+      );
+      await dragCard('903102', 'Em andamento');
+      await wait("window.__promptMsg.startsWith('Motivo da reabertura')");
+      await wait(cardIn('903102', 'Finalizada'));
+      await evaluate('window.prompt=window.__promptOriginal');
+      await send('Emulation.setEmulatedMedia', {
+        features: [{ name: 'prefers-reduced-motion', value: 'reduce' }],
+      });
+      records.delete('ordensServico/903101');
+      records.delete('ordensServico/903102');
+      await evaluate(
+        "document.getElementById('filtroApartamento').value='';BookRoutine.filterServicesFromList()",
+      );
+      await wait(
+        '!quadroOS.carregando && !document.querySelector(\'#listaOS .kb-card[data-id^="9031"]\')',
+      );
+    };
     const openCardByKeyboard = async () => {
       await evaluate(
         "(()=>{const b=[...document.querySelectorAll('#listaOS .kb-open')].find(b=>b.textContent==='Card de teste');window.__cardFocusId=b.dataset.focusId;b.focus();})()",
@@ -2095,10 +2344,7 @@ async function main() {
       deviceScaleFactor: 1,
       mobile: false,
     });
-    if (servicesWereOpen)
-      await evaluate(
-        "mostrarAba('os');document.querySelector('#visaoOS > .botao-secundario').click()",
-      );
+    await quadroUnicoEArrastar();
     await evaluate('abrirOS(window.testOrderId)');
     await wait("!!document.querySelector('#cardActivity form textarea')");
     await evaluate(
@@ -2709,6 +2955,8 @@ async function main() {
         backupAndVerification: true,
         responsiveWidths: [320, 360, 390, 430, 1440],
         cardBoardByPhase: true,
+        singleCardBoard: true,
+        dragBetweenPhases: true,
         cardWindowLowLaptop: ['1366x657', '1280x560'],
         cardWindowKeyboard: true,
         chatNoPageScroll: ['1440x1000', '1366x657', '1280x560', 320, 360, 390, 430],
