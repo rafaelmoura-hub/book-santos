@@ -199,7 +199,8 @@ before(async () => {
   `);
   const dir = path.join(__dirname, '..', 'supabase', 'migrations');
   const files = readdirSync(dir)
-    .filter((f) => f.endsWith('.sql') && f < '202611280030')
+    // Até a 29, mais a 37 (opções e card da quebra), que só depende da 29.
+    .filter((f) => f.endsWith('.sql') && (f < '202611280030' || f.startsWith('202611280037')))
     .sort();
   // Mesma ordem do teste principal: a 22 (MFA) entra depois da 24.
   const mfa = files.splice(
@@ -229,6 +230,18 @@ test('banco aceita cada opção de "Quem informou" que a tela oferece', async ()
   );
 });
 
+test('banco aceita cada situação da cobrança que a tela oferece, inclusive Pago e Pago pelo AirCover', async () => {
+  await actor(master);
+  const cobranca = definitions.danos.fields.find((f) => f.key === 'cobranca');
+  assert.ok(cobranca.options.includes('Pago') && cobranca.options.includes('Pago pelo AirCover'));
+  for (const option of cobranca.options)
+    await save(randomUUID(), 'Comunicação', baseDocument({ cobranca: option }));
+  await assert.rejects(
+    save(randomUUID(), 'Comunicação', baseDocument({ cobranca: 'Inventada' })),
+    (e) => e.code === '22023',
+  );
+});
+
 test('quebra paga em reposição gera card de serviço vinculado com dados e fotos da quebra', async () => {
   await db.exec('reset role');
   const file = `${master}/Unlimited/${randomUUID()}`;
@@ -243,7 +256,7 @@ test('quebra paga em reposição gera card de serviço vinculado com dados e fot
     canal: 'Airbnb',
     codigo: 'RES-01',
     cobrar: 'Sim',
-    cobranca: 'Assumido pelo hóspede',
+    cobranca: 'Pago',
     valor: '150.00',
   });
   await save(paid, 'Comunicação', document);
@@ -260,13 +273,21 @@ test('quebra paga em reposição gera card de serviço vinculado com dados e fot
   assert.equal(card.hotel, 'Unlimited');
   assert.equal(card.data.apartamento, '618');
   assert.equal(card.data.titulo, 'Taça quebrada');
-  assert.equal(card.data.descricao, 'Hóspede quebrou uma taça');
+  // Decisão V5A: a descrição começa com item, quantidade e valor do dano.
+  assert.equal(
+    card.data.descricao,
+    'Item: ' +
+      document.item +
+      ' · Quantidade: ' +
+      document.quantidade +
+      ' · Valor do dano: R$ 150,00\nHóspede quebrou uma taça',
+  );
   assert.equal(card.data.origem, 'danos');
   assert.equal(card.data.processId, paid);
   assert.equal(card.data.status, 'Aberta');
   assert.equal(card.data.prioridade, 'Normal');
   assert.deepEqual(card.data.anexos, document.anexos);
-  // Hoje o card NÃO leva item, quantidade, valor nem situação da cobrança.
+  // Os campos da quebra não viram campos do card: ficam só no texto da descrição.
   for (const key of ['item', 'quantidade', 'valor', 'cobrar', 'cobranca', 'hospede', 'codigo'])
     assert.equal(card.data[key], undefined, key);
   const process = (
