@@ -78,7 +78,9 @@ function auditVisualState() {
     }
     if (e.tagName === 'IMG' && e.complete && (!e.naturalWidth || !e.naturalHeight))
       images.push(e.getAttribute('src'));
-    if (!label || control || e.matches('.theme-label,.skip-link,option,script,style')) continue;
+    // .kb-sr: texto só para leitor de tela, escondido de propósito (não é texto cortado).
+    if (!label || control || e.matches('.theme-label,.skip-link,.kb-sr,option,script,style'))
+      continue;
     if (
       ['hidden', 'clip'].includes(style.overflowX) &&
       e.clientWidth > 0 &&

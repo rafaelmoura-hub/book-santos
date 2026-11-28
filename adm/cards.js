@@ -83,6 +83,87 @@ async function salvarOS(event) {
     })
     .catch(() => alert('Não foi possível ler um dos anexos selecionados.'));
 }
+/* Quadro dos cards (etapa 3 do visual): uma coluna por fase, na mesma ordem do status. */
+const FASES_OS = [
+  ['Aberta', 'Novo'],
+  ['Em andamento', 'Andamento'],
+  ['Recusada', 'Recusado'],
+  ['Finalizada', 'Finalizado'],
+];
+let faseQuadroOS = 0;
+function iconeOS(nome) {
+  return window.BookIcons ? BookIcons.svg(nome, 'book-icon kb-ico').outerHTML : '';
+}
+function nomeResponsavelOS(login) {
+  return usuariosQueFinalizam().find((usuario) => usuario.login === login)?.nome || login || '';
+}
+function iniciaisOS(nome) {
+  const partes = String(nome || '')
+    .split('@')[0]
+    .split(/[\s._-]+/)
+    .filter(Boolean);
+  if (!partes.length) return '?';
+  return (partes[0][0] + (partes.length > 1 ? partes.at(-1)[0] : '')).toUpperCase();
+}
+function urgenciaOS(o) {
+  if (o.importacao?.parcial && !o.prioridadeDefinidaPeloAdmin) return '';
+  return ['Normal', 'Alta', 'Urgente'].includes(o.prioridade) ? o.prioridade : '';
+}
+function cartaoOS(o) {
+  const id = Number(o.id),
+    status = o.status || 'Aberta',
+    titulo = o.titulo || 'Card sem título',
+    prazo = BookProcesses.deadlineState(o, BookPeriods.today()),
+    urgencia = urgenciaOS(o),
+    responsavel = nomeResponsavelOS(o.responsavelLogin),
+    anexos = Array.isArray(o.anexos) ? o.anexos.length : 0;
+  const textoUrgencia = urgencia ? BookProcesses.urgencyLabel(urgencia) : 'Não informada';
+  const textoPrazo = o.vencimento
+    ? formatarData(o.vencimento) +
+      (prazo === 'late' ? ' · Vencida' : prazo === 'today' ? ' · Hoje' : '')
+    : 'Sem prazo';
+  return `<article class="card-os kb-card${status === 'Finalizada' ? ' kb-done' : ''}" data-urgency="${urgencia || 'none'}" data-status="${escapar(status)}"><div class="kb-lbls"><span class="kb-urg"><span class="kb-sr">Urgência </span>${escapar(textoUrgencia)}</span><div class="label-chips" data-label-card="${escapar(o.id)}"></div></div><h3 class="kb-title"><button type="button" class="kb-open" data-on-click="abrirOS(${id})" data-focus-id="os-${escapar(o.id)}" aria-label="${escapar(`Abrir card #${o.id}: ${titulo}`)}">${escapar(titulo)}</button></h3><p class="kb-apt">${escapar(o.hotel)} · Apto ${escapar(o.apartamento)}</p><div class="kb-foot"><span class="kb-due${prazo === 'late' ? ' kb-late' : ''}">${iconeOS('cal')}<span class="kb-sr">Vencimento </span>${escapar(textoPrazo)}</span>${anexos ? `<span class="kb-files">${iconeOS('clip')}<span class="kb-sr">Anexos </span>${anexos}</span>` : ''}<span class="kb-av" title="${escapar(responsavel ? 'Responsável: ' + responsavel : 'Responsável a definir')}"><span class="kb-sr">${escapar(responsavel ? 'Responsável: ' + responsavel : 'Responsável a definir')}</span><span aria-hidden="true">${escapar(responsavel ? iniciaisOS(responsavel) : '?')}</span></span></div><label class="status-os kb-move"><span>Fase</span><select ${o.importacao?.parcial ? 'disabled' : ''} aria-label="${escapar(`Fase do card #${o.id}`)}" data-on-change="alterarStatusOS(${id},this.value)">${opcoesStatusOS(status)}</select></label></article>`;
+}
+function irParaFaseOS(indice, suave = true) {
+  const quadro = document.querySelector('#listaOS .kb-board');
+  const coluna = quadro?.children[indice];
+  if (!coluna) return;
+  const movimento =
+    suave && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto';
+  quadro.scrollTo({ left: coluna.offsetLeft - quadro.offsetLeft, behavior: movimento });
+  marcarFaseOS(indice);
+}
+function marcarFaseOS(indice) {
+  faseQuadroOS = indice;
+  document.querySelectorAll('#listaOS .kb-tabs button').forEach((aba, i) => {
+    aba.classList.toggle('on', i === indice);
+    if (i === indice) aba.setAttribute('aria-current', 'true');
+    else aba.removeAttribute('aria-current');
+  });
+}
+function ligarQuadroOS(area) {
+  const quadro = area.querySelector('.kb-board');
+  if (!quadro) return;
+  area.querySelectorAll('.kb-tabs button').forEach((aba, i) => {
+    aba.onclick = () => irParaFaseOS(i);
+  });
+  let quadroPendente = 0;
+  quadro.addEventListener(
+    'scroll',
+    () => {
+      if (quadroPendente) return;
+      quadroPendente = requestAnimationFrame(() => {
+        quadroPendente = 0;
+        const largura = quadro.clientWidth || 1;
+        // No computador as colunas cabem lado a lado e as abas ficam escondidas.
+        if (quadro.scrollWidth <= largura + 1) return;
+        marcarFaseOS(Math.min(FASES_OS.length - 1, Math.round(quadro.scrollLeft / largura)));
+      });
+    },
+    { passive: true },
+  );
+  if (faseQuadroOS) irParaFaseOS(faseQuadroOS, false);
+}
 function opcoesStatusOS(status) {
   return ['Aberta', 'Em andamento', 'Recusada', 'Finalizada']
     .map(
@@ -111,16 +192,22 @@ function mostrarOS() {
       (ordemStatus[a.status || 'Aberta'] ?? 1) - (ordemStatus[b.status || 'Aberta'] ?? 1) ||
       String(a.vencimento || '9999-12-31').localeCompare(String(b.vencimento || '9999-12-31')),
   );
-  area.innerHTML = items.length
-    ? items
-        .map((o) => {
-          const finalizada = o.status === 'Finalizada',
-            status = o.status || 'Aberta';
-          const vencida = BookProcesses.deadlineState(o, BookPeriods.today()) === 'late';
-          return `<article class="chamado card-os ${finalizada ? 'finalizado' : ''}" data-on-click="abrirOS(${Number(o.id)})" role="button" tabindex="0" data-on-keydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();abrirOS(${Number(o.id)})}"><div class="os-topo"><strong>Card #${escapar(o.id)}</strong><span class="selo-status ${finalizada ? 'selo-finalizado' : ''}">${escapar(BookProcesses.orderStatusLabel(status))}</span></div><p>${escapar(o.hotel)} - Apartamento ${escapar(o.apartamento)}</p><h3>${escapar(o.titulo)}</h3><div class="label-chips" data-label-card="${escapar(o.id)}"></div><p>Urgência: ${escapar(o.importacao?.parcial && !o.prioridadeDefinidaPeloAdmin ? 'Não informada' : BookProcesses.urgencyBadge(o.prioridade))} &middot; Respons&aacute;vel: ${escapar(o.responsavelLogin || 'A definir')}</p><p>${escapar(o.descricao)}</p><p class="vencimento deadline deadline-${BookProcesses.deadlineState(o, BookPeriods.today())}"><strong>Vencimento:</strong> ${formatarData(o.vencimento)}${vencida ? ' - Vencida' : ''}</p>${o.chamadoId ? `<small>Vinculada ao chamado #${escapar(o.chamadoId)}</small>` : '<small>Card independente</small>'}<label class="status-os" data-on-click="event.stopPropagation()">Status do card<select ${o.importacao?.parcial ? 'disabled' : ''} data-on-change="alterarStatusOS(${Number(o.id)},this.value)">${opcoesStatusOS(status)}</select></label></article>`;
-        })
-        .join('')
-    : '<p class="vazio">Nenhum card encontrado para esse apartamento.</p>';
+  if (!items.length) {
+    area.innerHTML = '<p class="vazio">Nenhum card encontrado para esse apartamento.</p>';
+    BookLabels.hydrate(area);
+    return;
+  }
+  const porFase = FASES_OS.map(([valor]) => items.filter((o) => (o.status || 'Aberta') === valor));
+  const abas = FASES_OS.map(
+    ([valor, nome], i) =>
+      `<button type="button" data-fase="${valor}" class="${i === faseQuadroOS ? 'on' : ''}" ${i === faseQuadroOS ? 'aria-current="true"' : ''} aria-label="${escapar(`${nome}: ${porFase[i].length} ${porFase[i].length === 1 ? 'card' : 'cards'}`)}"><b>${porFase[i].length}</b><span>${nome}</span></button>`,
+  ).join('');
+  const colunas = FASES_OS.map(
+    ([valor, nome], i) =>
+      `<section class="kb-phase" data-fase="${valor}" aria-label="${escapar(`${nome}, ${porFase[i].length} ${porFase[i].length === 1 ? 'card' : 'cards'}`)}"><div class="kb-ph"><h3>${nome}</h3><span>${porFase[i].length}</span></div>${porFase[i].map(cartaoOS).join('') || '<p class="kb-empty">Nenhum card nesta fase.</p>'}</section>`,
+  ).join('');
+  area.innerHTML = `<div class="kb-wrap"><div class="kb-tabs" role="group" aria-label="Fases do quadro">${abas}</div><div class="kb-board">${colunas}</div></div>`;
+  ligarQuadroOS(area);
   BookLabels.hydrate(area);
 }
 function abrirOS(id) {
@@ -152,16 +239,28 @@ function abrirOS(id) {
   const fechamento = o.fechamento
     ? `<h3>Dados do fechamento</h3><p><b>Data de fechamento:</b> ${formatarData(o.fechamento.data)}</p><p><b>Serviço executado por terceiro:</b> ${escapar(o.fechamento.terceiro)}</p><p><b>Valor do serviço:</b> ${formatarMoeda(o.fechamento.valorServico)}</p><p><b>Tipo de material:</b> ${escapar(o.fechamento.tipoMaterial)}</p><p><b>Valor do material:</b> ${formatarMoeda(o.fechamento.valorMaterial)}</p><p><b>Descrição do material:</b> ${escapar(o.fechamento.descricaoMaterial || 'Não informado')}</p><p><b>Responsável pelo pagamento:</b> ${escapar(o.fechamento.responsavelPagamento)}</p><p><b>Quem executou:</b> ${escapar(o.fechamento.executadoPor)}</p><p><b>Custo total:</b> ${formatarMoeda(o.fechamento.custoTotal)}</p><p><b>Observações:</b> ${escapar(o.fechamento.observacao || 'Nenhuma')}</p><h4>Fotos do serviço concluído</h4>${fotosFechamento || '<p>Nenhuma foto anexada.</p>'}`
     : `<p>${o.status === 'Finalizada' ? 'Sem dados de fechamento registrados para este card.' : 'Este card ainda não foi finalizado.'}</p>`;
-  document.getElementById('osDetalhes').innerHTML =
-    `<h2>${escapar(o.titulo || 'Card')}</h2><p><b>Card #:</b> ${escapar(o.id)}</p><p><b>Hotel:</b> ${escapar(o.hotel)}</p><p><b>Apartamento:</b> ${escapar(o.apartamento)}</p><p><b>Descrição:</b> ${escapar(o.descricao)}</p><label>Status do card<select id="osDetalheStatus" data-on-change="alterarStatusOS(${Number(o.id)},this.value)" ${BookWorkspace.can('os') && !o.importacao?.parcial ? '' : 'disabled'}>${opcoesStatusOS(o.status || 'Aberta')}</select></label>${o.motivoRecusa ? `<p><b>${o.status === 'Recusada' ? 'Motivo da recusa' : 'Último motivo de recusa'}:</b> ${escapar(o.motivoRecusa)}</p>` : ''}<p><b>Abertura:</b> ${escapar(o.data)}</p><p class="deadline deadline-${BookProcesses.deadlineState(o, BookPeriods.today())}"><b>Vencimento:</b> ${formatarData(o.vencimento)}</p><p><b>Urgência:</b> ${escapar(o.importacao?.parcial && !o.prioridadeDefinidaPeloAdmin ? 'Não informada' : BookProcesses.urgencyBadge(o.prioridade))}</p>${vinculo}<h3>Anexos e arquivos</h3>${anexos}${fechamento}`;
+  const status = o.status || 'Aberta',
+    fase = BookProcesses.orderStatusLabel(status),
+    atual = FASES_OS.findIndex(([valor]) => valor === status),
+    prazo = BookProcesses.deadlineState(o, BookPeriods.today());
+  const passos = FASES_OS.map(
+    ([valor, nome], i) =>
+      // Recusado não é etapa obrigatória: só aparece marcado quando é a fase atual.
+      `<li class="${i < atual && valor !== 'Recusada' ? 'feito' : i === atual ? 'atual' : ''}"${i === atual ? ' aria-current="step"' : ''}>${nome}</li>`,
+  ).join('');
+  const area = document.getElementById('osDetalhes');
+  // As ações ficam num bloco fixo (#osAcoes) que acompanha a coluna da direita a cada abertura.
+  const acoes = document.getElementById('osAcoes');
+  area.innerHTML = `<div class="cm-head"><p class="cm-crumb">Cards<span aria-hidden="true">/</span><b>${escapar(fase)}</b></p><h2 id="osDetalhesTitulo">${escapar(o.titulo || 'Card')}</h2><p class="cm-meta">${escapar(o.hotel)} · Apto ${escapar(o.apartamento)}</p></div><div class="cm-body"><div class="cm-l" id="osDetalhesCampos"><section class="cm-sec"><h3>Descrição</h3><p class="cm-desc">${escapar(o.descricao) || 'Sem descrição.'}</p></section><section class="cm-sec cm-files"><h3>Anexos e arquivos</h3>${anexos}</section><section class="cm-sec cm-close">${o.fechamento ? '' : '<h3>Fechamento</h3>'}${fechamento}</section></div><aside class="cm-r" aria-label="Fase, resumo e ações do card"><section class="cm-box"><h3>Fase</h3><ol class="cm-steps">${passos}</ol><label class="cm-field">Status do card<select id="osDetalheStatus" data-on-change="alterarStatusOS(${Number(o.id)},this.value)" ${BookWorkspace.can('os') && !o.importacao?.parcial ? '' : 'disabled'}>${opcoesStatusOS(status)}</select></label>${o.motivoRecusa ? `<p class="cm-note"><b>${status === 'Recusada' ? 'Motivo da recusa' : 'Último motivo de recusa'}:</b> ${escapar(o.motivoRecusa)}</p>` : ''}</section><section class="cm-box"><h3>Resumo</h3><div class="cm-resumo"><p><b>Card #:</b> ${escapar(o.id)}</p><p><b>Hotel:</b> ${escapar(o.hotel)}</p><p><b>Apartamento:</b> ${escapar(o.apartamento)}</p><p><b>Abertura:</b> ${escapar(o.data)}</p><p class="deadline deadline-${prazo}"><b>Vencimento:</b> ${formatarData(o.vencimento)}</p><p><b>Urgência:</b> ${escapar(o.importacao?.parcial && !o.prioridadeDefinidaPeloAdmin ? 'Não informada' : BookProcesses.urgencyBadge(o.prioridade))}</p>${vinculo}</div></section></aside></div>`;
+  area.querySelector('.cm-r').append(acoes);
   let editButton = document.getElementById('botaoEditarOS');
   if (!editButton) {
     editButton = document.createElement('button');
     editButton.id = 'botaoEditarOS';
     editButton.type = 'button';
-    editButton.className = 'acao-principal';
+    editButton.className = 'botao-secundario';
     editButton.textContent = 'Editar card';
-    document.getElementById('osDetalhes').after(editButton);
+    acoes.append(editButton);
   }
   editButton.hidden = !BookWorkspace.can('os');
   editButton.onclick = () => editarDadosOS(String(o.id));

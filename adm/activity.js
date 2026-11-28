@@ -346,7 +346,7 @@ window.BookActivity = (() => {
     host.className = 'card-activity';
     host.id = 'cardActivity';
     host.append(node('h3', 'Comentários e informações do card'));
-    el('osDetalhes').append(host);
+    (el('osDetalhesCampos') || el('osDetalhes')).append(host);
     const status = node('p');
     status.setAttribute('role', 'status');
     host.append(status);

@@ -249,13 +249,25 @@ window.BookRoutine = (() => {
     } else if (date && date < today && !defs[kind].terminal.includes(phase))
       due.className = 'routine-overdue';
     article.append(title, unit, detail, due);
-    if (isService) BookLabels.chips(article, row.id);
+    if (isService) {
+      BookLabels.chips(article, row.id);
+      // Mesma faixa de urgência do quadro principal de cards.
+      article.dataset.urgency =
+        data.importacao?.parcial && !data.prioridadeDefinidaPeloAdmin
+          ? 'none'
+          : ['Normal', 'Alta', 'Urgente'].includes(data.prioridade)
+            ? data.prioridade
+            : 'none';
+      article.dataset.status = data.status || 'Aberta';
+    }
     const open = button(isService ? 'Abrir card' : 'Abrir registro', () => {
       if (isService) {
         BookStore.includeRecord('ordensServico', row);
         abrirOS(String(row.id));
       } else edit(kind, row);
     });
+    open.dataset.focusId = (isService ? 'os-' : 'process-') + row.id;
+    open.setAttribute('aria-label', open.textContent + ': ' + (data.titulo || ''));
     article.append(open);
     if (row.service_id) {
       const link = document.createElement('small');
@@ -286,6 +298,7 @@ window.BookRoutine = (() => {
       for (const phase of def.phases) {
         const col = document.createElement('section');
         col.className = 'routine-column';
+        col.dataset.phase = phase;
         const h = document.createElement('h3');
         h.textContent = BookProcesses.phaseLabel(phase) + ' · ' + (state.counts[phase] || 0);
         col.append(h);
@@ -686,7 +699,8 @@ window.BookRoutine = (() => {
     if (!b) {
       b = button('Histórico e comentários do card', () => {});
       b.id = 'orderRoutineButton';
-      el('osDetalhes').after(b);
+      if (el('osAcoes')) el('osAcoes').append(b);
+      else el('osDetalhes').after(b);
     }
     b.onclick = () => {
       el('osDetalhesModal').style.display = 'none';

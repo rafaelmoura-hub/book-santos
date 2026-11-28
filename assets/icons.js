@@ -88,6 +88,13 @@ window.BookIcons = (() => {
       'M13.5 3.5V8.5h5M8.5 13h7M8.5 16.5h5',
     ],
     plus: ['M12 5v14M5 12h14'],
+    cal: [
+      ['rect', { x: '3.5', y: '5', width: '17', height: '15.5', rx: '2.5' }],
+      'M3.5 10h17M8 3v4M16 3v4',
+    ],
+    clip: [
+      'm19.2 11.4-7.4 7.4a4.6 4.6 0 0 1-6.5-6.5l7.6-7.6a3.1 3.1 0 0 1 4.4 4.4l-7.4 7.4a1.5 1.5 0 0 1-2.2-2.2l6.8-6.8',
+    ],
   };
   const ns = 'http://www.w3.org/2000/svg';
   function svg(name, className = 'book-icon') {

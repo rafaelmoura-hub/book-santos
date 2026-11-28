@@ -876,21 +876,23 @@
         </form>
       </div>
     </div>
-    <div id="osDetalhesModal" class="modal">
-      <div class="modal-conteudo">
+    <div id="osDetalhesModal" class="modal card-modal" aria-labelledby="osDetalhesTitulo">
+      <div class="modal-conteudo card-window">
         <span
           class="fechar"
           data-on-click="document.getElementById('osDetalhesModal').style.display='none'"
           >&times;</span
         >
         <div id="osDetalhes"></div>
-        <button
-          id="botaoFinalizarOS"
-          class="acao-principal"
-          data-on-click="abrirFechamentoOS(document.getElementById('fechamentoIdOS').value)"
-        >
-          Finalizar Card
-        </button>
+        <div id="osAcoes" class="cm-actions">
+          <button
+            id="botaoFinalizarOS"
+            class="acao-principal"
+            data-on-click="abrirFechamentoOS(document.getElementById('fechamentoIdOS').value)"
+          >
+            Finalizar Card
+          </button>
+        </div>
       </div>
     </div>
     <div id="vistoriaModal" class="modal">

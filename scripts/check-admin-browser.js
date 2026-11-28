@@ -1871,6 +1871,178 @@ async function main() {
       "document.getElementById('cardActivity').textContent.includes('Segunda informação preservada') && document.getElementById('cardActivity').textContent.includes('Comentário no card <img src=x>')",
     );
     await capture('card-comentarios');
+    // Etapa 3: quadro por fase e card aberto em janela central. Confere pelo teclado, em janela
+    // baixa de notebook (onde o teste antigo de 1440x1000 não via nada) e nas larguras de celular.
+    const servicesWereOpen = await evaluate(
+      "(()=>{const open=!document.getElementById('routine-services').hidden;document.getElementById('osDetalhesModal').style.display='none';if(open)document.querySelector('#visaoOS > .botao-secundario').click();mostrarAba('os');return open;})()",
+    );
+    await wait(
+      "document.querySelectorAll('#listaOS .kb-phase').length===4 && [...document.querySelectorAll('#listaOS .kb-open')].some(b=>b.textContent==='Card de teste')",
+    );
+    await evaluate(`(() => {
+      const names=[...document.querySelectorAll('#listaOS .kb-ph h3')].map(h=>h.textContent);
+      if(JSON.stringify(names)!==JSON.stringify(['Novo','Andamento','Recusado','Finalizado']))throw Error('Fases do quadro: '+names);
+      for(const col of document.querySelectorAll('#listaOS .kb-phase')){
+        const cards=col.querySelectorAll('.kb-card');
+        if(Number(col.querySelector('.kb-ph span').textContent)!==cards.length)throw Error('Contador da fase '+col.dataset.fase);
+        if(getComputedStyle(col.querySelector('.kb-ph')).borderBottomWidth!=='3px')throw Error('Faixa de cor da fase');
+        for(const card of cards)if(card.dataset.status!==col.dataset.fase)throw Error('Card na fase errada');
+      }
+      const card=[...document.querySelectorAll('#listaOS .kb-card')].find(c=>c.textContent.includes('Card de teste'));
+      if(!card.querySelector('.kb-apt').textContent.includes('Be Urban')||!card.querySelector('.kb-av')||!card.querySelector('.kb-urg')||getComputedStyle(card).borderLeftWidth!=='4px')throw Error('Cartão fora do padrão do protótipo');
+      if(!card.querySelector('.kb-move select'))throw Error('Mudança de fase pelo cartão sumiu');
+      if(document.documentElement.scrollWidth>innerWidth+1)throw Error('Quadro com rolagem lateral');
+    })()`);
+    await capture('quadro-cards');
+    const openCardByKeyboard = async () => {
+      await evaluate(
+        "(()=>{const b=[...document.querySelectorAll('#listaOS .kb-open')].find(b=>b.textContent==='Card de teste');window.__cardFocusId=b.dataset.focusId;b.focus();})()",
+      );
+      await send('Input.dispatchKeyEvent', {
+        type: 'keyDown',
+        key: 'Enter',
+        code: 'Enter',
+        windowsVirtualKeyCode: 13,
+        text: '\r',
+      });
+      await send('Input.dispatchKeyEvent', {
+        type: 'keyUp',
+        key: 'Enter',
+        code: 'Enter',
+        windowsVirtualKeyCode: 13,
+      });
+      await wait(
+        "document.getElementById('osDetalhesModal').style.display==='block' && document.getElementById('osDetalhesModal').contains(document.activeElement) && document.getElementById('osDetalhesTitulo').textContent==='Card de teste' && !!document.querySelector('#cardActivity form textarea')",
+      );
+    };
+    const closeCardByKeyboard = async () => {
+      await send('Input.dispatchKeyEvent', {
+        type: 'keyDown',
+        key: 'Escape',
+        code: 'Escape',
+        windowsVirtualKeyCode: 27,
+      });
+      await wait(
+        "document.getElementById('osDetalhesModal').style.display==='none' && document.activeElement?.dataset.focusId===window.__cardFocusId",
+      );
+    };
+    await openCardByKeyboard();
+    await evaluate(
+      "if(document.getElementById('osDetalhesModal').getAttribute('aria-labelledby')!=='osDetalhesTitulo'||document.querySelector('#osDetalhesModal .fechar').getAttribute('aria-label')!=='Fechar janela')throw Error('Janela sem nome acessível')",
+    );
+    for (const shift of [8, 0]) {
+      await evaluate(
+        shift
+          ? "document.querySelector('#osDetalhesModal .fechar').focus()"
+          : "[...document.querySelectorAll('#osDetalhesModal button,#osDetalhesModal select,#osDetalhesModal textarea,#osDetalhesModal input,#osDetalhesModal summary,#osDetalhesModal a[href]')].filter(e=>e.getClientRects().length&&!e.disabled).at(-1).focus()",
+      );
+      await send('Input.dispatchKeyEvent', {
+        type: 'keyDown',
+        key: 'Tab',
+        code: 'Tab',
+        windowsVirtualKeyCode: 9,
+        modifiers: shift,
+      });
+      await evaluate(
+        "if(!document.getElementById('osDetalhesModal').contains(document.activeElement))throw Error('Tab escapou do card aberto')",
+      );
+    }
+    await closeCardByKeyboard();
+    // A janela cabe na tela (ou rola por dentro) e nada fica por cima do que se usa nela.
+    const cardWindowFits = (label) => `(() => {
+      const modal=document.getElementById('osDetalhesModal'),win=modal.querySelector('.card-window').getBoundingClientRect();
+      if(win.top<-0.5||win.left<-0.5||win.bottom>innerHeight+0.5||win.right>innerWidth+0.5)throw Error('Card aberto fora da tela em ${label}: '+JSON.stringify(win));
+      for(const col of modal.querySelectorAll('.cm-l,.cm-r')){const r=col.getBoundingClientRect();if(r.bottom>win.bottom+0.5||r.right>win.right+0.5)throw Error('Coluna passa da janela em ${label}');if(col.scrollWidth>col.clientWidth+1)throw Error('Rolagem lateral dentro do card em ${label}');}
+      const page=document.scrollingElement.scrollTop;
+      for(const sel of ['#osDetalhesTitulo','#osDetalhesModal .fechar','#osDetalheStatus','#osAcoes .acao-principal:not([hidden])','#botaoEditarOS','#orderRoutineButton','#osDetalhesCampos .card-label-section button','#cardActivity textarea']){
+        const e=modal.querySelector(sel);if(!e)throw Error('Falta no card aberto: '+sel);
+        e.scrollIntoView({block:'center',inline:'nearest'});
+        const r=e.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+Math.min(r.height/2,20),hit=document.elementFromPoint(x,y);
+        if(!r.width||!r.height||y<0||y>innerHeight||!e.contains(hit))throw Error('Coberto em ${label}: '+sel+' por '+(hit?.id||hit?.className||hit?.tagName));
+      }
+      if(document.scrollingElement.scrollTop!==page)throw Error('A página rolou junto com o card em ${label}');
+    })()`;
+    for (const [width, height] of [
+      [1366, 657],
+      [1280, 560],
+    ]) {
+      await send('Emulation.setDeviceMetricsOverride', {
+        width,
+        height,
+        deviceScaleFactor: 1,
+        mobile: false,
+      });
+      await openCardByKeyboard();
+      await evaluate(cardWindowFits(width + 'x' + height));
+      await evaluate(
+        "document.querySelectorAll('#osDetalhesModal .cm-l,#osDetalhesModal .cm-r').forEach(c=>c.scrollTop=0)",
+      );
+      await capture('card-aberto-' + width + 'x' + height);
+      await closeCardByKeyboard();
+    }
+    await send('Emulation.setDeviceMetricsOverride', {
+      width: 1440,
+      height: 1000,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
+    await openCardByKeyboard();
+    await evaluate(cardWindowFits('1440x1000'));
+    await evaluate(
+      "document.querySelectorAll('#osDetalhesModal .cm-l,#osDetalhesModal .cm-r').forEach(c=>c.scrollTop=0)",
+    );
+    await capture('card-aberto-desktop');
+    await closeCardByKeyboard();
+    // Celular: abas de fase no topo, uma fase por tela, card aberto em tela cheia.
+    for (const width of [320, 360, 390, 430]) {
+      await send('Emulation.setDeviceMetricsOverride', {
+        width,
+        height: 800,
+        deviceScaleFactor: 1,
+        mobile: true,
+      });
+      await evaluate(`(() => {mostrarAba('os');
+        if(document.documentElement.scrollWidth>innerWidth+1)throw Error('Rolagem lateral no quadro em ${width}px');
+        const tabs=[...document.querySelectorAll('#listaOS .kb-tabs button')];
+        if(tabs.length!==4||tabs.some(t=>!t.getClientRects().length))throw Error('Abas de fase ausentes em ${width}px');
+        for(const t of tabs){const r=t.getBoundingClientRect();if(r.left<-1||r.right>innerWidth+1)throw Error('Aba fora da tela em ${width}px');for(const n of [t,...t.children])if(n.scrollWidth>n.clientWidth+1)throw Error('Texto cortado na aba em ${width}px: '+t.textContent);}
+        const board=document.querySelector('#listaOS .kb-board');
+        for(const col of board.children)if(Math.abs(col.getBoundingClientRect().width-board.clientWidth)>1)throw Error('Fase não ocupa a largura em ${width}px');
+      })()`);
+      await tap('#listaOS .kb-tabs button[data-fase="Finalizada"]');
+      await wait(
+        "(()=>{const b=document.querySelector('#listaOS .kb-board');return Math.abs(b.scrollLeft-3*b.clientWidth)<2 && document.querySelector('#listaOS .kb-tabs button[data-fase=\"Finalizada\"]').getAttribute('aria-current')==='true';})()",
+      );
+      if (width === 320 || width === 390) await capture('quadro-cards-mobile-' + width);
+      await tap('#listaOS .kb-phase[data-fase="Finalizada"] .kb-open');
+      await wait(
+        "document.getElementById('osDetalhesModal').style.display==='block' && !!document.querySelector('#cardActivity form textarea')",
+      );
+      await evaluate(`(() => {
+        const win=document.querySelector('#osDetalhesModal > .card-window'),r=win.getBoundingClientRect();
+        if(Math.abs(r.left)>1||Math.abs(r.top)>1||Math.abs(r.width-innerWidth)>1||Math.abs(r.height-innerHeight)>1)throw Error('Card aberto não ocupa a tela em ${width}px: '+JSON.stringify(r));
+        if(win.scrollWidth>win.clientWidth+1||document.documentElement.scrollWidth>innerWidth+1)throw Error('Rolagem lateral no card em ${width}px');
+        const side=win.querySelector('.cm-r').getBoundingClientRect(),main=win.querySelector('.cm-l').getBoundingClientRect();
+        if(side.top>main.top)throw Error('Resumo e ações deveriam vir antes dos campos em ${width}px');
+        for(const n of win.querySelectorAll('h2,h3,p,label,button,li'))if(n.getClientRects().length&&getComputedStyle(n).overflowX!=='visible'&&n.scrollWidth>n.clientWidth+2)throw Error('Texto cortado no card em ${width}px: '+n.textContent.trim().slice(0,40));
+      })()`);
+      if (width === 320 || width === 390) await capture('card-aberto-mobile-' + width);
+      await tap('#osDetalhesModal .fechar');
+      await wait("document.getElementById('osDetalhesModal').style.display==='none'");
+      await evaluate("document.querySelector('#listaOS .kb-tabs button').click()");
+    }
+    await send('Emulation.setDeviceMetricsOverride', {
+      width: 1440,
+      height: 1000,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
+    if (servicesWereOpen)
+      await evaluate(
+        "mostrarAba('os');document.querySelector('#visaoOS > .botao-secundario').click()",
+      );
+    await evaluate('abrirOS(window.testOrderId)');
+    await wait("!!document.querySelector('#cardActivity form textarea')");
     await evaluate(
       "document.getElementById('osDetalhesModal').style.display='none';abrirFechamentoOS(window.testOrderId)",
     );
@@ -2289,6 +2461,9 @@ async function main() {
         clientPermissions: true,
         backupAndVerification: true,
         responsiveWidths: [320, 360, 390, 430, 1440],
+        cardBoardByPhase: true,
+        cardWindowLowLaptop: ['1366x657', '1280x560'],
+        cardWindowKeyboard: true,
         interFont: true,
         mobileBottomNavigation: true,
         mobileMoreMenu: true,

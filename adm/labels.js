@@ -100,7 +100,9 @@ window.BookLabels = (() => {
     }
   }
   function mountDetails(id) {
-    const parent = document.getElementById('osDetalhes'),
+    // No card aberto em duas colunas, as etiquetas abrem a coluna dos campos.
+    const campos = document.getElementById('osDetalhesCampos'),
+      parent = campos || document.getElementById('osDetalhes'),
       section = document.createElement('section');
     section.className = 'card-label-section';
     const title = document.createElement('h3');
@@ -108,7 +110,7 @@ window.BookLabels = (() => {
     section.append(title);
     chips(section, id);
     section.append(button('Editar etiquetas', () => open(id)));
-    parent.insertBefore(section, parent.children[1]);
+    parent.insertBefore(section, campos ? parent.firstChild : parent.children[1]);
     hydrate(section);
   }
   function ensureDialog() {

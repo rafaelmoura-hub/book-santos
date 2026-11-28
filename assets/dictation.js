@@ -5,8 +5,10 @@
   const buttons = new WeakMap();
   let active = null,
     consented = false,
-    status;
-  function notify(text) {
+    status,
+    hideTimer;
+  // Avisos somem sozinhos em 5 s; só o "Ouvindo" fica enquanto o microfone está ligado.
+  function notify(text, keep = false) {
     if (!status) {
       status = document.createElement('div');
       status.className = 'dictation-status';
@@ -15,6 +17,11 @@
       document.body.append(status);
     }
     status.textContent = text;
+    clearTimeout(hideTimer);
+    if (!keep)
+      hideTimer = setTimeout(() => {
+        if (status.textContent === text) status.textContent = '';
+      }, 5000);
   }
   function eligible(field) {
     return (
@@ -78,7 +85,7 @@
     button.setAttribute('aria-pressed', 'true');
     button.title = 'Parar ditado';
     button.setAttribute('aria-label', 'Parar ditado');
-    notify('Ouvindo em português… Toque no microfone para parar.');
+    notify('Ouvindo em português… Toque no microfone para parar.', true);
     recognition.onresult = (event) => {
       if (active !== session) return;
       if (field.disabled || field.readOnly || !field.isConnected) {
@@ -89,7 +96,7 @@
         const result = event.results[i];
         if (!result.isFinal) {
           const preview = result[0].transcript.trim();
-          if (preview) notify('Ouvindo: ' + preview.slice(0, 160));
+          if (preview) notify('Ouvindo: ' + preview.slice(0, 160), true);
           continue;
         }
         if (session.seen.has(i)) continue;

@@ -126,7 +126,11 @@ test('ditado preserva texto, ignora parciais e duplicatas, respeita cursor e nao
   assert.equal(f.submits, 0);
   f.field.button.onclick();
   assert.equal(f.field.button['aria-pressed'], 'false');
-  assert.equal(f.timers.size, 0);
+  // Só sobra o temporizador que apaga o aviso Ditado encerrado; ao rodar, o aviso some.
+  assert.equal(f.timers.size, 1);
+  assert.match(f.notices[0].textContent, /Ditado encerrado/);
+  [...f.timers.values()][0]();
+  assert.equal(f.notices[0].textContent, '');
 });
 test('ditado trata recusa, navegador sem suporte, erro, limite e fechamento sem apagar texto', () => {
   const denied = fixture({ consent: false });

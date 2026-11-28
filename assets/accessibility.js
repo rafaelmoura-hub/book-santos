@@ -123,7 +123,17 @@
           }
           next.tabIndex = -1;
           (controls(next)[0] || next).focus({ preventScroll: true });
-        } else if (visible(previous)) previous.focus({ preventScroll: true });
+        } else {
+          // A lista pode ter sido redesenhada com a janela aberta: volta ao mesmo item pelo data-focus-id.
+          const key = previous?.dataset?.focusId;
+          const target = visible(previous)
+            ? previous
+            : key &&
+              [...document.querySelectorAll('[data-focus-id]')].find(
+                (node) => node.dataset.focusId === key && visible(node),
+              );
+          if (target) target.focus({ preventScroll: true });
+        }
       }
     }
     const observer = new MutationObserver((records) => {

@@ -1262,3 +1262,139 @@ body.login-page .account-recovery {
     border-color: var(--borda);
   }
 }
+
+/* ===== Etapa 3: quadro de cards e card aberto no celular ===== */
+@media (max-width: 760px) {
+  /* Quadro: uma fase por vez, deslizando de lado, com as abas de fase no topo. */
+  body[data-screen='admin.js'] #listaOS .kb-tabs {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    background: var(--surface);
+    border: 1px solid var(--borda);
+    border-radius: var(--r) var(--r) 0 0;
+  }
+  body[data-screen='admin.js'] #listaOS .kb-tabs button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    min-width: 0;
+    min-height: 52px;
+    margin: 0;
+    padding: 4px 2px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    background: transparent;
+    color: var(--suave);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.2;
+    text-align: center;
+    overflow-wrap: normal;
+  }
+  body[data-screen='admin.js'] #listaOS .kb-tabs button b {
+    color: var(--texto);
+    font-size: 16px;
+    font-weight: 700;
+  }
+  body[data-screen='admin.js'] #listaOS .kb-tabs button.on {
+    color: var(--texto);
+    font-weight: 600;
+    border-bottom-color: var(--texto);
+  }
+  #listaOS .kb-board {
+    gap: 0;
+    align-items: stretch;
+    padding: 0;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  #listaOS .kb-board::-webkit-scrollbar {
+    display: none;
+  }
+  #listaOS .kb-phase {
+    flex: 0 0 100%;
+    box-sizing: border-box;
+    padding: 10px 0 16px;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+  }
+  #listaOS .kb-ph {
+    display: none;
+  }
+  body[data-screen='admin.js'] .kb-card {
+    padding: 12px 12px 10px;
+  }
+  .kb-title {
+    font-size: 15px;
+  }
+  .kb-apt,
+  .kb-foot {
+    font-size: 13px;
+  }
+  body[data-screen='admin.js'] .kb-card .kb-move select {
+    height: auto;
+    padding: 6px 10px;
+  }
+  /* Card aberto: tela cheia; resumo, fase e ações primeiro, depois os campos e os comentários. */
+  body[data-screen='admin.js'] #osDetalhesModal {
+    background: var(--surface);
+  }
+  body[data-screen='admin.js'] #osDetalhesModal > .card-window {
+    display: block;
+    width: 100%;
+    height: 100dvh;
+    max-height: none;
+    min-height: 0;
+    padding: 0 0 env(safe-area-inset-bottom, 0px);
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  body[data-screen='admin.js'] #osDetalhesModal .card-window > .fechar {
+    position: fixed;
+    top: 10px;
+    right: 10px;
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+    border-color: var(--borda);
+    background: var(--surface);
+  }
+  #osDetalhesModal #osDetalhes,
+  #osDetalhesModal .cm-body {
+    display: flex;
+    flex-direction: column;
+  }
+  #osDetalhesModal .cm-head {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    padding: 14px 64px 12px 16px;
+    background: var(--surface);
+  }
+  #osDetalhesModal .cm-l,
+  #osDetalhesModal .cm-r {
+    overflow: visible;
+  }
+  #osDetalhesModal .cm-l {
+    padding: 16px;
+  }
+  #osDetalhesModal .cm-r {
+    order: -1;
+    padding: 14px 16px 16px;
+    border-left: 0;
+    border-bottom: 1px solid var(--borda);
+  }
+  #osDetalhesModal .cm-actions button {
+    min-height: 44px;
+  }
+}
