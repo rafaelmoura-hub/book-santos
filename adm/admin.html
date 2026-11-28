@@ -362,7 +362,35 @@
                   Reabrir
                 </button>
               </div>
-              <div class="row">
+              <div id="chatLinha" class="row">
+                <button
+                  id="chatAnexar"
+                  class="ib"
+                  type="button"
+                  data-chat-acao="anexar"
+                  aria-label="Anexar"
+                  title="Anexar"
+                  aria-haspopup="menu"
+                  aria-expanded="false"
+                  aria-controls="chatMenuAnexo"
+                  disabled
+                >
+                  <span data-icone="clip"></span>
+                </button>
+                <div id="chatMenuAnexo" class="amenu" role="menu" aria-label="Anexar" hidden>
+                  <button type="button" role="menuitem" data-anexo="documento">
+                    <span class="ai doc"><span data-icone="doc"></span></span>Documento
+                  </button>
+                  <button type="button" role="menuitem" data-anexo="midia">
+                    <span class="ai img"><span data-icone="image"></span></span>Foto ou vídeo
+                  </button>
+                  <button type="button" role="menuitem" data-anexo="planilha">
+                    <span class="ai xls"><span data-icone="sheet"></span></span>Planilha
+                  </button>
+                  <button type="button" role="menuitem" data-anexo="camera">
+                    <span class="ai cam"><span data-icone="cam"></span></span>Câmera
+                  </button>
+                </div>
                 <label id="rotuloTextoAdmin" for="textoAdmin" class="sr-only">
                   Mensagem para o cliente
                 </label>
@@ -373,17 +401,36 @@
                   maxlength="2000"
                   placeholder="Escrever mensagem"
                   autocomplete="off"
-                  required
+                  data-no-dictation
                   disabled
                 ></textarea>
                 <button
                   id="enviarAdmin"
-                  class="ib send"
+                  class="ib"
                   type="submit"
-                  aria-label="Enviar mensagem"
-                  title="Enviar (Enter)"
+                  aria-label="Gravar áudio"
+                  title="Gravar áudio"
                   disabled
                 ></button>
+              </div>
+              <div id="chatGravando" class="row" hidden>
+                <div class="rec">
+                  <span class="dot" aria-hidden="true"></span>
+                  <b id="chatGravandoTempo" role="timer" aria-label="Tempo de gravação">0:00</b>
+                  <span id="chatGravandoOnda" class="wave" aria-hidden="true"></span>
+                  <span class="sr-only" role="status">Gravando áudio</span>
+                  <button type="button" data-chat-acao="cancelarGravacao">Cancelar</button>
+                </div>
+                <button
+                  id="chatEnviarAudio"
+                  class="ib send"
+                  type="button"
+                  data-chat-acao="enviarAudio"
+                  aria-label="Enviar áudio"
+                  title="Enviar áudio"
+                >
+                  <span data-icone="send"></span>
+                </button>
               </div>
               <div id="chatDica" class="hint">Quem abriu o chamado vê esta conversa.</div>
             </form>

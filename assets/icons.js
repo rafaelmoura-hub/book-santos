@@ -115,6 +115,26 @@ window.BookIcons = (() => {
     ],
     clock: [['circle', { cx: '12', cy: '12', r: '8.5' }], 'M12 7.5V12l3 2'],
     filter: ['M4 6.5h16M7 12h10M10 17.5h4'],
+    // Chat, parte 2: anexos, áudio e câmera (mesmos traços de artifacts/icones/icones.svg).
+    image: [
+      ['rect', { x: '3.5', y: '4.5', width: '17', height: '15', rx: '2' }],
+      ['circle', { cx: '9', cy: '9.5', r: '1.6' }],
+      'm20.5 15.5-4.5-4.5-8.5 8.5',
+    ],
+    play: ['M8 5.5v13l10.5-6.5Z'],
+    pause: ['M8.5 5.5v13M15.5 5.5v13'],
+    mic: [
+      ['rect', { x: '9', y: '3.5', width: '6', height: '11', rx: '3' }],
+      'M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5',
+    ],
+    sheet: [
+      ['rect', { x: '4', y: '4', width: '16', height: '16', rx: '2' }],
+      'M4 9.5h16M4 15h16M10 9.5V20',
+    ],
+    cam: [
+      'M3.5 8.8a1.8 1.8 0 0 1 1.8-1.8h2.1l1.5-2.5h6.2L16.6 7h2.1a1.8 1.8 0 0 1 1.8 1.8v9.4a1.8 1.8 0 0 1-1.8 1.8H5.3a1.8 1.8 0 0 1-1.8-1.8Z',
+      ['circle', { cx: '12', cy: '13.2', r: '3.4' }],
+    ],
   };
   const ns = 'http://www.w3.org/2000/svg';
   function svg(name, className = 'book-icon') {

@@ -42,6 +42,12 @@ async function main() {
     supportRows = new Map(),
     ticketChatRows = new Map(),
     ticketParticipants = new Map(),
+    chatFiles = new Map(),
+    chatFavorites = new Set(),
+    chatTagCatalog = [],
+    chatTicketTags = new Map(),
+    teamRows = [],
+    teamReads = new Map(),
     reminderRows = new Map(),
     feedbackRows = new Map(),
     evaluationRows = [],
@@ -542,6 +548,162 @@ async function main() {
       for (const m of ticketChatRows.get(String(input.chamadoId)) || [])
         if (m.criadaEm <= input.seen)
           m[me.funcao === 'cliente' ? 'lidoCliente' : 'lidoAdmin'] = true;
+    },
+    // Chat, parte 2 (migração 40): lista com anexo, favorito e etiquetas, arquivos na pasta
+    // book-chat, remover participante, etiquetas e a conversa da equipe. Mesmas regras do banco.
+    async chatThreads(token) {
+      const me = identity(token);
+      return (await provider.ticketChats(token)).map((c) => ({
+        ...c,
+        etiquetas:
+          me.funcao === 'adm'
+            ? (chatTicketTags.get(c.id) || [])
+                .map((id) => chatTagCatalog.find((t) => t.id === id))
+                .sort((a, b) => a.nome.localeCompare(b.nome))
+            : [],
+        mensagens: c.mensagens.map((m) => ({
+          ...m,
+          anexo: m.apagada ? null : m.anexo || null,
+          favorita: chatFavorites.has(me.id + ':' + m.id),
+        })),
+      }));
+    },
+    async ticketThread(token, chamadoId) {
+      return { id: ticketUuid(chamadoId) };
+    },
+    async uploadChatFile(token, filename, bytes, type) {
+      if (!filename.startsWith(identity(token).id + '/')) throw Error('Pasta de outra pessoa');
+      chatFiles.set(filename, { bytes: Buffer.from(bytes), type });
+    },
+    async removeChatFiles(token, paths) {
+      paths.forEach((p) => chatFiles.delete(p));
+    },
+    async chatFile(token, filename) {
+      const file = chatFiles.get(filename);
+      if (!file)
+        throw Object.assign(Error('Anexo indisponível ou sem permissão de acesso.'), {
+          status: 404,
+        });
+      return new Response(file.bytes, { headers: { 'content-type': file.type } });
+    },
+    async sendTicketFile(token, input) {
+      const me = identity(token);
+      const list = ticketChatRows.get(String(input.chamadoId)) || [];
+      if (!chatFiles.has(input.file.caminho)) throw Error('Anexo inexistente');
+      list.push({
+        id: input.id,
+        autorId: me.id,
+        autorTipo: me.funcao === 'cliente' ? 'cliente' : 'admin',
+        autorNome: me.nome,
+        tipo: input.kind,
+        texto: input.texto || input.file.nome,
+        anexo: input.file,
+        criadaEm: new Date(Date.now() + list.length).toISOString(),
+        editadaEm: null,
+        apagada: false,
+        respostaA: input.respostaA || null,
+        nota: false,
+        lidoAdmin: me.funcao !== 'cliente',
+        lidoCliente: me.funcao === 'cliente',
+      });
+      ticketChatRows.set(String(input.chamadoId), list);
+    },
+    async removeTicketParticipant(token, input) {
+      const me = identity(token);
+      const list = ticketParticipants.get(input.ticket) || [];
+      const index = list.findIndex(
+        (p) =>
+          (input.usuario && p.user_id === input.usuario) ||
+          (input.setor && p.sector_id === input.setor),
+      );
+      if (index < 0) return { removed: false };
+      const [removed] = list.splice(index, 1);
+      const chamadoId = [...records.values()].find((r) => ticketUuid(r.id) === input.ticket)?.id;
+      const msgs = ticketChatRows.get(String(chamadoId)) || [];
+      msgs.push({
+        id: crypto.randomUUID(),
+        autorId: me.id,
+        autorTipo: 'admin',
+        autorNome: me.nome,
+        tipo: 'sistema',
+        texto: `${me.nome} removeu ${removed.sector_id ? 'setor Manutenção' : users.find((u) => u.id === removed.user_id)?.nome} da conversa.`,
+        criadaEm: new Date().toISOString(),
+        editadaEm: null,
+        apagada: false,
+        respostaA: null,
+        nota: true,
+        lidoAdmin: true,
+        lidoCliente: true,
+      });
+      return { removed: true };
+    },
+    async favoriteChat(token, input) {
+      const key = identity(token).id + ':' + input.id;
+      if (input.favorita) chatFavorites.add(key);
+      else chatFavorites.delete(key);
+      return { origem: input.origem, id: input.id, favorita: input.favorita };
+    },
+    async chatTags(token, input = {}) {
+      if (input.nome) {
+        if (chatTagCatalog.some((t) => t.nome.toLowerCase() === input.nome.toLowerCase()))
+          throw Object.assign(Error('Já existe uma etiqueta com esse nome.'), { status: 400 });
+        chatTagCatalog.push({ id: crypto.randomUUID(), nome: input.nome, cor: input.cor });
+      }
+      return [...chatTagCatalog].sort((a, b) => a.nome.localeCompare(b.nome));
+    },
+    async tagChat(token, input) {
+      const list = new Set(chatTicketTags.get(input.ticket) || []);
+      if (input.marcada) list.add(input.etiqueta);
+      else list.delete(input.etiqueta);
+      chatTicketTags.set(input.ticket, [...list]);
+      return [...list];
+    },
+    async teamChat(token, meId) {
+      const seen = teamReads.get(meId) || null;
+      return {
+        vistoEm: seen,
+        mensagens: teamRows.map((m) => ({
+          ...m,
+          anexo: m.apagada ? null : m.anexo || null,
+          minha: m.autorId === meId,
+          favorita: chatFavorites.has(meId + ':' + m.id),
+          lida: [...teamReads].some(([id, at]) => id !== m.autorId && at >= m.criadaEm),
+          naoLida: m.autorId !== meId && (!seen || m.criadaEm > seen),
+        })),
+      };
+    },
+    async sendTeamChat(token, input) {
+      const me = identity(token);
+      if (input.file && !chatFiles.has(input.file.caminho)) throw Error('Anexo inexistente');
+      teamRows.push({
+        id: input.id,
+        autorId: me.id,
+        autorTipo: 'admin',
+        autorNome: me.nome,
+        tipo: input.kind || input.tipo || 'texto',
+        texto: input.texto || input.file?.nome,
+        anexo: input.file || null,
+        criadaEm: new Date(Date.now() + teamRows.length).toISOString(),
+        editadaEm: null,
+        apagada: false,
+        respostaA: input.respostaA || null,
+        alvoNome: null,
+      });
+    },
+    async editTeamChat(token, input) {
+      const m = teamRows.find((x) => x.id === input.id && x.autorId === identity(token).id);
+      if (!m) throw Object.assign(Error('Somente o autor edita.'), { status: 403 });
+      m.texto = input.texto;
+      m.editadaEm = new Date().toISOString();
+    },
+    async deleteTeamChat(token, input) {
+      const m = teamRows.find((x) => x.id === input.id && x.autorId === identity(token).id);
+      if (!m) throw Object.assign(Error('Somente o autor apaga.'), { status: 403 });
+      m.texto = 'Mensagem apagada.';
+      m.apagada = true;
+    },
+    async readTeamChat(token, input) {
+      teamReads.set(identity(token).id, input.seen);
     },
     async supportRead() {},
     async supportSummary() {
@@ -1058,6 +1220,10 @@ async function main() {
       '--no-sandbox',
       '--no-first-run',
       '--no-default-browser-check',
+      // Microfone simulado e áudio sem gesto: grava e toca o áudio do chat no teste.
+      '--use-fake-ui-for-media-stream',
+      '--use-fake-device-for-media-stream',
+      '--autoplay-policy=no-user-gesture-required',
       '--remote-debugging-port=0',
       `--user-data-dir=${profile}`,
       'about:blank',
@@ -3203,6 +3369,231 @@ async function main() {
     await wait(
       "document.getElementById('chatFechado').hidden && !document.getElementById('textoAdmin').disabled",
     );
+    // Chat, parte 2: anexos (foto, vídeo, PDF, planilha), câmera, áudio gravado, abas dos
+    // Detalhes, favoritos, etiquetas, remover participante e o grupo Equipe.
+    await tap('#chatAnexar');
+    await wait(
+      "!document.getElementById('chatMenuAnexo').hidden && document.querySelectorAll('#chatMenuAnexo [data-anexo]').length===4 && document.getElementById('chatAnexar').getAttribute('aria-expanded')==='true'",
+    );
+    await capture('chat-anexar-menu');
+    // Cada opção abre o seletor certo, sem deixar campo de arquivo na página.
+    await evaluate(
+      "window.__escolhas=[];window.__clickOriginal=HTMLInputElement.prototype.click;HTMLInputElement.prototype.click=function(){if(this.type==='file')window.__escolhas.push([this.accept,this.multiple,this.getAttribute('capture'),this.isConnected]);else return window.__clickOriginal.call(this)};",
+    );
+    for (const opcao of ['documento', 'midia', 'planilha', 'camera']) {
+      if (opcao !== 'documento') await tap('#chatAnexar');
+      await tap(`#chatMenuAnexo [data-anexo="${opcao}"]`);
+    }
+    await evaluate(
+      `(()=>{HTMLInputElement.prototype.click=window.__clickOriginal;const e=window.__escolhas;if(e.length!==4)throw Error('Seletores de arquivo: '+JSON.stringify(e));if(e[0][0]!=='application/pdf,.pdf'||!e[1][0].includes('video/mp4')||!e[2][0].includes('.xlsx')||e[3][0]!=='image/*'||e[3][2]!=='environment'||e[3][1])throw Error('Tipos dos seletores: '+JSON.stringify(e));if(e.some(x=>x[3]))throw Error('Campo de arquivo ficou na página');if(!document.getElementById('chatMenuAnexo').hidden)throw Error('Menu de anexo não fechou');})()`,
+    );
+    // Envio de foto (PNG de verdade), vídeo, PDF e planilha: o servidor confere o tipo real.
+    await evaluate(`(async()=>{
+      const canvas=document.createElement('canvas');canvas.width=64;canvas.height=48;const g=canvas.getContext('2d');g.fillStyle='#1e7a45';g.fillRect(0,0,64,48);g.fillStyle='#fff';g.fillRect(8,8,20,20);
+      const png=await new Promise(r=>canvas.toBlob(r,'image/png'));
+      const enviados=[
+        await enviarArquivoChat(new File([png],'foto do chuveiro.png',{type:'image/png'})),
+        await enviarArquivoChat(new File([new Uint8Array([0,0,0,24,102,116,121,112,109,112,52,50,0,0,0,0])],'video.mp4',{type:'video/mp4'})),
+        await enviarArquivoChat(new File(['%PDF-1.4\\n1 0 obj<<>>endobj\\n%%EOF'],'Orçamento chuveiro.pdf',{type:'application/pdf'})),
+        await enviarArquivoChat(new File(['PK\\u0003\\u0004....[Content_Types].xml....xl/workbook.xml'],'Materiais novembro.xlsx',{type:''})),
+      ];
+      if(enviados.some(x=>!x))throw Error('Anexo não enviado: '+JSON.stringify(enviados)+' '+document.getElementById('avisoChat').textContent);
+      // Tipo trocado (texto com nome de foto) é recusado pelo servidor e avisado na tela.
+      if(await enviarArquivoChat(new File(['<html>'],'falsa.png',{type:'image/png'})))throw Error('Foto falsa aceita');
+      if(!/não corresponde/.test(document.getElementById('avisoChat').textContent))throw Error('Aviso do tipo falso: '+document.getElementById('avisoChat').textContent);
+    })()`);
+    await wait(
+      "(()=>{const img=document.querySelector('#mensagensAdmin .media.img img');return img&&img.complete&&img.naturalWidth===64&&!!document.querySelector('#mensagensAdmin .media.vid video')&&document.querySelectorAll('#mensagensAdmin a.file').length===2})()",
+    );
+    await evaluate(`(async()=>{
+      const pdf=[...document.querySelectorAll('#mensagensAdmin a.file')].find(a=>a.textContent.includes('Orçamento'));
+      const xls=[...document.querySelectorAll('#mensagensAdmin a.file')].find(a=>a.textContent.includes('Materiais'));
+      if(!pdf||pdf.target!=='_blank'||pdf.hasAttribute('download')||!pdf.querySelector('.fi.pdf')||!/PDF/.test(pdf.textContent))throw Error('Cartão do PDF');
+      if(!xls||xls.getAttribute('download')!=='Materiais novembro.xlsx'||!xls.querySelector('.fi.xls')||!/Planilha/.test(xls.textContent))throw Error('Cartão da planilha');
+      const foto=await fetch(document.querySelector('#mensagensAdmin .media.img img').src);
+      if(foto.status!==200||foto.headers.get('content-type')!=='image/png'||!/sandbox/.test(foto.headers.get('content-security-policy')))throw Error('Download da foto');
+      const planilha=await fetch(xls.href);
+      if(!/^attachment/.test(planilha.headers.get('content-disposition')||''))throw Error('Planilha deveria só baixar');
+      if((await fetch('/api/chats/arquivo/..%2F..%2Fsegredo')).status!==400)throw Error('Caminho inválido aceito');
+      const prev=[...document.querySelectorAll('#listaConversasChat .cv.on small .txt')].map(x=>x.textContent).join();
+      if(!prev.includes('Materiais novembro.xlsx'))throw Error('Prévia do último anexo: '+prev);
+    })()`);
+    await capture('chat-anexos');
+    // Áudio: com o campo vazio o botão vira microfone; grava, mostra o tempo e envia.
+    await evaluate(
+      "(()=>{const b=document.getElementById('enviarAdmin');if(document.getElementById('textoAdmin').value)throw Error('Campo deveria estar vazio');if(b.getAttribute('aria-label')!=='Gravar áudio'||b.querySelector('[data-icon]')?.dataset.icon!=='mic'||b.classList.contains('send'))throw Error('Botão do microfone');})()",
+    );
+    await tap('#enviarAdmin');
+    await wait(
+      "!document.getElementById('chatGravando').hidden && document.getElementById('chatLinha').hidden",
+    );
+    await delay(1300);
+    await evaluate(
+      "if(document.getElementById('chatGravandoTempo').textContent==='0:00')throw Error('Tempo da gravação parado')",
+    );
+    await capture('chat-gravando-audio');
+    await tap('#chatEnviarAudio');
+    await wait(
+      "(()=>{const a=[...document.querySelectorAll('#mensagensAdmin .mg .audio')].at(-1);return !!a&&!!a.querySelector('audio[src^=\"/api/chats/arquivo/\"]')&&document.getElementById('chatGravando').hidden&&!document.getElementById('chatLinha').hidden})()",
+    );
+    // Cancelar a gravação não envia nada.
+    const audios = await evaluate("document.querySelectorAll('#mensagensAdmin .audio').length");
+    await tap('#enviarAdmin');
+    await wait("!document.getElementById('chatGravando').hidden");
+    await tap('#chatGravando [data-chat-acao="cancelarGravacao"]');
+    await wait("document.getElementById('chatGravando').hidden");
+    await delay(400);
+    if ((await evaluate("document.querySelectorAll('#mensagensAdmin .audio').length")) !== audios)
+      throw Error('Gravação cancelada foi enviada');
+    // Tocar o áudio gravado: o botão vira pausa.
+    await evaluate(
+      "[...document.querySelectorAll('#mensagensAdmin .audio [data-tocar]')].at(-1).click()",
+    );
+    await wait(
+      "[...document.querySelectorAll('#mensagensAdmin .audio [data-tocar]')].at(-1).getAttribute('aria-label')==='Pausar áudio'",
+    );
+    await evaluate(
+      "[...document.querySelectorAll('#mensagensAdmin .audio [data-tocar]')].at(-1).click()",
+    );
+    await wait(
+      "[...document.querySelectorAll('#mensagensAdmin .audio [data-tocar]')].at(-1).getAttribute('aria-label')==='Ouvir áudio'",
+    );
+    const audioGravado = [...chatFiles.values()].find((f) => f.type.startsWith('audio/'));
+    if (!audioGravado || audioGravado.type !== 'audio/webm' || audioGravado.bytes.length < 100)
+      throw Error('Áudio gravado não chegou como WebM');
+    // Em nota interna não há anexo nem áudio (a 31 não aceita arquivo em nota).
+    await tap('#chatCompositor [data-chat-modo="nota"]');
+    await evaluate(
+      "(()=>{if(!document.getElementById('chatAnexar').disabled)throw Error('Anexo em nota');const b=document.getElementById('enviarAdmin');if(b.getAttribute('aria-label')==='Gravar áudio')throw Error('Áudio em nota')})()",
+    );
+    await tap('#chatCompositor [data-chat-modo="texto"]');
+    // Detalhes: abas Mídia (foto e vídeo), Anexos (PDF e planilha) e Favoritos.
+    await wait(
+      "(()=>{const t=[...document.querySelectorAll('#chatInfo .itabs [data-aba-info]')].map(b=>b.textContent).join('|');return t==='Mídia2|Anexos2|Favoritos0'&&document.querySelectorAll('#chatInfo .thumbs .thumb').length===2&&!!document.querySelector('#chatInfo .thumb img')})()",
+    );
+    await tap('#chatInfo [data-aba-info="anexos"]');
+    await wait(
+      "document.querySelectorAll('#chatInfo .ifiles .file').length===2 && document.querySelector('#chatInfo [data-aba-info=anexos]').getAttribute('aria-selected')==='true'",
+    );
+    await capture('chat-detalhes-anexos');
+    // Favoritar: estrela na mensagem, marca na bolha e lista na aba Favoritos (só a própria pessoa).
+    await evaluate(
+      "[...document.querySelectorAll('#mensagensAdmin .mg:not(.me)')].at(-1).querySelector('[data-acao-msg=favoritar]').click()",
+    );
+    await wait(
+      "[...document.querySelectorAll('#mensagensAdmin .mg:not(.me)')].at(-1).querySelector('.meta .fav-on') && [...document.querySelectorAll('#mensagensAdmin .mg:not(.me)')].at(-1).querySelector('[data-acao-msg=favoritar]').getAttribute('aria-pressed')==='true'",
+    );
+    await tap('#chatInfo [data-aba-info="favoritos"]');
+    await wait(
+      "document.querySelectorAll('#chatInfo .ifavs .ifav').length===1 && document.querySelector('#chatInfo .ifav').textContent.includes('Mensagem do cliente')",
+    );
+    await capture('chat-detalhes-favoritos');
+    await tap('#chatInfo .ifav');
+    await wait("!!document.querySelector('#mensagensAdmin .mg.flash')");
+    await evaluate(
+      "[...document.querySelectorAll('#mensagensAdmin .mg:not(.me)')].at(-1).querySelector('[data-acao-msg=favoritar]').click()",
+    );
+    await wait("document.querySelectorAll('#chatInfo .ifavs .ifav').length===0");
+    await tap('#chatInfo [data-aba-info="midia"]');
+    // Etiquetas: menu do protótipo (buscar, criar com cor, marcar e desmarcar).
+    await tap('#cabecalhoConversaChat [data-tag]');
+    await wait("!!document.querySelector('.chat-tgm #chatTgBusca')");
+    await evaluate(
+      "(()=>{const i=document.getElementById('chatTgBusca');i.value='Urgente';i.dispatchEvent(new Event('input',{bubbles:true}));})()",
+    );
+    await wait("!!document.querySelector('.chat-tgm [data-tg-criar]')");
+    await tap('.chat-tgm [data-tg-cor="o"]');
+    await wait(
+      "document.querySelector('.chat-tgm [data-tg-cor=o]').getAttribute('aria-pressed')==='true'",
+    );
+    await capture('chat-etiquetas-criar');
+    await tap('.chat-tgm [data-tg-criar]');
+    await wait(
+      "document.querySelector('#cabecalhoConversaChat [data-tag] .tgc')?.textContent==='1' && !!document.querySelector('#listaConversasChat .cv.on .tags .tg.o') && !!document.querySelector('#chatInfo .itags .tg.o') && document.querySelector('.chat-tgm .ti2')?.getAttribute('aria-selected')==='true'",
+    );
+    await capture('chat-etiquetas');
+    await tap('.chat-tgm .ti2');
+    await wait("!document.querySelector('#cabecalhoConversaChat [data-tag] .tgc')");
+    await tap('.chat-tgm .ti2');
+    await wait(
+      "document.querySelector('#cabecalhoConversaChat [data-tag] .tgc')?.textContent==='1'",
+    );
+    await pressKey('Escape', 'Escape', 27);
+    await wait("!document.querySelector('.chat-tgm')");
+    // Busca da lista também acha pela etiqueta.
+    await evaluate(
+      "(()=>{const b=document.getElementById('buscaConversaChat');b.value='urgente';b.dispatchEvent(new Event('input'));if(!document.querySelector('#listaConversasChat .cv.on'))throw Error('Busca por etiqueta');b.value='';b.dispatchEvent(new Event('input'));})()",
+    );
+    // Remover participante: some dos Detalhes e a conversa registra o aviso.
+    await wait(
+      "document.querySelectorAll('#chatInfo .pt').length===2 && !!document.querySelector('#chatInfo .pt-x')",
+    );
+    await tap('#chatInfo .pt-x');
+    await wait(
+      "document.querySelectorAll('#chatInfo .pt').length===1 && [...document.querySelectorAll('#mensagensAdmin .sys')].some(s=>s.textContent.includes('removeu'))",
+    );
+    // Telas de computador com anexos e etiquetas: sem rolagem da página e rodapé visível.
+    for (const [width, height] of [
+      [1366, 657],
+      [1280, 560],
+      [1440, 1000],
+    ]) {
+      await send('Emulation.setDeviceMetricsOverride', {
+        width,
+        height,
+        deviceScaleFactor: 1,
+        mobile: false,
+      });
+      await evaluate('mostrarConversasChat()');
+      await checkChatLayout('anexos ' + width + 'x' + height);
+      if (width !== 1440) await capture(`chat-anexos-${width}x${height}`);
+    }
+    // Grupo Equipe: a conversa da equipe entra na lista, com quem escreveu e leitura.
+    teamRows.push({
+      id: crypto.randomUUID(),
+      autorId: users[1]?.id || '33333333-3333-4333-8333-333333333333',
+      autorTipo: 'admin',
+      autorNome: users[1]?.nome || 'Supervisão',
+      tipo: 'texto',
+      texto: 'Conferir os materiais até sexta, por favor.',
+      criadaEm: new Date(Date.now() - 60000).toISOString(),
+      editadaEm: null,
+      apagada: false,
+      respostaA: null,
+      alvoNome: null,
+    });
+    await evaluate('carregarEquipeChat()');
+    await wait(
+      "document.querySelector('#gruposChat [data-grupo=equipe] em')?.textContent==='1' && document.getElementById('chatBadge').textContent!=='0'",
+    );
+    await tap('#gruposChat [data-grupo="equipe"]');
+    await wait("!!document.querySelector('#listaConversasChat .cv[data-chave=equipe].unread')");
+    await tap('#listaConversasChat .cv[data-chave="equipe"]');
+    await wait(
+      "document.querySelector('#cabecalhoConversaChat .t b')?.textContent==='Equipe' && !!document.querySelector('#mensagensAdmin .mg:not(.me) .who2') && !document.querySelector('#listaConversasChat .cv[data-chave=equipe].unread') && !document.querySelector('#cabecalhoConversaChat [data-chat-acao=chamar]')",
+    );
+    if (!teamReads.get(master.id)) throw Error('Leitura da equipe não gravada');
+    await evaluate(
+      "(()=>{const c=document.getElementById('textoAdmin');c.focus();c.value='Separei a resistência no estoque.';c.dispatchEvent(new Event('input'));})()",
+    );
+    await pressKey('Enter', 'Enter', 13, '\r');
+    await wait(
+      "[...document.querySelectorAll('#mensagensAdmin .mg.me')].at(-1)?.textContent.includes('Separei a resistência') && document.getElementById('textoAdmin').value===''",
+    );
+    await evaluate(
+      `(async()=>{if(!await enviarArquivoChat(new File(['%PDF-1.4\\n%%EOF'],'Escala da equipe.pdf',{type:'application/pdf'})))throw Error('Anexo na equipe: '+document.getElementById('avisoChat').textContent)})()`,
+    );
+    await wait(
+      "[...document.querySelectorAll('#mensagensAdmin .mg.me')].at(-1)?.querySelector('a.file')?.textContent.includes('Escala da equipe')",
+    );
+    if (!teamRows.at(-1).anexo?.caminho.includes('/equipe/'))
+      throw Error('Anexo da equipe fora da pasta equipe');
+    await capture('chat-equipe');
+    await tap('#gruposChat [data-grupo="abertos"]');
+    await evaluate(`abrirConversaChat('cliente@example.com',${JSON.stringify(String(ticketId))})`);
+    await wait(
+      "document.querySelector('#cabecalhoConversaChat .t b')?.textContent==='Chamado pelo cliente'",
+    );
     // Celular: lista, conversa com voltar e Detalhes em tela cheia.
     for (const width of [320, 360, 390, 430]) {
       await send('Emulation.setDeviceMetricsOverride', {
@@ -3215,6 +3606,17 @@ async function main() {
         "document.getElementById('chatCx').classList.add('open');mostrarConversasChat();window.scrollTo(0,0)",
       );
       await checkChatLayout('celular ' + width);
+      // Gravando áudio no celular pequeno: rodapé de gravação inteiro na tela e sem nada por cima.
+      if (width === 320) {
+        await tap('#enviarAdmin');
+        await wait("!document.getElementById('chatGravando').hidden");
+        await evaluate(
+          "(()=>{for(const sel of ['#chatEnviarAudio','#chatGravando [data-chat-acao=cancelarGravacao]','#chatGravandoTempo']){const r=document.querySelector(sel).getBoundingClientRect();if(!r.width||r.left<0||r.right>innerWidth+0.5||r.bottom>innerHeight+0.5)throw Error('Gravação fora da tela: '+sel);const h=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);if(!document.querySelector(sel).contains(h))throw Error('Gravação coberta: '+sel)}if(document.documentElement.scrollWidth>innerWidth+1)throw Error('Gravação rola de lado')})()",
+        );
+        await capture('chat-gravando-mobile-320');
+        await tap('#chatGravando [data-chat-acao="cancelarGravacao"]');
+        await wait("document.getElementById('chatGravando').hidden");
+      }
       if (width === 390) {
         await capture('chat-conversa-mobile');
         await tap('#cabecalhoConversaChat [data-chat-acao="detalhes"]');
@@ -3402,6 +3804,21 @@ async function main() {
         chatComposerVisible: true,
         chatListKeyboard: true,
         chatFunctions: ['nota', 'responder', 'editar', 'apagar', 'chamar', 'finalizar', 'fundo'],
+        chatFunctions2: [
+          'anexar-menu',
+          'foto',
+          'video',
+          'pdf',
+          'planilha',
+          'tipo-real',
+          'camera',
+          'audio-gravar-enviar-cancelar-tocar',
+          'midia-anexos-favoritos',
+          'favoritar',
+          'etiquetas',
+          'remover-participante',
+          'grupo-equipe',
+        ],
         interFont: true,
         mobileBottomNavigation: true,
         mobileMoreMenu: true,

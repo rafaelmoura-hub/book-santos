@@ -526,8 +526,12 @@ window.BookStore = (() => {
     });
     if (await loadChats().catch(() => false)) notify();
   }
-  async function chatAction(route, body) {
-    const result = await BookAPI.request(route, { method: 'POST', body: JSON.stringify(body) });
+  async function chatAction(route, body, options = {}) {
+    const result = await BookAPI.request(route, {
+      method: 'POST',
+      body: JSON.stringify(body),
+      ...options,
+    });
     if (await loadChats().catch(() => false)) notify();
     return result;
   }
@@ -542,6 +546,10 @@ window.BookStore = (() => {
       usuario: alvo.usuario || null,
       setor: alvo.setor || null,
     });
+  // Chat, parte 2: anexo, remover participante, favorito e etiqueta usam o mesmo caminho
+  // (grava e recarrega as conversas). timeoutMs maior para o envio de arquivo.
+  const chatRequest = (route, body, timeoutMs) =>
+    chatAction(route, body, timeoutMs ? { timeoutMs } : {});
   const chatPeople = (ticket) =>
     BookAPI.request('/api/chats/people?ticket=' + encodeURIComponent(ticket));
   // Marca como lido até a última mensagem já carregada (hora do servidor, não do aparelho).
@@ -624,6 +632,7 @@ window.BookStore = (() => {
     deleteChat,
     inviteChat,
     chatPeople,
+    chatRequest,
     totals: () => totals,
     id: () => Date.now() * 1000 + (crypto.getRandomValues(new Uint16Array(1))[0] % 1000),
   };

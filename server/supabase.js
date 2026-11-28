@@ -43,7 +43,10 @@ function createSupabase({ url, key, secretKey, fetchImpl = fetch }) {
           'Já existe um registro com esse identificador ou código. Confira a lista antes de tentar novamente.',
         );
       if (['PGRST205', 'PGRST202', '42P01', '42703'].includes(data?.code))
-        throw failure(503, 'Execute primeiro a migração SQL do BOOK TASK no Supabase.');
+        throw Object.assign(
+          failure(503, 'Execute primeiro a migração SQL do BOOK TASK no Supabase.'),
+          { missing: true },
+        );
       if (response.status === 409 || data?.code === 'PT409')
         throw failure(
           409,
@@ -402,6 +405,196 @@ function createSupabase({ url, key, secretKey, fetchImpl = fetch }) {
         method: 'POST',
         body: { chamado: input.chamadoId, seen_at: input.seen },
       });
+    },
+    // Chat, parte 2 (migração 40). Lista com anexo, favorito e etiquetas. Enquanto a 40 não for
+    // aplicada, usa a lista da 35 e lê os anexos direto (RLS da 31); sem "etiquetas", a tela
+    // esconde etiquetas, favoritos e remover.
+    async chatThreads(token) {
+      try {
+        return await request('/rest/v1/rpc/book_chat_threads', { token, method: 'POST', body: {} });
+      } catch (error) {
+        if (!error.missing) throw error;
+      }
+      const list = await provider.ticketChats(token);
+      const ids = list.map((c) => c.id).filter((id) => /^[a-f0-9-]{36}$/.test(id));
+      const files = ids.length
+        ? await request(
+            `/rest/v1/book_support_messages?select=id,attachment&attachment=not.is.null&deleted_at=is.null&ticket_id=in.(${ids.join(',')})&limit=5000`,
+            { token },
+          )
+        : [];
+      const byId = new Map(files.map((f) => [f.id, f.attachment]));
+      return list.map((c) => ({
+        ...c,
+        mensagens: (c.mensagens || []).map((m) => ({ ...m, anexo: byId.get(m.id) || null })),
+      }));
+    },
+    // Conversa do chamado (cria no primeiro envio, como book_ticket_post): dá a pasta do anexo.
+    ticketThread(token, chamadoId) {
+      return request('/rest/v1/rpc/book_ticket_thread', {
+        token,
+        method: 'POST',
+        body: { chamado: chamadoId },
+      });
+    },
+    sendTicketFile(token, input) {
+      return request('/rest/v1/rpc/book_ticket_post', {
+        token,
+        method: 'POST',
+        body: {
+          message_id: input.id,
+          chamado: input.chamadoId,
+          message_kind: input.kind,
+          message_body: input.texto || '',
+          reply: input.respostaA || null,
+          file: input.file,
+        },
+      });
+    },
+    removeTicketParticipant(token, input) {
+      return request('/rest/v1/rpc/book_support_remove', {
+        token,
+        method: 'POST',
+        body: {
+          ticket: input.ticket,
+          target_user: input.usuario || null,
+          target_sector: input.setor || null,
+        },
+      });
+    },
+    favoriteChat(token, input) {
+      return request('/rest/v1/rpc/book_chat_favorite', {
+        token,
+        method: 'POST',
+        body: { origin: input.origem, message: input.id, favorite: input.favorita },
+      });
+    },
+    chatTags(token, input = {}) {
+      return request('/rest/v1/rpc/book_chat_tag_catalog', {
+        token,
+        method: 'POST',
+        body: { new_name: input.nome ?? null, new_color: input.cor ?? null },
+      });
+    },
+    tagChat(token, input) {
+      return request('/rest/v1/rpc/book_chat_tag_set', {
+        token,
+        method: 'POST',
+        body: { ticket: input.ticket, tag: input.etiqueta, tagged: input.marcada },
+      });
+    },
+    // Conversa da equipe (book_team_messages, migrações 13 e 31). Sem a 40, lê a tabela direto.
+    async teamChat(token, me) {
+      try {
+        return await request('/rest/v1/rpc/book_team_chat', { token, method: 'POST', body: {} });
+      } catch (error) {
+        if (!error.missing) throw error;
+      }
+      const rows = await request(
+        '/rest/v1/book_team_messages?select=*&order=created_at.desc,id.desc&limit=200',
+        { token },
+      );
+      return {
+        vistoEm: null,
+        extra: false,
+        mensagens: rows.reverse().map((m) => ({
+          id: m.id,
+          autorTipo: 'admin',
+          autorNome: m.author_name,
+          minha: m.author_id === me,
+          tipo: m.kind || 'texto',
+          texto: m.body,
+          criadaEm: m.created_at,
+          editadaEm: m.edited_at || null,
+          apagada: !!m.deleted_at,
+          respostaA: m.reply_to || null,
+          alvoNome: m.target_name || null,
+          anexo: m.deleted_at ? null : m.attachment || null,
+          favorita: false,
+          lida: false,
+          naoLida: false,
+        })),
+      };
+    },
+    sendTeamChat(token, input) {
+      return request('/rest/v1/rpc/book_team_post', {
+        token,
+        method: 'POST',
+        body: {
+          message_id: input.id,
+          message_kind: input.kind || (input.tipo === 'nota' ? 'nota' : 'texto'),
+          message_body: input.texto || '',
+          reply: input.respostaA || null,
+          file: input.file || null,
+        },
+      });
+    },
+    editTeamChat(token, input) {
+      return request('/rest/v1/rpc/book_team_edit', {
+        token,
+        method: 'POST',
+        body: { target: input.id, new_body: input.texto },
+      });
+    },
+    deleteTeamChat(token, input) {
+      return request('/rest/v1/rpc/book_team_delete', {
+        token,
+        method: 'POST',
+        body: { target: input.id },
+      });
+    },
+    readTeamChat(token, input) {
+      return request('/rest/v1/rpc/book_team_read', {
+        token,
+        method: 'POST',
+        body: { seen_at: input.seen },
+      });
+    },
+    // Pasta privada book-chat: envio, limpeza de envio que não virou mensagem e download.
+    // A política de cada operação é do banco (migração 31): pasta da própria pessoa, conversa
+    // aberta em que ela escreve e leitura só por quem lê a mensagem.
+    async uploadChatFile(token, filename, bytes, type) {
+      let response;
+      try {
+        response = await fetchImpl(new URL(`/storage/v1/object/book-chat/${filename}`, origin), {
+          method: 'POST',
+          signal: AbortSignal.timeout(60000),
+          redirect: 'error',
+          headers: { apikey: key, Authorization: `Bearer ${token}`, 'Content-Type': type },
+          body: bytes,
+        });
+      } catch {
+        throw failure(503, 'Falha ao enviar o anexo. Tente novamente.');
+      }
+      if (!response.ok)
+        throw failure(
+          response.status === 403 || response.status === 400 ? 403 : 502,
+          'O anexo não foi salvo. Confira se a conversa está aberta e se a migração do chat foi aplicada.',
+        );
+    },
+    removeChatFiles(token, paths) {
+      return request('/storage/v1/object/book-chat', {
+        token,
+        method: 'DELETE',
+        body: { prefixes: paths },
+      });
+    },
+    async chatFile(token, filename) {
+      let response;
+      try {
+        response = await fetchImpl(
+          new URL(`/storage/v1/object/authenticated/book-chat/${filename}`, origin),
+          {
+            signal: AbortSignal.timeout(60000),
+            redirect: 'error',
+            headers: { apikey: key, Authorization: `Bearer ${token}` },
+          },
+        );
+      } catch {
+        throw failure(503, 'Não foi possível carregar o anexo.');
+      }
+      if (!response.ok) throw failure(404, 'Anexo indisponível ou sem permissão de acesso.');
+      return response;
     },
     supportSummary(token) {
       return request('/rest/v1/rpc/book_support_summary', { token, method: 'POST', body: {} });

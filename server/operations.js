@@ -93,19 +93,23 @@ function fileBuffer(uri) {
   if (!bytes.length || bytes.length > 5 * 1024 * 1024)
     throw fail(413, 'Cada anexo deve ter até 5 MB.');
   const type = match[1];
-  const valid = {
-    'image/jpeg': () => bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255,
-    'image/png': () => bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])),
-    'image/gif': () => /^GIF8[79]a$/.test(bytes.subarray(0, 6).toString()),
-    'image/webp': () =>
-      bytes.subarray(0, 4).toString() === 'RIFF' && bytes.subarray(8, 12).toString() === 'WEBP',
-    'video/mp4': () => bytes.subarray(4, 8).toString() === 'ftyp',
-    'video/webm': () => bytes.subarray(0, 4).equals(Buffer.from([26, 69, 223, 163])),
-    'application/pdf': () => bytes.subarray(0, 5).toString() === '%PDF-',
-  }[type]();
-  if (!valid) throw fail(400, 'O conteúdo do arquivo não corresponde ao formato informado.');
+  if (!SIGNATURES[type](bytes))
+    throw fail(400, 'O conteúdo do arquivo não corresponde ao formato informado.');
   return { bytes, type };
 }
+// Assinatura (primeiros bytes) de cada formato aceito nos anexos. O chat (server/chat-files.js)
+// usa as mesmas e acrescenta áudio e planilha.
+const SIGNATURES = {
+  'image/jpeg': (bytes) => bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255,
+  'image/png': (bytes) =>
+    bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])),
+  'image/gif': (bytes) => /^GIF8[79]a$/.test(bytes.subarray(0, 6).toString()),
+  'image/webp': (bytes) =>
+    bytes.subarray(0, 4).toString() === 'RIFF' && bytes.subarray(8, 12).toString() === 'WEBP',
+  'video/mp4': (bytes) => bytes.subarray(4, 8).toString() === 'ftyp',
+  'video/webm': (bytes) => bytes.subarray(0, 4).equals(Buffer.from([26, 69, 223, 163])),
+  'application/pdf': (bytes) => bytes.subarray(0, 5).toString() === '%PDF-',
+};
 
 async function storeAttachments(changes, user, upload, uploadedPaths = []) {
   let total = 0;
@@ -150,4 +154,11 @@ async function storeAttachments(changes, user, upload, uploadedPaths = []) {
   }
   return prepared;
 }
-module.exports = { COLLECTIONS, validId, validateChanges, fileBuffer, storeAttachments };
+module.exports = {
+  COLLECTIONS,
+  SIGNATURES,
+  validId,
+  validateChanges,
+  fileBuffer,
+  storeAttachments,
+};
