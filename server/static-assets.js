@@ -16,7 +16,8 @@ async function asset(filename) {
       stamp,
       value: readFile(filename).then(async (bytes) => ({
         bytes,
-        gzip: bytes.length > 1024 && !/\.png$/i.test(filename) ? await compress(bytes) : null,
+        gzip:
+          bytes.length > 1024 && !/\.(png|woff2)$/i.test(filename) ? await compress(bytes) : null,
         etag: `W/"${createHash('sha256').update(bytes).digest('hex')}"`,
       })),
     };

@@ -1,12 +1,3 @@
-:root {
-  --azul: #0803b8;
-  --azul-escuro: #07028f;
-  --fundo: #f3f5f9;
-  --texto: #202638;
-  --suave: #687386;
-  --borda: #e1e6ef;
-  --sombra: 0 8px 24px rgba(24, 39, 75, 0.08);
-}
 * {
   box-sizing: border-box;
 }
@@ -14,7 +5,7 @@ body {
   margin: 0;
   color: var(--texto);
   background: var(--fundo);
-  font-family: Inter, 'Segoe UI', Arial, sans-serif;
+  font-family: var(--font);
 }
 header {
   min-height: 76px;
@@ -22,9 +13,9 @@ header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  color: white;
-  background: linear-gradient(115deg, var(--azul), #1713cf);
-  box-shadow: 0 4px 14px rgba(8, 3, 184, 0.2);
+  color: #fff;
+  background: linear-gradient(115deg, var(--azul), var(--brand-deep));
+  box-shadow: var(--sh);
 }
 header h1 {
   margin: 0;
@@ -43,9 +34,9 @@ button:hover {
 header button {
   padding: 10px 17px;
   border: 0;
-  border-radius: 9px;
+  border-radius: var(--r);
   color: var(--azul);
-  background: white;
+  background: var(--surface);
   cursor: pointer;
   font-weight: 650;
 }
@@ -54,8 +45,8 @@ main {
   margin: 30px auto 60px;
   padding: 28px;
   border: 1px solid var(--borda);
-  border-radius: 16px;
-  background: white;
+  border-radius: var(--r);
+  background: var(--surface);
   box-shadow: var(--sombra);
 }
 main h2 {
@@ -65,7 +56,7 @@ main h2 {
 label {
   display: block;
   margin-top: 16px;
-  color: #46516a;
+  color: var(--suave);
   font-size: 14px;
   font-weight: 650;
 }
@@ -76,10 +67,10 @@ textarea {
   width: 100%;
   margin-top: 7px;
   padding: 11px 12px;
-  border: 1px solid #cfd6e2;
-  border-radius: 8px;
+  border: 1px solid var(--borda);
+  border-radius: var(--r);
   color: var(--texto);
-  background: white;
+  background: var(--surface);
   font: inherit;
 }
 input:focus,
@@ -87,7 +78,7 @@ select:focus,
 textarea:focus {
   border-color: var(--azul);
   outline: none;
-  box-shadow: 0 0 0 3px rgba(8, 3, 184, 0.1);
+  box-shadow: 0 0 0 3px var(--focus-ring);
 }
 textarea {
   min-height: 120px;
@@ -97,8 +88,8 @@ main > button {
   margin-top: 20px;
   padding: 12px 18px;
   border: 0;
-  border-radius: 9px;
-  color: white;
+  border-radius: var(--r);
+  color: #fff;
   background: var(--azul);
   cursor: pointer;
   font-weight: 650;
@@ -113,20 +104,20 @@ main > button:hover {
 #preview video {
   max-width: 100%;
   max-height: 300px;
-  border-radius: 10px;
+  border-radius: var(--r);
 }
 .chamado {
   margin-top: 13px;
   padding: 18px;
   border: 1px solid var(--borda);
-  border-radius: 12px;
-  background: white;
-  box-shadow: 0 3px 12px rgba(24, 39, 75, 0.045);
+  border-radius: var(--r);
+  background: var(--surface);
+  box-shadow: var(--sh);
 }
 .finalizado {
-  color: #656c79;
-  background: #e9ecf1;
-  border-color: #d8dde5;
+  color: var(--suave);
+  background: var(--surface-soft);
+  border-color: var(--borda);
   filter: grayscale(0.6);
 }
 #mensagem {
@@ -158,10 +149,10 @@ hr {
   gap: 9px;
   padding: 14px 19px;
   border: 0;
-  border-radius: 999px;
-  color: white;
-  background: #174a8b;
-  box-shadow: 0 8px 24px rgba(16, 57, 102, 0.3);
+  border-radius: var(--r);
+  color: #fff;
+  background: var(--brand-action);
+  box-shadow: var(--sh2);
   cursor: pointer;
   font-weight: 700;
 }
@@ -179,9 +170,9 @@ hr {
   height: min(560px, calc(100vh - 110px));
   padding: 0 14px 14px;
   border: 1px solid var(--borda);
-  border-radius: 16px;
-  background: #fff;
-  box-shadow: 0 18px 55px rgba(16, 37, 67, 0.24);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--sh2);
 }
 .chat-cliente[hidden] {
   display: none;
@@ -192,9 +183,9 @@ hr {
   align-items: center;
   margin: 0 -14px 10px;
   padding: 15px;
-  border-radius: 16px 16px 0 0;
-  color: white;
-  background: linear-gradient(110deg, #12365d, #1f5b9c);
+  border-radius: var(--r) var(--r) 0 0;
+  color: #fff;
+  background: linear-gradient(110deg, var(--brand-deep), var(--brand-action));
 }
 .chat-topo strong,
 .chat-topo small {
@@ -206,7 +197,7 @@ hr {
 }
 .chat-topo button {
   border: 0;
-  color: white;
+  color: #fff;
   background: transparent;
   font-size: 27px;
   cursor: pointer;
@@ -222,7 +213,7 @@ hr {
   min-height: 100px;
   overflow-y: auto;
   padding: 12px;
-  background: #f4f7fb;
+  background: var(--surface-soft);
 }
 .chat-vazio {
   color: var(--suave);
@@ -232,16 +223,16 @@ hr {
   max-width: 85%;
   margin: 8px 0;
   padding: 10px 12px;
-  border: 1px solid #e1e8f0;
-  border-radius: 12px 12px 12px 3px;
-  background: white;
+  border: 1px solid var(--borda);
+  border-radius: var(--r) var(--r) var(--r) 3px;
+  background: var(--surface);
   overflow-wrap: anywhere;
 }
 .mensagem-chat.minha-mensagem {
   margin-left: auto;
-  border-color: #c8ddf2;
-  border-radius: 12px 12px 3px 12px;
-  background: #eaf3fb;
+  border-color: var(--borda);
+  border-radius: var(--r) var(--r) 3px var(--r);
+  background: var(--brand-soft);
 }
 .mensagem-chat p {
   margin: 5px 0;
@@ -264,9 +255,9 @@ hr {
 .chat-enviar button {
   padding: 0 14px;
   border: 0;
-  border-radius: 8px;
-  color: white;
-  background: #1d5b98;
+  border-radius: var(--r);
+  color: #fff;
+  background: var(--brand-action);
   cursor: pointer;
   font-weight: 650;
 }
@@ -281,37 +272,30 @@ hr {
   }
 }
 
-:root {
-  --azul: #174a8b;
-  --azul-escuro: #103966;
-  --fundo: #f4f7fb;
-  --borda: #dce5ef;
-  --sombra: 0 14px 38px rgba(25, 48, 80, 0.08);
-}
 body {
-  color: #1d2939;
-  background: linear-gradient(180deg, #edf3f9 0, var(--fundo) 340px);
+  color: var(--texto);
+  background: linear-gradient(180deg, var(--surface-soft) 0, var(--fundo) 340px);
 }
 header {
-  background: linear-gradient(110deg, #12365d, #1f5b9c);
-  box-shadow: 0 5px 22px rgba(16, 57, 102, 0.16);
+  background: linear-gradient(110deg, var(--brand-deep), var(--brand-action));
+  box-shadow: var(--sh2);
 }
 main {
-  border-color: #e1e8f0;
-  border-radius: 18px;
+  border-color: var(--borda);
+  border-radius: var(--r);
   box-shadow: var(--sombra);
 }
 main h2 {
-  color: #172b45;
+  color: var(--texto);
   letter-spacing: -0.35px;
 }
 form button[type='submit'] {
   margin-top: 20px;
   padding: 12px 18px;
   border: 0;
-  border-radius: 10px;
-  color: white;
-  background: #1d5b98;
+  border-radius: var(--r);
+  color: #fff;
+  background: var(--brand-action);
   cursor: pointer;
   font-weight: 700;
   transition:
@@ -320,19 +304,19 @@ form button[type='submit'] {
 }
 form button[type='submit']:hover {
   transform: translateY(-1px);
-  background: #103966;
+  background: var(--brand-deep);
 }
 .chamado {
-  border-color: #e1e8f0;
-  border-radius: 14px;
-  box-shadow: 0 8px 22px rgba(25, 48, 80, 0.06);
+  border-color: var(--borda);
+  border-radius: var(--r);
+  box-shadow: var(--sh2);
 }
 #preview img,
 #preview video {
   border: 1px solid var(--borda);
-  border-radius: 12px;
+  border-radius: var(--r);
 }
 :focus-visible {
-  outline: 3px solid rgba(55, 119, 188, 0.42);
+  outline: 3px solid var(--brand-focus);
   outline-offset: 2px;
 }

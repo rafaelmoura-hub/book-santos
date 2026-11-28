@@ -57,7 +57,7 @@
     }
     document
       .querySelector('meta[name="theme-color"]')
-      ?.setAttribute('content', dark ? '#081824' : '#042d46');
+      ?.setAttribute('content', dark ? '#0e1217' : '#ffffff');
     window.dispatchEvent(new Event('book:theme'));
   }
   apply();

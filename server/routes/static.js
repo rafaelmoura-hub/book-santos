@@ -5,7 +5,7 @@ const { fail } = require('../app/http');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const ALLOWED_FILE =
-  /^\/(login\.(html|css|js)|assets\/(api|session|store|money|periods|catalog|events|notifications|processes|accessibility|legal|theme|mobile|auth|dictation)\.js|assets\/(ui|legal|brand|layout|mobile)\.css|assets\/book-task-logo\.png|assets\/login-skyline\.svg|(adm|cliente|hotel)\/[a-z]+\.(html|css|js))$/;
+  /^\/(login\.(html|css|js)|assets\/(api|session|store|money|periods|catalog|events|notifications|processes|accessibility|legal|theme|mobile|auth|dictation)\.js|assets\/(ui|legal|brand|layout|mobile)\.css|assets\/book-task-logo\.png|assets\/inter\.woff2|assets\/login-skyline\.svg|(adm|cliente|hotel)\/[a-z]+\.(html|css|js))$/;
 const TEXT_TYPES = {
   '.html': 'text/html',
   '.css': 'text/css',
@@ -31,7 +31,7 @@ async function serveStatic({ req, res, route, user }) {
   // Only allowlisted application files reach this cache, after access checks.
   const content = await asset(path.join(ROOT, file));
   res.setHeader('Vary', 'Accept-Encoding');
-  if (/\.(css|js|png|svg)$/.test(file)) {
+  if (/\.(css|js|png|svg|woff2)$/.test(file)) {
     const etag = content.etag;
     res.setHeader('ETag', etag);
     res.setHeader('Cache-Control', 'private, max-age=0, must-revalidate');
@@ -45,7 +45,9 @@ async function serveStatic({ req, res, route, user }) {
   const contentType =
     path.extname(file) === '.png'
       ? 'image/png'
-      : `${TEXT_TYPES[path.extname(file)]}; charset=utf-8`;
+      : path.extname(file) === '.woff2'
+        ? 'font/woff2'
+        : `${TEXT_TYPES[path.extname(file)]}; charset=utf-8`;
   res.writeHead(200, {
     'Content-Type': contentType,
     'Content-Length': bytes.length,

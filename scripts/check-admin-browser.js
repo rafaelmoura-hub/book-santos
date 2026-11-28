@@ -1076,6 +1076,9 @@ async function main() {
     );
     await send('Page.navigate', { url: base + '/adm/admin.html' });
     await wait("typeof mostrarAba === 'function' && !document.body.hidden");
+    await evaluate(
+      "document.fonts.load('16px Inter').then(()=>document.fonts.ready).then(()=>{if(![...document.fonts].some(f=>f.family.replace(/\"/g,'')==='Inter'&&f.status==='loaded'))throw Error('Fonte Inter não carregou')})",
+    );
     await send('Emulation.setEmulatedMedia', {
       features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }],
     });
@@ -2178,6 +2181,7 @@ async function main() {
         clientPermissions: true,
         backupAndVerification: true,
         responsiveWidths: [320, 360, 390, 1440],
+        interFont: true,
         mobileBottomNavigation: true,
         mobileMoreMenu: true,
         mobileClientHome: true,

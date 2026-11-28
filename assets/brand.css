@@ -1,84 +1,141 @@
-/* BOOK TASK — palette taken from the supplied logo, with accessible night colors. */
+/* BOOK TASK: tokens do visual aprovado (artifacts/sistema), claro e escuro. Fonte única das cores. */
+/* Inter hospedada no próprio servidor (licença OFL em assets/inter-LICENSE.txt): nenhuma fonte externa. */
+@font-face {
+  font-family: Inter;
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/assets/inter.woff2') format('woff2');
+}
 :root {
   color-scheme: light;
-  --brand-deep: #042d46;
-  --brand-action: #064460;
-  --brand-link: #0b506f;
-  --surface: #ffffff;
-  --surface-soft: #eaf2f6;
-  --control: #ffffff;
-  --control-border: #738c9c;
-  --azul: #0b506f;
-  --azul-escuro: #042d46;
-  --fundo: #f3f7fa;
-  --texto: #183344;
-  --suave: #4f6776;
-  --borda: #c1d3de;
-  --brand-focus: #0b668a;
-  --danger: #a32d29;
-  --danger-soft: #fff0ee;
-  --chart-blue: #0b5978;
-  --chart-green: #198668;
+  --font: Inter, 'Segoe UI', system-ui, -apple-system, Roboto, Arial, sans-serif;
+  --n100: #ffffff;
+  --n200: #f7f8fa;
+  --n300: #edeff3;
+  --n400: #dcdfe5;
+  --n500: #ccd1d7;
+  --n700: #919ea8;
+  --n800: #6d7b88;
+  --n900: #4b5863;
+  --n1000: #101820;
+  --brand: #005efc;
+  --brand-h: #0952cc;
+  --brand-soft: #e5efff;
+  --brand-ink: #003793;
+  --red: #b2011b;
+  --red-bg: #ffe9e8;
+  --orange: #9f3500;
+  --orange-bg: #ffeee2;
+  --yellow: #6d5600;
+  --yellow-bg: #fff6d6;
+  --green: #085c40;
+  --green-bg: #e3f5ec;
+  --gray-bg: #edeff3;
+  --late: #c22e00;
+  --ok: #1e8a5a;
+  --r: 4px;
+  --r-lg: 8px;
+  --sh: 0 4px 8px rgba(38, 50, 56, 0.05);
+  --sh2: 0 24px 24px rgba(38, 50, 56, 0.08);
+  --scrim: rgba(16, 24, 32, 0.35);
+  --focus-ring: rgba(0, 94, 252, 0.18);
+  /* Nomes usados pelo CSS existente, agora apontando para os tokens. */
+  --brand-deep: var(--brand-h);
+  --brand-action: var(--brand);
+  --brand-link: var(--brand-h);
+  --brand-focus: var(--brand);
+  --badge-red: #b2011b;
+  --surface: var(--n100);
+  --surface-soft: var(--n200);
+  --control: var(--n100);
+  --control-border: #7f8b97;
+  --azul: var(--brand-link);
+  --azul-escuro: var(--brand-deep);
+  --fundo: var(--n200);
+  --texto: var(--n1000);
+  --suave: var(--n900);
+  --borda: var(--n400);
+  --sombra: var(--sh);
+  --danger: var(--red);
+  --danger-soft: var(--red-bg);
+  --chart-blue: var(--brand);
+  --chart-green: var(--ok);
 }
+/* Escuro: cores próprias (artifacts/sistema/tema.part.html), não é o claro invertido. */
 html[data-theme='dark'] {
   color-scheme: dark;
-  --brand-action: #17627f;
-  --brand-link: #8dd3f1;
-  --surface: #102b3c;
-  --surface-soft: #17394c;
-  --control: #0c2231;
-  --control-border: #7395a9;
-  --azul: #8dd3f1;
-  --azul-escuro: #a4ddf4;
-  --fundo: #081824;
-  --texto: #e8f2f7;
-  --suave: #afc4d1;
-  --borda: #416174;
-  --brand-focus: #8dd3f1;
-  --danger: #ffb4ab;
-  --danger-soft: #46282e;
-  --chart-blue: #75c8ed;
-  --chart-green: #5ed3aa;
+  --n100: #161b22;
+  --n200: #0e1217;
+  --n300: #1f262e;
+  --n400: #2b333d;
+  --n500: #3a4552;
+  --n700: #7f8b97;
+  --n800: #9aa5b1;
+  --n900: #c3ccd5;
+  --n1000: #eef2f6;
+  --brand: #2f6fed;
+  --brand-h: #4a84f5;
+  --brand-soft: #132544;
+  --brand-ink: #a8c6ff;
+  --red: #ff8f86;
+  --red-bg: #3b1716;
+  --orange: #ffb37a;
+  --orange-bg: #3a2311;
+  --yellow: #f5d36b;
+  --yellow-bg: #332a0b;
+  --green: #6fd3a6;
+  --green-bg: #0f2c21;
+  --gray-bg: #232a33;
+  --late: #ff8a70;
+  --ok: #6fd3a6;
+  --sh: 0 4px 10px rgba(0, 0, 0, 0.35);
+  --sh2: 0 24px 48px rgba(0, 0, 0, 0.5);
+  --scrim: rgba(0, 0, 0, 0.55);
+  --focus-ring: rgba(47, 111, 237, 0.35);
+  --brand-deep: #255fd6;
+  --brand-link: var(--brand-ink);
+  --chart-blue: #4c8dff;
+  --control: var(--n200);
+  --control-border: var(--n700);
 }
 html {
   background: var(--fundo);
+  font-family: var(--font);
+}
+body {
+  font-family: var(--font);
+}
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+::selection {
+  background: var(--brand-soft);
+  color: var(--brand-ink);
 }
 .deadline {
   padding: 6px 10px;
   border-left: 4px solid currentColor;
-  border-radius: 5px;
+  border-radius: var(--r);
 }
 .deadline.deadline-future {
-  color: #4b5563;
-  background: #f1f3f5;
+  color: var(--n900);
+  background: var(--gray-bg);
 }
 .deadline.deadline-today {
-  color: #914000;
-  background: #fff0d9;
+  color: var(--orange);
+  background: var(--orange-bg);
 }
 .deadline.deadline-late {
-  color: #a32020;
-  background: #fff0ee;
+  color: var(--red);
+  background: var(--red-bg);
 }
 .deadline.deadline-done {
-  color: #17623d;
-  background: #e5f5eb;
-}
-html[data-theme='dark'] .deadline-future {
-  color: #c5cdd6;
-  background: #263544;
-}
-html[data-theme='dark'] .deadline-today {
-  color: #ffbf75;
-  background: #493015;
-}
-html[data-theme='dark'] .deadline-late {
-  color: #ffb4ab;
-  background: #46282e;
-}
-html[data-theme='dark'] .deadline-done {
-  color: #87e2b2;
-  background: #173e2c;
+  color: var(--green);
+  background: var(--green-bg);
 }
 .card-activity {
   margin-top: 20px;
@@ -111,7 +168,7 @@ html[data-theme='dark'] .deadline-done {
   min-width: 0;
   padding: 10px;
   border: 1px solid var(--control-border);
-  border-radius: 8px;
+  border-radius: var(--r);
   font: inherit;
 }
 .activity-filters button {
@@ -130,7 +187,7 @@ body[data-screen] > nav {
   border-color: var(--borda);
 }
 body[data-screen] > header {
-  border-bottom-color: var(--brand-deep);
+  border-bottom-color: var(--borda);
 }
 @view-transition {
   navigation: none;
@@ -151,7 +208,7 @@ body[data-screen='admin.js'] > main {
   padding: 24px;
   background: var(--surface);
   border: 1px solid var(--borda);
-  border-radius: 12px;
+  border-radius: var(--r);
 }
 .onboarding-catalog label {
   display: grid;
@@ -217,6 +274,25 @@ header h1.brand-heading::before {
   object-fit: contain;
   flex: none;
 }
+/* Logo nova (livro-seta): no escuro a página esquerda fica branca e a direita azul claro.
+   O servidor só publica o PNG claro; a versão escura vem como imagem embutida (CSP aceita data:)
+   e o PNG é empurrado para fora da caixa, sem JS e sem piscar ao trocar o tema. */
+html[data-theme='dark'] .brand-logo {
+  object-position: -9999px 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -14 100 100'%3E%3Cpath fill='%23fff' d='M50 0 0 32v40l50-32z'/%3E%3Cpath fill='%235C9BFF' d='m50 0 50 32v40L50 40z'/%3E%3C/svg%3E")
+    center / contain no-repeat content-box;
+}
+.brand-heading > span,
+.brand-link {
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.brand-task {
+  color: var(--brand);
+}
+html[data-theme='dark'] .brand-task {
+  color: #5c9bff;
+}
 .login-box .brand-heading {
   flex-direction: column;
   gap: 12px;
@@ -263,13 +339,11 @@ dialog {
   color: var(--texto);
   border-color: var(--borda);
 }
-.login-box {
-  border-top-color: var(--brand-deep);
-}
+.login-box,
 .modal-conteudo,
 .decision-section,
 .chamado {
-  border-top-color: var(--brand-action);
+  border-top-color: var(--borda);
 }
 .workspace-heading,
 .ai-credentials,
@@ -290,13 +364,17 @@ dialog {
 .attachment-row,
 .ai-action,
 .workspace-connection,
-.mensagem-chat.minha-mensagem,
-.item-conversa-chat.selecionada,
 .help-panel,
 .grupo-checklist {
   background: var(--surface-soft);
   color: var(--texto);
   border-color: var(--borda);
+}
+.mensagem-chat.minha-mensagem,
+.item-conversa-chat.selecionada {
+  background: var(--brand-soft);
+  color: var(--texto);
+  border-color: var(--brand-soft);
 }
 .notification-item {
   background: var(--surface-soft) !important;
@@ -304,7 +382,7 @@ dialog {
 }
 .notification-toast {
   background: var(--brand-action);
-  color: white;
+  color: #fff;
 }
 h1,
 h2,
@@ -390,7 +468,7 @@ input[type='radio'] {
 input[type='file']::file-selector-button {
   padding: 8px;
   border: 1px solid var(--control-border);
-  border-radius: 6px;
+  border-radius: var(--r);
   background: var(--surface-soft);
   color: var(--texto);
 }
@@ -405,12 +483,12 @@ input[type='file']::file-selector-button {
 .opcoes-dados button,
 .legal-page .legal-actions button {
   background: var(--brand-action);
-  color: white;
+  color: #fff;
 }
 .acao-principal:hover,
 .login-box button[type='submit']:hover {
   background: var(--brand-deep);
-  color: white;
+  color: #fff;
 }
 .botao-secundario,
 body[data-screen] header > button,
@@ -423,24 +501,44 @@ button.fechar,
 .workspace-list button,
 .workspace-panel-tabs button {
   background: var(--surface);
-  color: var(--brand-link);
-  border-color: var(--control-border);
+  color: var(--texto);
+  border-color: var(--n500);
+}
+.botao-secundario:hover,
+body[data-screen] header > button:hover,
+.workspace-actions button:hover,
+.sync-toolbar button:hover,
+.sync-tools summary:hover,
+.financeiro-abas button:hover,
+.workspace-list button:hover,
+.workspace-panel-tabs button:hover {
+  background: var(--n300);
+  color: var(--texto);
 }
 body[data-screen] nav button {
   color: var(--suave);
   background: transparent;
 }
-body[data-screen] nav button.ativa,
-.financeiro-abas button.ativa,
 .workspace-badge {
-  color: white;
+  color: #fff;
   background: var(--brand-action);
 }
-body[data-screen] nav button:hover,
+body[data-screen] nav button.ativa,
+.financeiro-abas button.ativa,
+.financeiro-abas button.ativa:hover {
+  color: var(--brand-link);
+  background: var(--brand-soft);
+  border-color: var(--brand-soft);
+  font-weight: 600;
+}
+body[data-screen] nav button:hover {
+  background: var(--n300);
+  color: var(--texto);
+}
 .grouped-navigation .nav-group-active > summary,
 .routine-actions [aria-pressed='true'],
 .workspace-panel-tabs button[aria-pressed='true'] {
-  background: var(--surface-soft);
+  background: var(--brand-soft);
   color: var(--brand-link);
 }
 .grouped-navigation .nav-group > summary {
@@ -452,30 +550,26 @@ body[data-screen] nav button:hover,
 .grouped-navigation .nav-group-items {
   border-left-color: var(--control-border);
 }
-.cards > .card:first-child {
-  background: var(--brand-action);
-  border-color: var(--brand-action);
-}
-.cards > .card:first-child h3,
-.cards > .card:first-child p {
-  color: white;
-}
+/* Números do topo: todos iguais, sem cartão pintado (como os indicadores do protótipo). */
+.cards > .card:first-child,
 .cards > .card:nth-child(2) {
-  background: var(--surface-soft);
+  background: var(--surface);
   border-color: var(--borda);
 }
+.cards > .card:first-child h3,
 .cards > .card:nth-child(2) h3 {
   color: var(--suave);
 }
 .card p,
+.cards > .card:first-child p,
 .cards > .card:nth-child(2) p,
 .routine-card h3 {
   color: var(--texto);
 }
 .selo-status,
 .feedback-grade {
-  background: var(--surface-soft);
-  color: var(--brand-link);
+  background: var(--brand-soft);
+  color: var(--brand-ink);
 }
 .feedback-grade[data-grade='Crítico'] {
   background: var(--danger-soft);
@@ -530,10 +624,22 @@ body[data-screen] nav button:hover,
   background: var(--surface-soft);
   color: var(--suave);
 }
-.chat-topo,
+/* Topo da conversa claro, como no protótipo; o botão de enviar segue azul. */
+.chat-topo {
+  background: var(--surface);
+  color: var(--texto);
+  border-bottom: 1px solid var(--borda);
+}
+.chat-topo small {
+  color: var(--suave);
+  opacity: 1;
+}
+.chat-topo button {
+  color: var(--suave);
+}
 .chat-enviar button {
   background: var(--brand-action);
-  color: white;
+  color: #fff;
 }
 .planilha th {
   background: var(--surface-soft);
@@ -553,7 +659,7 @@ body[data-screen] nav button:hover,
 }
 .chat-topo h2,
 .chat-topo h3 {
-  color: white;
+  color: var(--texto);
 }
 .workspace-actions button[aria-pressed='true'],
 .item-conversa-chat:hover,
@@ -585,8 +691,8 @@ body[data-screen] nav button:hover,
   border-color: var(--brand-focus);
 }
 :where(button, summary, a, input, select, textarea, [tabindex]):focus-visible {
-  outline: 3px solid var(--brand-focus) !important;
-  outline-offset: 3px;
+  outline: 2px solid var(--brand-focus) !important;
+  outline-offset: 2px;
 }
 .theme-toggle,
 body[data-screen] header > .theme-toggle {
@@ -600,9 +706,9 @@ body[data-screen] header > .theme-toggle {
   min-height: 44px;
   margin: 0;
   padding: 9px 12px;
-  border: 1px solid var(--control-border);
-  border-radius: 9px;
-  color: var(--brand-link);
+  border: 1px solid var(--n500);
+  border-radius: var(--r);
+  color: var(--texto);
   background: var(--surface);
   cursor: pointer;
   font: inherit;
@@ -615,8 +721,11 @@ body[data-screen] header > .theme-toggle {
 }
 .theme-toggle[data-dark='true'],
 body[data-screen] header > .theme-toggle[data-dark='true'] {
-  background: var(--surface-soft);
-  border-color: var(--brand-focus);
+  background: var(--surface);
+  border-color: var(--n500);
+}
+.theme-toggle:hover {
+  background: var(--n300);
 }
 .theme-floating {
   position: fixed;
@@ -665,7 +774,7 @@ body[data-screen='admin.js'] > .legal-footer {
   justify-content: center;
   background: var(--surface-soft);
   border: 1px solid var(--borda);
-  border-radius: 10px;
+  border-radius: var(--r);
   padding: 12px;
 }
 .legal-page main {

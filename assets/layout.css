@@ -1,36 +1,13 @@
-/* BOOK TASK · layout adapted to the supplied operational screen references. */
+/* BOOK TASK: layout do painel. Cores vêm dos tokens de assets/brand.css (visual aprovado em artifacts/sistema). */
 :root {
-  --brand-action: #007e8a;
-  --brand-link: #006b79;
-  --brand-deep: #062e40;
-  --surface: #fff;
-  --surface-soft: #edf5f8;
-  --fundo: #f1f7fb;
-  --texto: #102f40;
-  --suave: #496276;
-  --borda: #c8dbe6;
-  --control-border: #8aa8b9;
-  --brand-focus: #007581;
   --layout-sidebar: 244px;
-}
-html[data-theme='dark'] {
-  --brand-action: #167789;
-  --brand-link: #77ddd7;
-  --surface: #102936;
-  --surface-soft: #153441;
-  --fundo: #071a25;
-  --texto: #eff6fa;
-  --suave: #b2c9d5;
-  --borda: #3f6677;
-  --control: #0c2432;
-  --control-border: #6d92a4;
-  --brand-focus: #77ddd7;
+  --layout-top: 64px;
 }
 body[data-screen='admin.js'] {
   display: block;
   margin: 0;
   padding: 0;
-  font-family: 'Segoe UI', Arial, sans-serif;
+  font-family: var(--font);
   font-size: 14px;
   line-height: 1.5;
 }
@@ -40,8 +17,8 @@ body[data-screen='admin.js'] > header {
   z-index: 35;
   margin-left: var(--layout-sidebar);
   height: auto;
-  min-height: 72px;
-  padding: 12px 24px;
+  min-height: var(--layout-top);
+  padding: 10px 24px;
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -56,81 +33,86 @@ body[data-screen='admin.js'] > header > .brand-heading {
   top: 0;
   z-index: 46;
   width: var(--layout-sidebar);
-  height: 96px;
+  height: calc(var(--layout-top) + 1px);
   box-sizing: border-box;
   margin: 0;
-  padding: 18px;
-  color: #fff;
-  background: #062e40;
-  font-size: 21px;
-  letter-spacing: -0.7px;
+  padding: 0 20px;
+  color: var(--texto);
+  background: var(--surface);
+  border-right: 1px solid var(--borda);
+  border-bottom: 1px solid var(--borda);
+  font-size: 19px;
+  letter-spacing: -0.4px;
   gap: 10px;
 }
 body[data-screen='admin.js'] > header .brand-logo {
-  width: 58px;
-  height: 58px;
+  width: 34px;
+  height: 34px;
 }
+/* Menu lateral claro, como no protótipo: item ativo em azul suave. */
 body[data-screen='admin.js'] > nav.grouped-navigation {
   position: fixed;
   left: 0;
-  top: 96px;
+  top: calc(var(--layout-top) + 1px);
   bottom: 0;
   z-index: 40;
   width: var(--layout-sidebar);
   box-sizing: border-box;
-  padding: 12px 14px 24px;
+  padding: 8px 12px 24px;
   overflow-y: auto;
   display: block;
-  background: #062e40;
-  color: #fff;
+  background: var(--surface);
+  color: var(--texto);
   border: 0;
-  border-right: 1px solid #315b6e;
+  border-right: 1px solid var(--borda);
   scrollbar-width: thin;
-  scrollbar-color: #487687 #062e40;
+  scrollbar-color: var(--n500) var(--surface);
 }
 body[data-screen='admin.js'] > nav .aba {
   display: flex;
   align-items: center;
   gap: 12px;
   width: 100%;
-  margin: 3px 0;
-  padding: 10px 12px;
-  min-height: 42px;
+  margin: 2px 0;
+  padding: 8px 12px;
+  min-height: 40px;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--r);
   background: transparent;
-  color: #eef7fa;
+  color: var(--n900);
   font: inherit;
+  font-weight: 500;
   text-align: left;
   box-shadow: none;
 }
 body[data-screen='admin.js'] > nav .aba:hover {
-  background: #194b60;
-  color: #fff;
+  background: var(--n300);
+  color: var(--texto);
 }
-body[data-screen='admin.js'] > nav .aba.ativa {
-  background: #007e8a;
-  color: #fff;
-  border-color: #37a8b1;
-  font-weight: 650;
+body[data-screen='admin.js'] > nav .aba.ativa,
+body[data-screen='admin.js'] > nav .aba.ativa:hover {
+  background: var(--brand-soft);
+  color: var(--brand-link);
+  border-color: transparent;
+  font-weight: 600;
 }
 body[data-screen='admin.js'] > nav .nav-group {
   display: block;
   width: 100%;
-  margin: 18px 0 0;
+  margin: 12px 0 0;
   border: 0;
-  border-top: 1px solid #416576;
+  border-top: 1px solid var(--borda);
   border-radius: 0;
   background: transparent;
   box-shadow: none;
 }
 body[data-screen='admin.js'] > nav .nav-group > summary {
-  padding: 13px 8px 7px;
+  padding: 12px 8px 6px;
   background: transparent;
-  color: #b9d3df;
+  color: var(--suave);
   font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.7px;
+  letter-spacing: 0.6px;
   text-transform: uppercase;
   border: 0;
   list-style: none;
@@ -194,7 +176,7 @@ body[data-screen='admin.js'] > main section {
   font: inherit;
   color: var(--suave);
   border: 1px solid var(--borda);
-  border-radius: 8px;
+  border-radius: var(--r);
   background: var(--control, var(--surface));
   padding: 9px 12px;
   display: flex;
@@ -214,14 +196,14 @@ body[data-screen='admin.js'] > main section {
 .layout-command {
   width: min(480px, calc(100% - 32px));
   border: 1px solid var(--borda);
-  border-radius: 14px;
+  border-radius: var(--r-lg);
   padding: 22px;
   background: var(--surface);
   color: var(--texto);
-  box-shadow: 0 20px 80px #0004;
+  box-shadow: var(--sh2);
 }
 .layout-command::backdrop {
-  background: #001b2c80;
+  background: var(--scrim);
 }
 .layout-command input {
   width: 100%;
@@ -229,7 +211,7 @@ body[data-screen='admin.js'] > main section {
   margin: 12px 0;
   padding: 12px;
   border: 1px solid var(--control-border);
-  border-radius: 8px;
+  border-radius: var(--r-lg);
   background: var(--control, var(--surface));
   color: var(--texto);
   font: inherit;
@@ -244,7 +226,7 @@ body[data-screen='admin.js'] > main section {
   padding: 11px;
   text-align: left;
   border: 1px solid var(--borda);
-  border-radius: 7px;
+  border-radius: var(--r-lg);
   background: var(--surface-soft);
   color: var(--texto);
   font: inherit;
@@ -267,7 +249,7 @@ body[data-screen='admin.js'] > header > button[data-on-click='sair()'] {
   color: var(--suave);
   border: 1px solid var(--borda);
   padding: 8px 12px;
-  border-radius: 8px;
+  border-radius: var(--r);
 }
 body[data-screen='admin.js'] > header .notifications {
   order: 4;
@@ -298,20 +280,19 @@ body[data-screen='admin.js'] .titulo-secao {
   margin-bottom: 22px;
 }
 body[data-screen='admin.js'] .acao-principal {
-  background: #007e8a;
+  background: var(--brand-action);
   color: #fff;
-  border: 1px solid #007e8a;
+  border: 1px solid var(--brand-action);
   box-shadow: none;
-  border-radius: 8px;
+  border-radius: var(--r);
 }
-html[data-theme='dark'] body[data-screen='admin.js'] .acao-principal {
-  background: #36c5be;
-  color: #042b34;
-  border-color: #36c5be;
+body[data-screen='admin.js'] .acao-principal:hover {
+  background: var(--brand-deep);
+  border-color: var(--brand-deep);
 }
 body[data-screen='admin.js'] .botao-secundario {
-  border: 1px solid var(--control-border);
-  border-radius: 8px;
+  border: 1px solid var(--n500);
+  border-radius: var(--r);
   box-shadow: none;
 }
 body[data-screen='admin.js'] .card,
@@ -320,8 +301,8 @@ body[data-screen='admin.js'] .hotel,
 body[data-screen='admin.js'] .decision-section,
 body[data-screen='admin.js'] .routine-card {
   border: 1px solid var(--borda);
-  border-radius: 11px;
-  box-shadow: 0 2px 3px #062e4005;
+  border-radius: var(--r);
+  box-shadow: var(--sh);
 }
 body[data-screen='admin.js'] .card {
   border-top: 1px solid var(--borda);
@@ -332,7 +313,7 @@ body[data-screen='admin.js'] .card p {
 }
 body[data-screen='admin.js'] .planilha-wrap,
 body[data-screen='admin.js'] .painel-chat {
-  border-radius: 12px;
+  border-radius: var(--r);
   border: 1px solid var(--borda);
   box-shadow: none;
 }
@@ -347,7 +328,7 @@ body[data-screen='admin.js'] .planilha td {
 }
 body[data-screen='admin.js'] .routine-column {
   border: 1px solid var(--borda);
-  border-radius: 12px;
+  border-radius: var(--r);
   min-height: 360px;
   padding: 10px;
   background: var(--surface-soft);
@@ -355,7 +336,7 @@ body[data-screen='admin.js'] .routine-column {
 }
 body[data-screen='admin.js'] .routine-column > h3 {
   padding: 12px;
-  border-radius: 8px;
+  border-radius: var(--r);
   background: var(--surface);
   margin: 0 0 12px;
   font-size: 15px;
@@ -375,14 +356,14 @@ body[data-screen='admin.js'] .financeiro-periodo,
 body[data-screen='admin.js'] .filtros-card {
   padding: 18px;
   border: 1px solid var(--borda);
-  border-radius: 12px;
+  border-radius: var(--r);
   background: var(--surface);
 }
 body[data-screen='admin.js'] #visaoBackup {
   padding: 24px;
   background: var(--surface);
   border: 1px solid var(--borda);
-  border-radius: 12px;
+  border-radius: var(--r);
 }
 body[data-screen='admin.js'] #backupOpcoes {
   display: grid;
@@ -397,7 +378,7 @@ body[data-screen='admin.js'] #backupOpcoes label {
   gap: 8px;
   padding: 12px;
   border: 1px solid var(--borda);
-  border-radius: 8px;
+  border-radius: var(--r);
   color: var(--texto);
   font-weight: 500;
   margin: 0;
@@ -424,11 +405,11 @@ body[data-screen='admin.js'] .onboarding-catalog {
 }
 body[data-screen='admin.js'] input[type='checkbox'],
 body[data-screen='admin.js'] input[type='radio'] {
-  accent-color: #007e8a;
+  accent-color: var(--brand);
 }
 body[data-screen='admin.js'] .workspace-dialog,
 body[data-screen='admin.js'] .collaboration-dialog {
-  border-radius: 14px;
+  border-radius: var(--r-lg);
   border: 1px solid var(--borda);
 }
 body[data-screen='admin.js'] .workspace-thread,
@@ -437,7 +418,7 @@ body[data-screen='admin.js'] .chat-mensagens {
 }
 body[data-screen='admin.js'] .mensagem-chat {
   border: 1px solid var(--borda);
-  border-radius: 10px;
+  border-radius: var(--r);
   box-shadow: none;
 }
 body.login-page {
@@ -448,16 +429,25 @@ body.login-page {
   padding: 0;
   min-height: 100svh;
   background: var(--fundo);
-  font-family: 'Segoe UI', Arial, sans-serif;
+  font-family: var(--font);
 }
 .login-brand-panel {
   position: absolute;
   inset: 0 auto 0 0;
   width: 38%;
   min-height: 100svh;
-  background: #062e40;
+  /* Painel da marca claro, com o mesmo degradê suave do login do protótipo. */
+  background:
+    radial-gradient(60% 55% at 70% 35%, #e5efff 0, rgba(229, 239, 255, 0) 70%),
+    radial-gradient(50% 50% at 30% 75%, #eeeaff 0, rgba(238, 234, 255, 0) 70%), #f7f8fc;
+  border-right: 1px solid var(--borda);
   overflow: hidden;
-  color: #fff;
+  color: var(--texto);
+}
+html[data-theme='dark'] .login-brand-panel {
+  background:
+    radial-gradient(60% 55% at 70% 35%, #132544 0, rgba(19, 37, 68, 0) 70%),
+    radial-gradient(50% 50% at 30% 75%, #1e1838 0, rgba(30, 24, 56, 0) 70%), #0e1217;
 }
 .login-brand-copy {
   position: absolute;
@@ -477,7 +467,7 @@ body.login-page {
 .login-brand-copy > p:last-child {
   font-size: clamp(15px, 1.7vw, 21px);
   line-height: 1.5;
-  color: #e6f1f7;
+  color: var(--suave);
 }
 .login-skyline {
   position: absolute;
@@ -488,6 +478,9 @@ body.login-page {
   object-fit: cover;
   object-position: top;
   opacity: 0.68;
+}
+html[data-theme='dark'] .login-skyline {
+  opacity: 0.16;
 }
 body.login-page .login-box {
   grid-column: 2;
@@ -511,11 +504,11 @@ body.login-page .brand-heading {
   margin: 0;
 }
 body.login-page .brand-logo {
-  width: clamp(140px, 16vw, 230px);
-  height: clamp(140px, 16vw, 230px);
-  border: 2px solid #e9f6fc;
-  border-radius: 50%;
-  padding: 4px;
+  width: clamp(96px, 10vw, 150px);
+  height: clamp(96px, 10vw, 150px);
+  border: 0;
+  border-radius: 0;
+  padding: 0;
 }
 body.login-page .login-box h2 {
   font-size: clamp(26px, 3.2vw, 40px);
@@ -534,13 +527,13 @@ body.login-page .login-box > p {
 body.login-page .login-box form {
   padding: 30px;
   border: 1px solid var(--borda);
-  border-radius: 14px;
+  border-radius: var(--r);
   background: var(--surface);
 }
 body.login-page .login-box input {
   min-height: 48px;
   border: 1px solid var(--control-border);
-  border-radius: 8px;
+  border-radius: var(--r);
   background: var(--control, var(--surface));
   color: var(--texto);
   font-size: 16px;
@@ -551,12 +544,13 @@ body.login-page .login-box label {
   font-weight: 600;
 }
 body.login-page .login-box button[type='submit'] {
-  background: #007e8a;
+  background: var(--brand-action);
   color: #fff;
-  font-size: 18px;
-  min-height: 50px;
+  font-size: 16px;
+  font-weight: 600;
+  min-height: 48px;
   margin-top: 28px;
-  border-radius: 8px;
+  border-radius: 999px;
 }
 body.login-page #mensagem {
   font-size: 14px;
@@ -625,7 +619,7 @@ body.login-page #themeToggle {
     background: var(--surface);
     color: var(--texto);
     border: 1px solid var(--control-border);
-    border-radius: 8px;
+    border-radius: var(--r);
     padding: 8px;
     font: inherit;
   }
@@ -640,7 +634,7 @@ body.login-page #themeToggle {
     padding-top: 65px;
     transform: translateX(-100%);
     visibility: hidden;
-    box-shadow: 12px 0 40px #0004;
+    box-shadow: var(--sh2);
   }
   body[data-screen='admin.js'].layout-nav-open > nav.grouped-navigation {
     transform: none;
@@ -668,10 +662,10 @@ body.login-page #themeToggle {
     position: absolute;
     right: 14px;
     top: 14px;
-    background: #194b60;
-    border: 1px solid #7ba6b8;
-    color: #fff;
-    border-radius: 7px;
+    background: var(--surface);
+    border: 1px solid var(--n500);
+    color: var(--texto);
+    border-radius: var(--r);
     padding: 7px 12px;
   }
   body[data-screen='admin.js'] #backupOpcoes {
@@ -783,7 +777,7 @@ body[data-screen='admin.js'] select,
 body[data-screen='admin.js'] textarea,
 body[data-screen='admin.js'] button,
 body[data-screen='admin.js'] summary {
-  font-family: 'Segoe UI', Arial, sans-serif;
+  font-family: var(--font);
 }
 
 .layout-properties {
@@ -802,7 +796,7 @@ body[data-screen='admin.js'] .layout-properties .hoteis {
   padding: 12px;
   background: var(--surface);
   border: 1px solid var(--borda);
-  border-radius: 12px;
+  border-radius: var(--r);
 }
 body[data-screen='admin.js'] .layout-properties .hotel {
   padding: 14px;
@@ -828,7 +822,7 @@ body[data-screen='admin.js'] .layout-properties #historico {
   margin: 0;
   padding: 24px;
   border: 1px solid var(--borda);
-  border-radius: 12px;
+  border-radius: var(--r);
   min-height: 300px;
   min-width: 0;
 }
@@ -849,7 +843,7 @@ body[data-screen='admin.js'] .hoteis-vistoria .hotel-vistoria {
   padding: 12px;
   text-align: left;
   border: 1px solid var(--borda);
-  border-radius: 8px;
+  border-radius: var(--r);
 }
 .layout-finance-grid {
   display: grid;
@@ -861,7 +855,7 @@ body[data-screen='admin.js'] .hoteis-vistoria .hotel-vistoria {
   overflow: auto;
   max-width: 100%;
   border: 1px solid var(--borda);
-  border-radius: 12px;
+  border-radius: var(--r);
   background: var(--surface);
 }
 .layout-finance-table {
@@ -912,7 +906,7 @@ body[data-screen='admin.js'] .hoteis-vistoria .hotel-vistoria {
 .layout-payer-summary {
   background: var(--surface);
   border: 1px solid var(--borda);
-  border-radius: 12px;
+  border-radius: var(--r);
   padding: 18px;
   min-width: 0;
 }
@@ -923,7 +917,7 @@ body[data-screen='admin.js'] .hoteis-vistoria .hotel-vistoria {
 .layout-payer-summary article {
   padding: 13px;
   border: 1px solid var(--borda);
-  border-radius: 8px;
+  border-radius: var(--r);
   margin: 12px 0;
   background: var(--surface-soft);
 }
@@ -985,12 +979,12 @@ body[data-screen='admin.js'] .hoteis-vistoria .hotel-vistoria {
     padding: 26px;
     overflow-y: auto;
     border: 1px solid var(--borda);
-    border-radius: 14px;
-    box-shadow: 0 15px 65px #0003;
+    border-radius: var(--r-lg);
+    box-shadow: var(--sh2);
   }
   body[data-screen='admin.js'] #osDetalhesModal,
   body[data-screen='admin.js'] #usuarioModal {
-    background: #00152445;
+    background: var(--scrim);
   }
 }
 body[data-screen='admin.js'] #visaoOS > .titulo-secao h2 {
@@ -1010,7 +1004,7 @@ body[data-screen='admin.js'] .support-card .support-open-thread {
 }
 body[data-screen='admin.js'] .support-card select {
   padding: 9px;
-  border-radius: 8px;
+  border-radius: var(--r);
   border: 1px solid var(--control-border);
   background: var(--control, var(--surface));
   color: var(--texto);
@@ -1018,7 +1012,7 @@ body[data-screen='admin.js'] .support-card select {
 body.login-page input,
 body.login-page button,
 body.login-page label {
-  font-family: 'Segoe UI', Arial, sans-serif;
+  font-family: var(--font);
 }
 @media (max-width: 600px) {
   body[data-screen='admin.js'] .support-card {
@@ -1034,7 +1028,7 @@ body.login-page label {
 }
 .label-chip {
   display: inline-block;
-  border-radius: 6px;
+  border-radius: var(--r);
   padding: 4px 9px;
   font-size: 0.78rem;
   font-weight: 700;
@@ -1072,20 +1066,20 @@ body.login-page label {
 }
 .card-label-section {
   padding: 12px 0;
-  border-bottom: 1px solid var(--borda, #b5c9d5);
+  border-bottom: 1px solid var(--borda, var(--borda));
 }
 .labels-dialog {
   width: min(520px, calc(100vw - 32px));
   max-height: 85dvh;
   overflow: auto;
-  border: 1px solid var(--borda, #b5c9d5);
-  border-radius: 16px;
+  border: 1px solid var(--borda, var(--borda));
+  border-radius: var(--r-lg);
   padding: 24px;
-  color: var(--texto, #102e40);
-  background: var(--surface, #fff);
+  color: var(--texto, var(--texto));
+  background: var(--surface, var(--surface));
 }
 .labels-dialog::backdrop {
-  background: #001c2bb3;
+  background: var(--scrim);
 }
 .labels-dialog p {
   line-height: 1.6;
@@ -1116,5 +1110,5 @@ body.login-page label {
 .label-choice input {
   width: 18px;
   height: 18px;
-  accent-color: #00868c;
+  accent-color: var(--brand);
 }

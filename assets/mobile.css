@@ -23,7 +23,7 @@
   min-height: 46px;
   padding: 10px;
   border: 1px solid var(--control-border);
-  border-radius: 8px;
+  border-radius: var(--r-lg);
   background: var(--control);
   color: var(--texto);
   font: inherit;
@@ -33,7 +33,7 @@
   overflow-wrap: anywhere;
   padding: 12px;
   border: 1px solid var(--borda);
-  border-radius: 8px;
+  border-radius: var(--r-lg);
   background: var(--surface-soft);
   user-select: all;
 }
@@ -65,7 +65,7 @@ body.login-page .account-recovery {
   width: min(420px, calc(100vw - 32px));
   box-sizing: border-box;
   border: 1px solid var(--borda);
-  border-radius: 20px;
+  border-radius: var(--r-lg);
   padding: 24px;
   background: var(--surface);
   color: var(--texto);
@@ -73,7 +73,7 @@ body.login-page .account-recovery {
   overflow: auto;
 }
 .mobile-account::backdrop {
-  background: #001b2b99;
+  background: var(--scrim);
 }
 .mobile-account p {
   overflow-wrap: anywhere;
@@ -88,7 +88,7 @@ body.login-page .account-recovery {
   margin-top: 12px;
   padding: 12px;
   border: 1px solid var(--borda);
-  border-radius: 10px;
+  border-radius: var(--r-lg);
   background: var(--surface-soft);
   color: var(--texto);
   font: inherit;
@@ -121,7 +121,7 @@ body.login-page .account-recovery {
   padding: 4px !important;
   margin: 0 !important;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--r);
   background: var(--surface-soft) !important;
   color: var(--texto) !important;
   font-size: 12px !important;
@@ -192,6 +192,7 @@ body.login-page .account-recovery {
     height: auto;
     margin: 0;
     padding: 0;
+    border: 0;
     background: none;
     color: var(--texto);
     font-size: 16px;
@@ -204,7 +205,7 @@ body.login-page .account-recovery {
     height: 38px;
     flex: none;
   }
-  body[data-screen] > header > .brand-heading span {
+  body[data-screen] > header > .brand-heading > span {
     padding-left: 8px;
     border-left: 1px solid var(--borda);
   }
@@ -224,7 +225,7 @@ body.login-page .account-recovery {
     padding: 6px;
     justify-content: center;
     border: 1px solid var(--borda);
-    border-radius: 11px;
+    border-radius: var(--r);
     background: var(--surface);
     color: var(--texto);
   }
@@ -279,7 +280,7 @@ body.login-page .account-recovery {
     padding: 0;
     margin: 0;
     color: #fff;
-    background: #007c86;
+    background: var(--brand-action);
     font-weight: 700;
     font-size: 15px;
   }
@@ -300,7 +301,7 @@ body.login-page .account-recovery {
     border: 0;
     border-top: 1px solid var(--borda);
     background: var(--surface);
-    box-shadow: 0 -3px 20px #001c2b08;
+    box-shadow: none;
     transform: none;
     visibility: visible;
   }
@@ -319,17 +320,17 @@ body.login-page .account-recovery {
     font-size: 12px;
     font-weight: 500;
     line-height: 1.25;
-    color: var(--texto);
+    color: var(--suave);
     background: transparent;
     border: 0;
-    border-radius: 14px;
+    border-radius: var(--r);
     box-shadow: none;
   }
   body[data-screen] > nav.mobile-bottom button[hidden] {
     display: none;
   }
   body[data-screen] > nav.mobile-bottom button[aria-current='page'] {
-    background: var(--surface-soft);
+    background: transparent;
     color: var(--brand-link);
     font-weight: 700;
   }
@@ -431,7 +432,7 @@ body.login-page .account-recovery {
   body[data-screen='admin.js'] > nav .nav-group {
     border: 1px solid var(--borda);
     background: var(--surface);
-    border-radius: 14px;
+    border-radius: var(--r);
     padding: 8px 10px;
     margin: 12px 0;
   }
@@ -453,7 +454,7 @@ body.login-page .account-recovery {
     min-height: 52px;
     padding: 12px;
     border: 1px solid var(--borda);
-    border-radius: 10px;
+    border-radius: var(--r);
     margin: 5px 0;
     background: var(--surface-soft);
     color: var(--texto);
@@ -481,7 +482,7 @@ body.login-page .account-recovery {
     background: var(--surface);
     color: var(--texto);
     border: 1px solid var(--borda);
-    border-radius: 12px;
+    border-radius: var(--r);
     font: inherit;
     text-align: left;
   }
@@ -499,16 +500,16 @@ body.login-page .account-recovery {
     width: 100%;
     margin: 0;
     padding: 13px 16px;
-    border-radius: 12px;
+    border-radius: var(--r);
   }
   body[data-screen='admin.js'] .chamado,
   body[data-screen='admin.js'] .routine-card,
   body[data-screen='admin.js'] .feedback-card,
   body[data-screen='admin.js'] .support-card {
     border: 1px solid var(--borda);
-    border-radius: 14px;
+    border-radius: var(--r);
     padding: 16px;
-    box-shadow: 0 2px 6px #001c2b04;
+    box-shadow: var(--sh);
   }
   body[data-screen='admin.js'] .chamado h3,
   body[data-screen='admin.js'] .routine-card h3 {
@@ -529,7 +530,7 @@ body.login-page .account-recovery {
     min-width: 0;
     padding: 14px 10px;
     border: 1px solid var(--borda);
-    border-radius: 14px;
+    border-radius: var(--r);
   }
   body[data-screen='admin.js'] .card h3 {
     font-size: 12px;
@@ -550,7 +551,7 @@ body.login-page .account-recovery {
     gap: 10px;
     padding: 12px;
     border: 1px solid var(--borda);
-    border-radius: 14px;
+    border-radius: var(--r);
     background: var(--surface);
   }
   .routine-filters > label:first-child {
@@ -598,7 +599,7 @@ body.login-page .account-recovery {
     gap: 10px;
     padding: 16px;
     border: 1px solid var(--borda);
-    border-radius: 16px;
+    border-radius: var(--r);
     background: var(--surface);
   }
   body[data-screen='admin.js'] #backupOpcoes label {
@@ -608,7 +609,7 @@ body.login-page .account-recovery {
     padding: 13px;
     margin: 0;
     border: 1px solid var(--borda);
-    border-radius: 12px;
+    border-radius: var(--r);
     background: var(--surface-soft);
     font-size: 14px;
     line-height: 1.45;
@@ -626,7 +627,7 @@ body.login-page .account-recovery {
     width: 100%;
     margin: 8px 0;
     padding: 14px;
-    border-radius: 12px;
+    border-radius: var(--r);
   }
   .layout-finance-table,
   .layout-finance-table tbody {
@@ -652,7 +653,7 @@ body.login-page .account-recovery {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
     border: 1px solid var(--borda);
-    border-radius: 14px;
+    border-radius: var(--r);
     padding: 16px;
     margin-bottom: 12px;
     background: var(--surface);
@@ -687,7 +688,7 @@ body.login-page .account-recovery {
   }
   .layout-payer-summary {
     padding: 16px;
-    border-radius: 14px;
+    border-radius: var(--r);
   }
   .financeiro-abas {
     flex-wrap: nowrap !important;
@@ -702,7 +703,7 @@ body.login-page .account-recovery {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
     padding: 16px !important;
-    border-radius: 14px;
+    border-radius: var(--r);
   }
   .financeiro-periodo > label {
     min-width: 0;
@@ -712,7 +713,7 @@ body.login-page .account-recovery {
     width: 100%;
     min-width: 0;
     box-sizing: border-box;
-    border-radius: 9px;
+    border-radius: var(--r);
   }
   .financeiro-periodo button {
     margin: 0;
@@ -731,14 +732,14 @@ body.login-page .account-recovery {
   }
   .conversa-chat {
     min-width: 0;
-    border-radius: 14px;
+    border-radius: var(--r);
   }
   .chat-mensagens {
     max-height: 52dvh;
   }
   .mensagem-chat {
     max-width: 90%;
-    border-radius: 13px;
+    border-radius: var(--r);
   }
   body[data-screen='admin.js'] .modal {
     padding: 0;
@@ -804,7 +805,7 @@ body.login-page .account-recovery {
   }
   .ai-action {
     padding: 14px;
-    border-radius: 14px;
+    border-radius: var(--r);
   }
   .ai-action button {
     margin-top: 8px;
@@ -818,7 +819,7 @@ body.login-page .account-recovery {
     width: calc(100vw - 24px);
     max-height: calc(100dvh - 180px);
     box-sizing: border-box;
-    border-radius: 16px;
+    border-radius: var(--r-lg);
   }
   .notification-toast {
     bottom: calc(var(--mobile-bottom) + env(safe-area-inset-bottom, 0px) + 12px);
@@ -843,7 +844,7 @@ body.login-page .account-recovery {
   .client-totals {
     padding: 18px;
     border: 1px solid var(--borda);
-    border-radius: 16px;
+    border-radius: var(--r);
     background: var(--surface);
     margin: 18px 0;
   }
@@ -874,7 +875,7 @@ body.login-page .account-recovery {
     text-align: left;
     padding: 18px;
     border: 1px solid var(--borda);
-    border-radius: 16px;
+    border-radius: var(--r);
     background: var(--surface);
     color: var(--texto);
     font-size: 20px;
@@ -885,7 +886,7 @@ body.login-page .account-recovery {
     height: 40px;
     padding: 10px;
     box-sizing: content-box;
-    border-radius: 13px;
+    border-radius: var(--r);
     background: var(--surface-soft);
     color: var(--brand-link);
   }
@@ -901,7 +902,7 @@ body.login-page .account-recovery {
     padding: 16px 5px;
     text-align: center;
     background: var(--surface-soft);
-    border-radius: 12px;
+    border-radius: var(--r);
     min-width: 0;
   }
   .mobile-counts strong {
@@ -913,7 +914,7 @@ body.login-page .account-recovery {
   }
   body[data-screen='cliente.js'] .client-panel {
     padding: 18px;
-    border-radius: 16px;
+    border-radius: var(--r);
     box-shadow: none;
   }
   body[data-client-view='home'] [data-client-panel],
@@ -970,7 +971,7 @@ body.login-page .account-recovery {
     margin: 10px 0 24px;
   }
   body.login-page .login-box form {
-    border-radius: 18px;
+    border-radius: var(--r);
     padding: 22px 18px;
     background: var(--surface);
   }
@@ -980,10 +981,10 @@ body.login-page .account-recovery {
   }
   body.login-page .login-box button[type='submit'] {
     min-height: 52px;
-    border-radius: 12px;
+    border-radius: var(--r);
   }
   body.login-page #themeToggle {
-    border-radius: 12px;
+    border-radius: var(--r);
   }
 }
 @media (max-width: 360px) {
@@ -1034,7 +1035,7 @@ body.login-page .account-recovery {
   body.login-page {
     padding: 64px 22px 24px;
     gap: 20px;
-    background: #f0f8fc;
+    background: var(--surface-soft);
   }
   body.login-page .login-box {
     width: 100%;
@@ -1049,11 +1050,11 @@ body.login-page .account-recovery {
     margin: 0 0 24px;
   }
   body.login-page .brand-logo {
-    width: 112px;
-    height: 112px;
+    width: 88px;
+    height: 88px;
     padding: 0;
     border: 0;
-    border-radius: 50%;
+    border-radius: 0;
   }
   body.login-page .login-title-desktop {
     display: none;
@@ -1072,7 +1073,7 @@ body.login-page .account-recovery {
     text-align: center;
     font-size: 19px;
     margin: 8px 0 32px;
-    color: #365468;
+    color: var(--suave);
   }
   body.login-page .login-box form {
     padding: 0;
@@ -1087,7 +1088,7 @@ body.login-page .account-recovery {
     font-size: 17px;
     font-weight: 700;
     margin: 22px 0 10px;
-    color: #102b40;
+    color: var(--texto);
   }
   body.login-page .login-box label:first-child {
     margin-top: 0;
@@ -1105,41 +1106,41 @@ body.login-page .account-recovery {
   body.login-page .login-box input {
     min-height: 54px;
     padding: 14px 17px;
-    border: 1px solid #819dac;
-    border-radius: 12px;
-    background: #fff;
-    color: #183344;
+    border: 1px solid var(--control-border);
+    border-radius: var(--r);
+    background: var(--surface);
+    color: var(--texto);
     font-size: 17px;
   }
   body.login-page .login-box input::placeholder {
-    color: #526a7b;
+    color: var(--suave);
     opacity: 1;
   }
   body.login-page .login-box .password-reveal {
     background: transparent !important;
-    color: #173344 !important;
+    color: var(--texto) !important;
     right: 7px;
     top: 6px;
     bottom: 6px;
-    border-radius: 8px;
+    border-radius: var(--r);
   }
   body.login-page .login-box button[type='submit'] {
     margin-top: 32px;
-    min-height: 55px;
-    border-radius: 12px;
-    background: #007e89;
-    font-size: 20px;
-    font-weight: 750;
+    min-height: 52px;
+    border-radius: 999px;
+    background: var(--brand-action);
+    font-size: 18px;
+    font-weight: 700;
   }
   body.login-page #themeToggle {
     position: absolute;
     top: max(18px, env(safe-area-inset-top));
     right: 22px;
     padding: 10px;
-    border-radius: 12px;
+    border-radius: var(--r);
     min-width: 46px;
     min-height: 46px;
-    box-shadow: 0 2px 8px #032d4010;
+    box-shadow: var(--sh);
   }
   body.login-page #themeToggle .theme-label {
     display: none;
@@ -1151,37 +1152,61 @@ body.login-page .account-recovery {
     font-size: 11px;
     line-height: 1.5;
   }
-  html[data-theme='dark']:has(body.login-page) {
-    background: #002c3d;
-  }
-  html[data-theme='dark'] body.login-page {
-    background: #002c3d;
-    --fundo: #002c3d;
-    --surface: #002c3d;
-    --texto: #f5fbff;
-    --suave: #d8e8ef;
-  }
-  html[data-theme='dark'] body.login-page .brand-logo {
-    border: 2px solid #e2f1f7;
-  }
-  html[data-theme='dark'] body.login-page .login-box > p,
-  html[data-theme='dark'] body.login-page .login-box label {
-    color: #edf7fb;
-  }
   html[data-theme='dark'] body.login-page .login-box input {
-    background: #204d62;
-    border-color: #80a5b7;
-    color: #fff;
+    background: var(--control);
   }
-  html[data-theme='dark'] body.login-page .login-box input::placeholder {
-    color: #e0edf3;
+}
+/* Telas de toque: nenhum efeito de "passar o mouse" fica preso depois do toque
+   (mesma regra de artifacts/sistema/mobile.part.html). Cada item volta ao seu estado normal. */
+@media (hover: none) {
+  body[data-screen] button:hover,
+  body[data-screen] .hotel:hover {
+    transform: none;
   }
-  html[data-theme='dark'] body.login-page .login-box .password-reveal {
-    color: #fff !important;
+  body[data-screen='admin.js'] > nav .aba:not(.ativa):hover {
+    background: transparent;
+    color: var(--n900);
   }
-  html[data-theme='dark'] body.login-page #themeToggle {
-    background: #006776;
-    border-color: #12818d;
-    color: #fff;
+  body[data-screen] nav button:not(.ativa):not([aria-current='page']):hover {
+    background: transparent;
+    color: var(--suave);
+  }
+  body[data-screen] .botao-secundario:hover,
+  body[data-screen] header > button:hover,
+  body[data-screen] .workspace-actions button:not([aria-pressed='true']):hover,
+  body[data-screen] .sync-toolbar button:hover,
+  body[data-screen] .sync-tools summary:hover,
+  body[data-screen] .financeiro-abas button:not(.ativa):hover,
+  body[data-screen] .workspace-list button:hover,
+  body[data-screen] .workspace-panel-tabs button:not([aria-pressed='true']):hover,
+  body .theme-toggle:hover {
+    background: var(--surface);
+    color: var(--texto);
+  }
+  body[data-screen] .acao-principal:hover,
+  body[data-screen] #formOS button:hover,
+  body[data-screen] #formFechamentoOS button:hover,
+  body[data-screen] #formVistoria button[type='submit']:hover,
+  body[data-screen] #formChamado button[type='submit']:hover,
+  body[data-screen='cliente.js'] main > button:hover,
+  body[data-screen] .opcoes-dados button:hover,
+  body[data-screen] .botao-suporte:hover,
+  body .login-box button[type='submit']:hover {
+    background: var(--brand-action);
+    border-color: var(--brand-action);
+  }
+  body[data-screen] .item-conversa-chat:not(.selecionada):hover {
+    background: transparent;
+  }
+  body[data-screen] .apartamento-opcao:hover,
+  body[data-screen] .apartamentos-vistoria button:hover {
+    background: var(--surface);
+    color: var(--brand-link);
+    border-color: var(--control-border);
+  }
+  body[data-screen] .hotel:hover,
+  body[data-screen] .hotel-vistoria:hover,
+  body[data-screen='admin.js'] .routine-card:hover {
+    border-color: var(--borda);
   }
 }
