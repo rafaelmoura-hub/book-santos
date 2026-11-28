@@ -431,6 +431,20 @@ window.BookDecision = (() => {
     content.id = 'decisionContent';
     panel.append(content);
     dashboard.querySelector('.titulo-secao').after(panel);
+    // Painéis por processo (P4): a Visão geral antiga vira a visão "Painel do gestor" (R15).
+    // A barra dos painéis fica no topo; as visões da equipe escondem o conteúdo antigo (paineis.css).
+    const host = node('div');
+    host.id = 'paineisHost';
+    panel.before(host);
+    dashboard.dataset.painel = 'gestor';
+    window.BookPaineis?.render(host, 'os', {
+      gestor: true,
+      view: 'gestor',
+      onView: (view) => {
+        dashboard.dataset.painel = view;
+        if (view === 'gestor' && visible()) load(true);
+      },
+    });
     window.addEventListener('book:data', () => {
       loaded = 0;
       clearTimeout(timer);

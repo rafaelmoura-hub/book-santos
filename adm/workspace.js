@@ -312,6 +312,19 @@ window.BookWorkspace = (() => {
       window.BookNotifications?.refresh();
     });
   }
+  // Suporte do mestre em tabela (T1 a T3), igual ao protótipo: Assunto, Quem abriu, Aberto em e
+  // Situação. Na tela, Aberto aparece como "Em análise" e Fechado como "Resolvido" (o banco não muda).
+  const SUPPORT_LABEL = { Aberto: 'Em análise', Fechado: 'Resolvido' };
+  const supportDate = (value) => {
+    const date = value ? new Date(value) : null;
+    return date && Number.isFinite(date.getTime())
+      ? date.toLocaleDateString('pt-BR', {
+          day: '2-digit',
+          month: '2-digit',
+          timeZone: 'America/Sao_Paulo',
+        })
+      : '—';
+  };
   async function loadMaster() {
     if (!user?.mestre) return;
     const node = el('masterSupportList');
@@ -334,53 +347,82 @@ window.BookWorkspace = (() => {
       el('supportClosed').textContent = summary.closed;
       el('masterSupportPrevious').disabled = masterOffset === 0;
       el('masterSupportNext').disabled = rows.length <= 50;
-      node.replaceChildren(
-        ...rows.slice(0, 50).map((item) => {
-          const card = document.createElement('article');
-          card.className = 'chamado support-card';
-          const button = document.createElement('button');
-          button.type = 'button';
-          button.className = 'support-open-thread';
-          button.textContent = `${item.subject} · ${item.owner_name}`;
-          button.onclick = async () => {
-            try {
-              await openSupport();
-              await selectTicket(item.id);
-            } catch {}
-          };
-          const select = document.createElement('select');
-          select.setAttribute('aria-label', 'Status de ' + item.subject);
-          for (const status of ['Aberto', 'Fechado']) {
-            const option = new Option(status, status);
-            select.append(option);
+      el('masterSupportPager').hidden = masterOffset === 0 && rows.length <= 50;
+      const page = rows.slice(0, 50);
+      if (!page.length) {
+        node.textContent = el('masterSupportFilter').value
+          ? 'Nenhum chamado com essa situação nesta página.'
+          : 'Nenhum chamado de suporte.';
+        return;
+      }
+      const wrap = document.createElement('div');
+      wrap.className = 'pn-wrap';
+      const table = document.createElement('table');
+      table.className = 'eq-tbl';
+      table.innerHTML =
+        '<thead><tr><th scope="col">Assunto</th><th scope="col">Quem abriu</th><th scope="col">Aberto em</th><th scope="col">Situação</th></tr></thead>';
+      const body = document.createElement('tbody');
+      for (const item of page) {
+        const tr = document.createElement('tr');
+        tr.tabIndex = 0;
+        tr.setAttribute('aria-label', 'Abrir conversa: ' + item.subject);
+        const open = async () => {
+          try {
+            await openSupport();
+            await selectTicket(item.id);
+          } catch {}
+        };
+        tr.onclick = (event) => {
+          if (!event.target.closest('select')) open();
+        };
+        tr.onkeydown = (event) => {
+          if (event.key === 'Enter' && event.target === tr) open();
+        };
+        const subject = document.createElement('td');
+        subject.append(Object.assign(document.createElement('b'), { textContent: item.subject }));
+        const owner = document.createElement('td');
+        owner.textContent = item.owner_name || '—';
+        const opened = document.createElement('td');
+        opened.className = 'eq-muted';
+        opened.textContent = supportDate(item.created_at);
+        const situation = document.createElement('td');
+        const select = document.createElement('select');
+        select.className = 'pn-situacao';
+        select.setAttribute('aria-label', 'Situação de ' + item.subject);
+        for (const status of ['Aberto', 'Fechado'])
+          select.append(new Option(SUPPORT_LABEL[status], status));
+        select.value = item.status;
+        select.onchange = async () => {
+          select.disabled = true;
+          try {
+            await request('/api/workspace/support', {
+              id: item.id,
+              version: item.version,
+              subject: '',
+              body: '',
+              status: select.value,
+            });
+            await loadMaster();
+            window.BookNotifications?.refresh();
+          } catch (error) {
+            select.value = item.status;
+            node.prepend(
+              Object.assign(document.createElement('p'), {
+                className: 'eq-status',
+                textContent: error.message,
+              }),
+            );
+          } finally {
+            select.disabled = false;
           }
-          select.value = item.status;
-          select.onchange = async () => {
-            select.disabled = true;
-            try {
-              await request('/api/workspace/support', {
-                id: item.id,
-                version: item.version,
-                subject: '',
-                body: '',
-                status: select.value,
-              });
-              await loadMaster();
-              window.BookNotifications?.refresh();
-            } catch (error) {
-              select.value = item.status;
-              node.prepend(
-                Object.assign(document.createElement('p'), { textContent: error.message }),
-              );
-            } finally {
-              select.disabled = false;
-            }
-          };
-          card.append(button, select);
-          return card;
-        }),
-      );
-      if (!node.children.length) node.textContent = 'Nenhum chamado nesta página com esse status.';
+        };
+        situation.append(select);
+        tr.append(subject, owner, opened, situation);
+        body.append(tr);
+      }
+      table.append(body);
+      wrap.append(table);
+      node.replaceChildren(wrap);
     } catch (error) {
       if (generation === masterGeneration) node.textContent = error.message;
     } finally {
@@ -602,11 +644,30 @@ window.BookWorkspace = (() => {
     }
     document.querySelector('header').append(actions);
     if (user.mestre) {
-      const controls = document.createElement('div');
-      controls.className = 'support-controls';
-      controls.innerHTML =
-        '<div class="cards support-totals"><article class="card"><h3>Total</h3><p id="supportTotal">—</p></article><article class="card"><h3>Abertos</h3><p id="supportOpen">—</p></article><article class="card"><h3>Fechados</h3><p id="supportClosed">—</p></article></div><label>Status nesta página<select id="masterSupportFilter"><option value="">Todos</option><option>Aberto</option><option>Fechado</option></select></label><div class="collaboration-pagination"><button id="masterSupportPrevious" type="button" class="botao-secundario">Anterior</button><button id="masterSupportNext" type="button" class="botao-secundario">Próxima</button></div>';
-      el('masterSupportList').before(controls);
+      // Totais para leitor de tela (a tabela do protótipo não mostra cartões de contagem), filtro de
+      // situação no topo e páginas de 50 embaixo da tabela.
+      const totals = document.createElement('p');
+      totals.className = 'kb-sr';
+      totals.setAttribute('role', 'status');
+      totals.innerHTML =
+        'Chamados de suporte: <span id="supportTotal">—</span> no total, <span id="supportOpen">—</span> em análise e <span id="supportClosed">—</span> resolvidos.';
+      el('masterSupportList').before(totals);
+      const filter = document.createElement('label');
+      filter.className = 'gx-sel';
+      filter.innerHTML =
+        '<span class="kb-sr">Situação</span><select id="masterSupportFilter"><option value="">Todas as situações</option><option value="Aberto">Em análise</option><option value="Fechado">Resolvido</option></select>';
+      el('masterSupportRefresh').before(filter);
+      const pager = document.createElement('div');
+      pager.id = 'masterSupportPager';
+      pager.className = 'pn-more';
+      pager.hidden = true;
+      pager.innerHTML =
+        '<button id="masterSupportPrevious" type="button" class="gx-btn">Anterior</button><button id="masterSupportNext" type="button" class="gx-btn">Próxima</button>';
+      el('masterSupportList').after(pager);
+      el('supportNewTicket').onclick = async () => {
+        await openSupport();
+        newTicket();
+      };
       el('masterSupportFilter').onchange = () => {
         masterOffset = 0;
         loadMaster();

@@ -57,6 +57,7 @@ async function main() {
     flowMetas = new Map(),
     flowRows = [],
     inspectionTasks = new Map();
+  dashboardRows = [];
   // A conversa do chamado tem id próprio (uuid), como book_support_tickets.
   const ticketUuid = (id) => '00000000-0000-4000-8000-' + String(id).padStart(12, '0').slice(-12);
   let notificationState = { chat: { count: 0 }, support: { count: 0 } },
@@ -589,6 +590,74 @@ async function main() {
         body: input.body,
         created_at: new Date().toISOString(),
       });
+    },
+    // Painéis (pacote P4): mesmo formato de book_panel_snapshot, a partir dos cards do teste.
+    async panel(token, process, days, mine) {
+      const today = new Date();
+      const monday = new Date(today);
+      monday.setDate(today.getDate() - ((today.getDay() + 6) % 7) - 49);
+      const weeks = Array.from({ length: 8 }, (_, i) => {
+        const d = new Date(monday);
+        d.setDate(monday.getDate() + i * 7);
+        return { start: d.toISOString().slice(0, 10), created: 2 + (i % 3), done: 1 + (i % 4) };
+      });
+      const fixed = (pairs) =>
+        pairs.map(([label, count]) => ({
+          label,
+          count,
+          cost: process === 'os' ? count * 120 : null,
+        }));
+      return {
+        process,
+        referenceDate: today.toISOString().slice(0, 10),
+        period: days,
+        mine,
+        cost: process === 'os',
+        total: 15,
+        open: 8,
+        overdue: ['os', 'danos'].includes(process) ? 1 : null,
+        weeks,
+        avgDays: 3.4,
+        avgDaysPrev: 4,
+        byPhase: fixed([
+          ['Novo', 5],
+          ['Em andamento', 3],
+          ['Resolvido', 7],
+        ]),
+        byHotel: fixed([
+          ['Be Urban', 4],
+          ['Unique Residence', 3],
+          ['Lume Alto da Boa Vista', 1],
+        ]),
+        byUrgency: fixed([
+          ['Alta', 2],
+          ['Baixa', 6],
+        ]),
+        byPayer:
+          process === 'os'
+            ? [
+                { label: 'Proprietário', count: 3, cost: 5955 },
+                { label: 'Airbnb', count: 1, cost: 1290 },
+              ]
+            : null,
+      };
+    },
+    async dashboards(token, process) {
+      return dashboardRows.filter((d) => d.process === process && !d.removed);
+    },
+    async addDashboard(token, input) {
+      const row = {
+        id: '00000000-0000-4000-8000-' + String(dashboardRows.length + 1).padStart(12, '0'),
+        ...input,
+        createdBy: identity(token).nome,
+        createdAt: new Date().toISOString(),
+      };
+      dashboardRows.push(row);
+      return row;
+    },
+    async removeDashboard(token, id) {
+      const row = dashboardRows.find((d) => d.id === id);
+      if (row) row.removed = true;
     },
     async activity(token, filters) {
       const items = [...records.entries()]
@@ -2104,12 +2173,20 @@ async function main() {
       "!document.getElementById('visaoAjustes').hidden && !!document.querySelector('#visaoAjustes [data-count=\"backup\"]')",
     );
     await evaluate(
-      "(()=>{const titles=[...document.querySelectorAll('#visaoAjustes .casca-tile b')].map(b=>b.textContent).join();if(titles!=='Suporte,Backup')throw Error('Ajustes: '+titles);if(document.querySelector('#visaoAjustes .casca-legal h2')?.textContent!=='Privacidade e termos'||document.querySelectorAll('#visaoAjustes .casca-legal-links a').length!==6)throw Error('Ajustes sem Privacidade e termos');document.querySelector('#visaoAjustes .casca-tile[data-tab=\"suporte\"]').click();})()",
+      "(()=>{const titles=[...document.querySelectorAll('#visaoAjustes .casca-tile b')].map(b=>b.textContent).join();if(titles!=='Suporte,Backup,Painéis')throw Error('Ajustes: '+titles);if(document.querySelector('#visaoAjustes .casca-legal h2')?.textContent!=='Privacidade e termos'||document.querySelectorAll('#visaoAjustes .casca-legal-links a').length!==6)throw Error('Ajustes sem Privacidade e termos');document.querySelector('#visaoAjustes .casca-tile[data-tab=\"suporte\"]').click();})()",
     );
     await wait("!document.getElementById('visaoSuporte').hidden && location.hash==='#suporte'");
     await evaluate("location.hash='#ajustes'");
     await wait("!document.getElementById('visaoAjustes').hidden");
     await capture('casca-ajustes');
+    // Cartão Painéis de Ajustes (P4): abre os painéis por processo numa janela.
+    await evaluate("document.querySelector('#visaoAjustes [data-paineis]').click()");
+    await wait(
+      "document.getElementById('paineisDialog')?.open && document.querySelectorAll('#paineisDialog .gx-kpi').length===4",
+    );
+    await capture('paineis-ajustes');
+    await evaluate("document.querySelector('#paineisDialog .gx-head .gx-x').click()");
+    await wait("!document.getElementById('paineisDialog').open");
     // Processos: o título vira o seletor de processo, como no protótipo.
     await evaluate("location.hash='#cards'");
     await wait(
@@ -2358,6 +2435,62 @@ async function main() {
     await evaluate(
       "for(const input of document.querySelectorAll('.activity-filters input,.activity-filters select')){const a=input.getBoundingClientRect(),b=input.closest('label').getBoundingClientRect();if(a.right>b.right+1||a.left<b.left-1)throw Error('Filtro ultrapassa seu espaço: '+input.id)}",
     );
+    // Painéis (P4): a barra fica no topo do Painel do gestor; "Painel da equipe" mostra os quatro
+    // números e os gráficos com "Ver em tabela"; o montador acrescenta e remove gráficos.
+    await evaluate(
+      "(()=>{const s=[...document.querySelectorAll('#paineisHost select')];if(s.length!==3)throw Error('Barra dos painéis: '+s.length);const v=s[2];v.value='equipe';v.dispatchEvent(new Event('change'))})()",
+    );
+    await wait(
+      "document.querySelectorAll('#paineisHost .gx-kpi').length===4 && document.querySelectorAll('#paineisHost .gx-card').length===4 && document.getElementById('visaoDashboard').dataset.painel==='equipe'",
+    );
+    await evaluate(
+      "(()=>{const k=[...document.querySelectorAll('#paineisHost .gx-kpi small')].map(n=>n.textContent).join('|');if(k!=='Abertos agora|Vencidos|Finalizados nas últimas 4 semanas|Tempo médio até finalizar')throw Error('Números: '+k);const t=[...document.querySelectorAll('#paineisHost .gx-card h2 span:first-child')].map(n=>n.textContent).join('|');if(t!=='Por fase|Abertos e finalizados por semana|Cards abertos por condomínio|Custo por quem paga')throw Error('Gráficos: '+t);if(document.querySelectorAll('#paineisHost .gx-table').length!==4)throw Error('Ver em tabela');if(document.querySelector('#visaoDashboard .decision-panel').getClientRects().length)throw Error('Conteúdo do gestor aparece no painel da equipe');})()",
+    );
+    await capture('paineis-desktop');
+    await evaluate("document.querySelector('#paineisHost [data-gx-add]').click()");
+    await wait("!!document.querySelector('.gx-builder[open]')");
+    await evaluate(
+      "(()=>{const f=document.querySelector('.gx-builder form');f.querySelector('[data-gt=hbar]').click();f.g.value='urgencia';f.g.dispatchEvent(new Event('change'));if(f.t.placeholder!=='Cards por urgência')throw Error('Título automático: '+f.t.placeholder);f.requestSubmit()})()",
+    );
+    await wait(
+      "!document.querySelector('.gx-builder') && document.querySelectorAll('#paineisHost .gx-card').length===5 && !!document.querySelector('#paineisHost [data-gx-rm]')",
+    );
+    for (const [width, height] of [
+      [1366, 657],
+      [1280, 560],
+      [320, 700],
+      [430, 900],
+    ]) {
+      await send('Emulation.setDeviceMetricsOverride', {
+        width,
+        height,
+        deviceScaleFactor: 1,
+        mobile: width < 760,
+      });
+      await evaluate(
+        `(()=>{const d=document.documentElement;if(d.scrollWidth>d.clientWidth+1)throw Error('Painéis com rolagem lateral em ${width}px: '+d.scrollWidth);for(const c of document.querySelectorAll('#paineisHost .gx-card')){const r=c.getBoundingClientRect();if(r.right>innerWidth+1)throw Error('Gráfico fora da tela em ${width}px')}})()`,
+      );
+      if (width === 320) await capture('paineis-mobile');
+    }
+    await send('Emulation.setDeviceMetricsOverride', {
+      width: 1440,
+      height: 1000,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
+    await evaluate(
+      "(()=>{const b=document.querySelector('#paineisHost [data-gx-rm]');window.__confirm=window.confirm;window.confirm=()=>true;b.click();})()",
+    );
+    await wait(
+      "document.querySelectorAll('#paineisHost .gx-card').length===4 && (window.confirm=window.__confirm,true)",
+    );
+    if (dashboardRows.filter((d) => !d.removed).length) throw Error('Gráfico não foi removido');
+    await evaluate(
+      "(()=>{const v=document.querySelectorAll('#paineisHost select')[2];v.value='gestor';v.dispatchEvent(new Event('change'))})()",
+    );
+    await wait(
+      "document.getElementById('visaoDashboard').dataset.painel==='gestor' && document.querySelector('#visaoDashboard .decision-panel').getClientRects().length>0",
+    );
     await evaluate(
       "[...document.querySelectorAll('#decisionContent button')].find(b=>b.textContent==='Ver serviços vencidos').click()",
     );
@@ -2479,6 +2612,11 @@ async function main() {
     await wait(
       "document.getElementById('supportOpen').textContent==='1' && !!document.querySelector('#masterSupportList select') && document.getElementById('masterSupportList').getAttribute('aria-busy')!=='true'",
     );
+    // Suporte em tabela (T1 a T3): Assunto, Quem abriu, Aberto em e Situação (Em análise/Resolvido).
+    await evaluate(
+      "(()=>{const h=[...document.querySelectorAll('#masterSupportList th')].map(n=>n.textContent).join('|');if(h!=='Assunto|Quem abriu|Aberto em|Situação')throw Error('Tabela do suporte: '+h);const o=[...document.querySelector('#masterSupportList select').options].map(n=>n.textContent).join('|');if(o!=='Em análise|Resolvido')throw Error('Situação: '+o);if(!document.getElementById('supportNewTicket'))throw Error('Abrir chamado')})()",
+    );
+    await capture('suporte-tabela');
     await evaluate(
       "const supportStatus=document.querySelector('#masterSupportList select');supportStatus.value='Fechado';supportStatus.dispatchEvent(new Event('change'))",
     );
@@ -2562,6 +2700,10 @@ async function main() {
     );
     await evaluate(
       "if(document.querySelector('#evaluationThread img'))throw Error('Comentário executou HTML')",
+    );
+    // Avaliações (A1 a A3): Mural da equipe e Planos de desenvolvimento lado a lado.
+    await evaluate(
+      "(()=>{const t=[...document.querySelectorAll('#visaoAvaliacoes .pn-panel > h2')].map(n=>n.textContent).join('|');if(t!=='Mural da equipe|Planos de desenvolvimento')throw Error('Avaliações: '+t);if(!document.querySelector('#evaluationThread .pn-av'))throw Error('Mural sem iniciais');if(!document.querySelector('#evaluationPlans .routine-team-plans'))throw Error('Quadro dos planos fora do painel')})()",
     );
     await capture('avaliacoes-desktop');
     notificationState = {
@@ -4559,6 +4701,11 @@ async function main() {
       `(() => {const saved=[...window.testHD.folders.values()][0];if(!saved.files.has('dados.json')||!saved.folders.has('anexos'))throw Error('Cópia incompleta');window.showDirectoryPicker=async()=>saved;document.getElementById('backupVerificar').click();})()`,
     );
     await wait("document.getElementById('backupStatus').textContent.startsWith('Backup íntegro')");
+    // Backup simplificado (K1 a K4): 4 itens, como no protótipo, e o último backup com registros.
+    await evaluate(
+      "(()=>{const l=[...document.querySelectorAll('#backupOpcoes label')].map(n=>n.textContent.trim()).join('|');if(l!=='Cadastros|Cards|Vistorias|Anexos')throw Error('Itens do backup: '+l);const u=document.getElementById('backupUltimo').textContent;if(!/às \\d{2}:\\d{2} · \\d+ registros?$/.test(u))throw Error('Último backup: '+u);if(document.getElementById('backupUltimoSelo').textContent!=='OK')throw Error('Selo do backup')})()",
+    );
+    await capture('backup-desktop');
     await evaluate(
       "document.querySelector('.workspace-actions button').click();document.getElementById('aiKey').value='chave-nao-real-para-teste';document.getElementById('aiPrompt').value='Abra um card de teste pela IA no Be Urban 214';document.getElementById('aiForm').requestSubmit()",
     );

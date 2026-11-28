@@ -127,11 +127,36 @@
     el('backupCancelar').hidden = !value;
     el('backupOpcoes').disabled = value;
   }
+  // Último backup feito neste navegador (K1): data, hora e quantos registros foram copiados.
+  // Se o navegador bloquear o armazenamento, vale o backup desta sessão.
+  let lastThisSession = null;
+  function showLast() {
+    let last = lastThisSession;
+    try {
+      last = JSON.parse(localStorage.getItem('book:lastBackup') || 'null') || last;
+    } catch {}
+    const date = last?.date ? new Date(last.date) : null;
+    const ok = date && Number.isFinite(date.getTime());
+    const zone = { timeZone: 'America/Sao_Paulo' };
+    el('backupUltimo').textContent = ok
+      ? `${date.toLocaleDateString('pt-BR', zone)} às ${date.toLocaleTimeString('pt-BR', { ...zone, hour: '2-digit', minute: '2-digit' })}` +
+        (Number.isFinite(last.records)
+          ? ` · ${last.records.toLocaleString('pt-BR')} ${last.records === 1 ? 'registro' : 'registros'}`
+          : '')
+      : 'Nenhum backup neste navegador';
+    el('backupUltimoSelo').textContent = ok ? 'OK' : 'Sem registro';
+    el('backupUltimoSelo').className = 'pn-lb ' + (ok ? 'green' : 'gray');
+  }
   async function run(mode) {
     if (controller) return;
-    const selected = [...document.querySelectorAll('#backupOpcoes input:checked')].map(
-      (input) => input.value,
-    );
+    // Os 4 itens da tela (Cadastros, Cards, Vistorias, Anexos) agrupam os 9 grupos do servidor.
+    const selected = [
+      ...new Set(
+        [...document.querySelectorAll('#backupOpcoes input:checked')].flatMap((input) =>
+          (input.dataset.keys || input.value).split(/\s+/).filter(Boolean),
+        ),
+      ),
+    ];
     if (mode === 'save' && !selected.some((key) => key !== 'anexos')) {
       el('backupStatus').textContent = 'Selecione pelo menos um grupo de dados.';
       return;
@@ -194,14 +219,17 @@
         );
         el('backupStatus').textContent =
           `Backup concluído e conferido em ${directory.name}/${folderName}: ${manifest.files.length} arquivos. Você já pode ejetar o HD com segurança pelo Windows.`;
+        lastThisSession = {
+          date: manifest.completed_at,
+          folder: folderName,
+          records: exported.data.records.length,
+        };
         try {
-          localStorage.setItem(
-            'book:lastBackup',
-            JSON.stringify({ date: manifest.completed_at, folder: folderName }),
-          );
+          localStorage.setItem('book:lastBackup', JSON.stringify(lastThisSession));
         } catch {
           /* The copy is valid even if browser preferences cannot be saved. */
         }
+        showLast();
       }
     } catch (error) {
       el('backupStatus').textContent =
@@ -213,6 +241,7 @@
       busy(false);
     }
   }
+  showLast();
   el('backupIniciar').addEventListener('click', () => run('save'));
   el('backupVerificar').addEventListener('click', () => run('verify'));
   el('backupCancelar').addEventListener('click', () => controller?.abort());

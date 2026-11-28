@@ -132,12 +132,101 @@ window.BookCollaboration = (() => {
       el('feedbackDialog').removeAttribute('aria-busy');
     }
   }
+  // Avaliações (A1 a A3), iguais ao protótipo: Mural da equipe (mais recentes primeiro) e Planos de
+  // desenvolvimento. Os planos são os registros do processo "desempenho" (Funcionário, Plano, Fim).
+  const initials = (name) => {
+    const words = String(name || '?')
+      .trim()
+      .split(/\s+/);
+    return (words.length > 1 ? words[0][0] + words[1][0] : words[0].slice(0, 2)).toUpperCase();
+  };
+  const when = (value) => {
+    const date = new Date(value);
+    if (!Number.isFinite(date.getTime())) return '';
+    const day = (d) =>
+      new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(d);
+    const today = day(new Date()),
+      yesterday = day(new Date(Date.now() - 86400000)),
+      target = day(date);
+    if (target === today)
+      return date.toLocaleTimeString('pt-BR', {
+        hour: '2-digit',
+        minute: '2-digit',
+        timeZone: 'America/Sao_Paulo',
+      });
+    if (target === yesterday) return 'ontem';
+    return target.slice(8, 10) + '/' + target.slice(5, 7);
+  };
+  const MONTHS = [
+    'Jan',
+    'Fev',
+    'Mar',
+    'Abr',
+    'Mai',
+    'Jun',
+    'Jul',
+    'Ago',
+    'Set',
+    'Out',
+    'Nov',
+    'Dez',
+  ];
+  const monthYear = (value) =>
+    /^\d{4}-\d{2}/.test(String(value || ''))
+      ? MONTHS[Number(value.slice(5, 7)) - 1] + '/' + value.slice(0, 4)
+      : 'Sem prazo';
+  let plansLoadedAt = 0;
+  async function loadPlans(force = false) {
+    const area = el('evaluationPlanRows');
+    if (!area || (!force && Date.now() - plansLoadedAt < 60000)) return;
+    plansLoadedAt = Date.now();
+    try {
+      const page = await request(
+        '/api/processes?kind=desempenho&offset=0&filters=' + encodeURIComponent('{}'),
+      );
+      const rows = [...(page?.rows || [])].sort(
+        (x, y) =>
+          (x.phase === 'Concluído') - (y.phase === 'Concluído') ||
+          String(x.data?.fim || '9999').localeCompare(String(y.data?.fim || '9999')),
+      );
+      area.replaceChildren(
+        ...rows.map((plan) => {
+          const row = document.createElement('div');
+          row.className = 'pn-rw';
+          const text = document.createElement('div');
+          text.className = 't';
+          const who = memberName(plan.data?.funcionario);
+          text.append(
+            Object.assign(document.createElement('b'), {
+              textContent: who || plan.data?.titulo || 'Plano da equipe',
+            }),
+            Object.assign(document.createElement('small'), {
+              textContent:
+                String(plan.data?.plano || plan.data?.melhorias || plan.data?.titulo || '')
+                  .split('\n')[0]
+                  .slice(0, 160) || plan.phase,
+            }),
+          );
+          const due = document.createElement('span');
+          due.className = 'pn-lb ' + (plan.phase === 'Concluído' ? 'gray' : 'blue');
+          due.textContent = plan.phase === 'Concluído' ? 'Concluído' : monthYear(plan.data?.fim);
+          row.append(text, due);
+          return row;
+        }),
+      );
+      if (!rows.length) area.textContent = 'Nenhum plano de desenvolvimento registrado.';
+    } catch (error) {
+      plansLoadedAt = 0;
+      area.textContent = error.message;
+    }
+  }
+  let members = [];
+  const memberName = (id) => members.find((m) => m.id === id)?.nome || '';
   async function loadEvaluations(more = false) {
     if (teamBusy || !BookWorkspace.can('avaliacoes')) return;
     teamBusy = true;
     try {
-      const area = el('evaluationThread'),
-        atBottom = area.scrollHeight - area.scrollTop - area.clientHeight < 60;
+      const area = el('evaluationThread');
       const rows = await request(
         '/api/evaluations' +
           (more && older
@@ -149,16 +238,33 @@ window.BookCollaboration = (() => {
       older = page.length ? { time: page.at(-1).created_at, id: page.at(-1).id } : null;
       el('evaluationMore').hidden = rows.length <= 50;
       area.replaceChildren(
-        ...[...team].reverse().map((m) => {
-          const row = document.createElement('article');
-          row.className = 'mensagem-chat' + (m.author_id === user.id ? ' minha-mensagem' : '');
-          row.innerHTML = `<strong>${esc(m.author_name)}${m.target_name ? ' · Sobre ' + esc(m.target_name) : ''}</strong><p>${esc(m.body)}</p><small>${esc(new Date(m.created_at).toLocaleString('pt-BR'))}</small>`;
+        ...team.map((m) => {
+          const row = document.createElement('div');
+          row.className = 'pn-rw' + (m.author_id === user.id ? ' pn-mine' : '');
+          const av = Object.assign(document.createElement('span'), {
+            className: 'pn-av',
+            textContent: initials(m.author_name),
+          });
+          av.setAttribute('aria-hidden', 'true');
+          const text = document.createElement('div');
+          text.className = 't';
+          text.append(
+            Object.assign(document.createElement('b'), {
+              textContent: m.author_name + (m.target_name ? ' · Sobre ' + m.target_name : ''),
+            }),
+            Object.assign(document.createElement('small'), { textContent: m.body }),
+          );
+          const time = Object.assign(document.createElement('small'), {
+            textContent: when(m.created_at),
+          });
+          time.title = new Date(m.created_at).toLocaleString('pt-BR');
+          row.append(av, text, time);
           return row;
         }),
       );
       if (!team.length) area.textContent = 'Comece a conversa com a equipe.';
-      if (!more && atBottom) area.scrollTop = area.scrollHeight;
       status('evaluationStatus', '');
+      if (!more) loadPlans();
     } catch (error) {
       status('evaluationStatus', error.message);
     } finally {
@@ -237,15 +343,28 @@ window.BookCollaboration = (() => {
     evaluation.id = 'visaoAvaliacoes';
     evaluation.hidden = true;
     evaluation.innerHTML =
-      '<div class="titulo-secao"><h2>Avaliações da equipe</h2><button type="button" id="evaluationRefresh" class="botao-secundario">Atualizar</button></div><p class="workspace-hint">Conversa compartilhada com os administradores que têm acesso a esta aba. Comente com respeito e foco no trabalho.</p><button id="evaluationMore" type="button" class="botao-secundario" hidden>Comentários anteriores</button><div id="evaluationThread" class="workspace-thread evaluation-thread" aria-live="polite"></div><form id="evaluationForm"><label>Sobre<select id="evaluationTarget"><option value="">Equipe / assunto geral</option></select></label><label>Comentário<textarea id="evaluationBody" maxlength="2000" rows="3" required></textarea></label><button id="evaluationSend" type="submit" class="acao-principal">Enviar comentário</button></form><p id="evaluationStatus" role="status"></p>';
+      '<div class="pn-grid2"><section class="pn-panel" aria-labelledby="evaluationMural"><h2 id="evaluationMural">Mural da equipe</h2><div id="evaluationThread" class="pn-rows" aria-live="polite"></div><button id="evaluationMore" type="button" class="gx-btn" hidden>Mensagens anteriores</button><p id="evaluationStatus" class="eq-status" role="status"></p><form id="evaluationForm" class="pn-compose"><label class="kb-sr" for="evaluationTarget">Sobre</label><select id="evaluationTarget" title="Sobre quem é a mensagem"><option value="">Para a equipe</option></select><label class="kb-sr" for="evaluationBody">Mensagem</label><textarea id="evaluationBody" maxlength="2000" rows="1" required placeholder="Escrever para a equipe"></textarea><button id="evaluationSend" type="submit" class="pn-send" aria-label="Publicar" title="Publicar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12 20 4l-6 16-3-7-7-1Z"/><path d="m11 13 9-9"/></svg></button></form></section><section class="pn-panel" id="evaluationPlans" aria-labelledby="evaluationPlansTitle"><h2 id="evaluationPlansTitle">Planos de desenvolvimento</h2><div id="evaluationPlanRows" class="pn-rows">Carregando…</div></section></div>';
     document.querySelector('main').append(evaluation);
-    el('evaluationRefresh').onclick = () => loadEvaluations();
     el('evaluationMore').onclick = () => loadEvaluations(true);
+    // O quadro completo dos planos (routine.js, ".routine-team-plans") fica dentro do painel de planos.
+    new MutationObserver((_, observer) => {
+      const manage = evaluation.querySelector(':scope > .routine-team-plans');
+      if (!manage) return;
+      el('evaluationPlans').append(manage);
+      manage.addEventListener('toggle', () => {
+        if (!manage.open) loadPlans(true);
+      });
+      observer.disconnect();
+    }).observe(evaluation, { childList: true });
+    const early = evaluation.querySelector(':scope > .routine-team-plans');
+    if (early) el('evaluationPlans').append(early);
     if (BookWorkspace.can('avaliacoes'))
       request('/api/users')
         .then((rows) => {
+          members = rows;
           for (const member of rows.filter((r) => r.funcao === 'adm'))
             el('evaluationTarget').append(new Option(member.nome, member.id));
+          if (el('evaluationPlanRows')?.children.length) loadPlans(true);
         })
         .catch((error) => status('evaluationStatus', error.message));
     let messageId = null;
@@ -264,7 +383,7 @@ window.BookCollaboration = (() => {
         messageId = null;
         el('evaluationBody').value = '';
         await loadEvaluations();
-        el('evaluationThread').scrollTop = el('evaluationThread').scrollHeight;
+        el('evaluationThread').scrollTop = 0;
       } catch (error) {
         status('evaluationStatus', error.message);
       } finally {
@@ -274,6 +393,12 @@ window.BookCollaboration = (() => {
     };
     el('evaluationBody').oninput = () => {
       messageId = null;
+    };
+    el('evaluationBody').onkeydown = (event) => {
+      if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+        event.preventDefault();
+        el('evaluationForm').requestSubmit();
+      }
     };
     el('evaluationTarget').onchange = () => {
       messageId = null;
@@ -316,7 +441,7 @@ window.BookCollaboration = (() => {
         !document.hidden &&
         !el('visaoAvaliacoes').hidden &&
         team.length <= 50 &&
-        thread.scrollHeight - thread.scrollTop - thread.clientHeight < 60
+        thread.scrollTop < 60
       )
         loadEvaluations();
       if (!document.hidden && user.mestre && !el('visaoSuporte').hidden) BookWorkspace.loadMaster();

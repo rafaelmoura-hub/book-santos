@@ -19,6 +19,8 @@
     <link rel="stylesheet" href="bases.css?v=20261128-p6" />
     <!-- Quadro comum dos processos (P2 e P3). -->
     <link rel="stylesheet" href="quadro.css?v=20261128-p2" />
+    <!-- Pacotes P4 e P10: Painéis, Suporte, Backup e Avaliações no padrão do protótipo. -->
+    <link rel="stylesheet" href="paineis.css?v=20261128-p4" />
     <script src="../assets/accessibility.js?v=20261107-ready8" defer></script>
     <noscript
       ><style>
@@ -92,66 +94,80 @@
       <section id="visaoMais" class="casca-screen" hidden></section>
       <section id="visaoErro" class="casca-screen casca-error" hidden></section>
       <section id="visaoSuporte" hidden>
-        <div class="titulo-secao">
+        <div class="pn-topo">
           <h2>Suporte</h2>
-          <button type="button" id="masterSupportRefresh" class="botao-secundario">
-            Atualizar chamados
+          <span class="pn-grow"></span>
+          <button type="button" id="masterSupportRefresh" class="gx-btn">Atualizar</button>
+          <button type="button" id="supportNewTicket" class="acao-principal eq-criar">
+            + Abrir chamado
           </button>
         </div>
         <div id="masterSupportList"></div>
       </section>
       <section id="visaoBackup" hidden>
-        <h2>Backup no HD externo</h2>
-        <p>Escolha os dados e salve uma cópia no HD externo.</p>
-        <fieldset id="backupOpcoes" class="usuario-hoteis">
-          <legend>Conteúdo da cópia</legend>
-          <label><input type="checkbox" value="chamados" checked /> Chamados</label>
-          <label
-            ><input type="checkbox" value="ordensServico" checked /> Cards e dados
-            financeiros</label
-          >
-          <label><input type="checkbox" value="vistorias" checked /> Vistorias</label>
-          <label><input type="checkbox" value="estoqueBookSantos" checked /> Estoque</label>
-          <label><input type="checkbox" value="conversasSuporte" checked /> Conversas</label>
-          <label
-            ><input type="checkbox" value="cadastros" checked /> Usuários, permissões, condomínios,
-            apartamentos e acessos privados</label
-          >
-          <label><input type="checkbox" value="auditoria" checked /> Histórico de alterações</label>
-          <label
-            ><input type="checkbox" value="colaboracao" checked /> Feedbacks, avaliações, suporte e
-            minhas notas/lembretes</label
-          >
-          <label
-            ><input type="checkbox" value="anexos" checked /> Fotos, vídeos e arquivos vinculados
-            aos dados selecionados</label
-          >
-        </fieldset>
-        <p>Cada execução cria uma cópia completa. Os backups anteriores são mantidos.</p>
-        <button id="backupIniciar" type="button" class="acao-principal">
-          Fazer backup e escolher pasta
-        </button>
-        <button id="backupVerificar" type="button" class="botao-secundario">
-          Conferir backup existente
-        </button>
-        <button id="backupCancelar" type="button" class="botao-secundario" hidden>Cancelar</button>
-        <p id="backupStatus" role="status" aria-live="polite">
-          Escolha uma pasta no HD para iniciar.
-        </p>
-        <details class="help-panel">
-          <summary>O que está incluído e como guardar a cópia</summary>
-          <p>
-            Inclui todos os registros selecionados do servidor, mesmo os que ainda não foram
-            carregados na tela. Com a migração 28, Cadastros inclui os acessos privados dos
-            apartamentos (fechadura, cofre e Wi-Fi). Não inclui senhas de login nem sessões. Esta é
-            uma exportação dos dados do aplicativo; não substitui um backup SQL completo do projeto
-            Supabase.
+        <section class="pn-panel pn-backup">
+          <h2>Backup no HD externo</h2>
+          <div class="pn-rows">
+            <div class="pn-rw">
+              <div class="t">
+                <b>Último backup</b><small id="backupUltimo">Nenhum backup neste navegador</small>
+              </div>
+              <span id="backupUltimoSelo" class="pn-lb gray">Sem registro</span>
+            </div>
+          </div>
+          <fieldset id="backupOpcoes">
+            <legend class="kb-sr">Conteúdo da cópia</legend>
+            <label
+              title="Usuários, permissões, condomínios, apartamentos, acessos privados, estoque, histórico de alterações, feedbacks, avaliações, suporte e suas notas"
+              ><input
+                type="checkbox"
+                value="cadastros"
+                data-keys="cadastros estoqueBookSantos auditoria colaboracao"
+                checked
+              />
+              Cadastros</label
+            >
+            <label title="Cards, dados financeiros, chamados e conversas"
+              ><input
+                type="checkbox"
+                value="ordensServico"
+                data-keys="ordensServico chamados conversasSuporte"
+                checked
+              />
+              Cards</label
+            >
+            <label
+              ><input type="checkbox" value="vistorias" data-keys="vistorias" checked />
+              Vistorias</label
+            >
+            <label title="Fotos, vídeos e arquivos dos dados marcados"
+              ><input type="checkbox" value="anexos" data-keys="anexos" checked /> Anexos</label
+            >
+          </fieldset>
+          <div class="pn-acts">
+            <button id="backupIniciar" type="button" class="gx-btn p">Fazer backup</button>
+            <button id="backupVerificar" type="button" class="gx-btn">Conferir backup</button>
+            <button id="backupCancelar" type="button" class="gx-btn" hidden>Cancelar</button>
+          </div>
+          <p id="backupStatus" role="status" aria-live="polite">
+            Escolha uma pasta no HD para iniciar.
           </p>
-          <p>
-            Mantenha o computador ligado, o site aberto e o HD conectado até terminar. O botão não
-            agenda cópias diárias. Proteja o HD, pois a cópia contém informações privadas.
-          </p>
-        </details>
+          <details class="help-panel">
+            <summary>O que entra em cada item e como guardar a cópia</summary>
+            <p>
+              Cadastros: usuários, permissões, condomínios, apartamentos e acessos privados,
+              estoque, histórico de alterações, feedbacks, avaliações, suporte e suas notas. Cards:
+              cards e dados financeiros, chamados e conversas. Anexos: fotos, vídeos e arquivos dos
+              itens marcados. Não inclui senhas de login nem sessões, e não substitui um backup SQL
+              completo do projeto Supabase.
+            </p>
+            <p>
+              Cada execução cria uma cópia completa; as anteriores são mantidas. Mantenha o
+              computador ligado, o site aberto e o HD conectado até terminar. Proteja o HD, pois a
+              cópia contém informações privadas.
+            </p>
+          </details>
+        </section>
       </section>
       <!-- Quadro de chamados (Novo, Em análise, Virou card, Fechado), desenhado por adm/processos.js. -->
       <section id="visaoChamados"></section>
@@ -1105,6 +1121,7 @@
     <script src="vistorias.js?v=20261107-ready8"></script>
     <script src="processos.js?v=20261128-p3"></script>
     <script src="graficos.js?v=20261107-ready8"></script>
+    <script src="paineis.js?v=20261128-p4"></script>
     <script src="chat.js?v=20261107-ready8"></script>
     <script src="../assets/catalog.js?v=20261107-ready8"></script>
     <script src="../assets/mobile.js?v=20261107-ready8"></script>

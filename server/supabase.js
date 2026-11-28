@@ -866,6 +866,44 @@ function createSupabase({ url, key, secretKey, fetchImpl = fetch }) {
     /* ---------- P8: financeiro por quem paga e proprietário no card ----------
        Funções das migrações 033 (aprovação), 036 e 038 (adiantamento) e 042 (por pagador).
        Quem marcou e quando vêm sempre do banco. */
+    // Painéis por processo (pacote P4, migração 48): números do painel pronto e os gráficos
+    // montados pelo mestre e pelos administradores. O banco confere aba e condomínio.
+    panel(token, process, days, mine) {
+      return request('/rest/v1/rpc/book_panel_snapshot', {
+        token,
+        method: 'POST',
+        body: { process_kind: process, period_days: days, only_mine: mine },
+        timeoutMs: 30000,
+      });
+    },
+    dashboards(token, process) {
+      return request('/rest/v1/rpc/book_dashboard_list', {
+        token,
+        method: 'POST',
+        body: { process_kind: process },
+      });
+    },
+    addDashboard(token, input) {
+      return request('/rest/v1/rpc/book_dashboard_add', {
+        token,
+        method: 'POST',
+        body: {
+          process_kind: input.process,
+          chart_title: input.title,
+          chart_type: input.chart,
+          chart_measure: input.measure,
+          chart_group: input.group,
+          chart_period: input.period,
+        },
+      });
+    },
+    removeDashboard(token, id) {
+      return request('/rest/v1/rpc/book_dashboard_remove', {
+        token,
+        method: 'POST',
+        body: { target_id: id },
+      });
+    },
     financePayers(token, start, end) {
       return request('/rest/v1/rpc/book_finance_payers', {
         token,
