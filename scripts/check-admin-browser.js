@@ -1798,7 +1798,7 @@ async function main() {
       "!document.getElementById('visaoEquipe').hidden && !document.querySelector('#visaoEquipe [data-count][data-state]') && !!document.querySelector('#visaoEquipe [data-count=\"usuarios\"]')",
     );
     await evaluate(
-      `(()=>{const titles=[...document.querySelectorAll('#visaoEquipe .casca-tile b')].map(b=>b.textContent).join();if(titles!=='Avaliações,Usuários')throw Error('Equipe: '+titles);if(!document.querySelector('[data-count="usuarios"]').textContent.startsWith(${home.users.count}+' usuário'))throw Error('Número de usuários');if(document.querySelector('header .casca-back')?.getAttribute('href')!=='#mais')throw Error('Voltar da Equipe');})()`,
+      `(()=>{const titles=[...document.querySelectorAll('#visaoEquipe .casca-tile b')].map(b=>b.textContent).join();if(titles!=='Avaliações,Usuários,Setores')throw Error('Equipe: '+titles);if(!document.querySelector('[data-count="usuarios"]').textContent.startsWith(${home.users.count}+' usuário'))throw Error('Número de usuários');if(document.querySelector('header .casca-back')?.getAttribute('href')!=='#mais')throw Error('Voltar da Equipe');})()`,
     );
     await capture('casca-equipe');
     await evaluate("location.hash='#ajustes'");
@@ -2744,8 +2744,8 @@ async function main() {
         "!document.getElementById('visaoSetores').hidden && document.querySelectorAll('#listaSetores tbody tr').length === 5",
       );
       await evaluate(`(()=>{
-        if(document.getElementById('abaSetores').getAttribute('aria-current')!=='page')throw Error('Menu não marca Setores');
-        if(!document.getElementById('abaSetores').closest('#menu-equipe'))throw Error('Setores fora do grupo Equipe');
+        // Na casca nova, Setores fica dentro de Equipe: o item Equipe do trilho fica aceso.
+        if(!document.querySelector('[data-casca="equipe"][aria-current="page"]'))throw Error('Trilho não marca Equipe em Setores');
         const heads=[...document.querySelectorAll('#listaSetores thead th')].map(t=>t.textContent).join('|');
         if(heads!=='Setor|Tipo|Contas|Condomínios')throw Error('Colunas: '+heads);
         const rows=${rowsText('#listaSetores')};

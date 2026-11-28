@@ -96,6 +96,8 @@ window.BookSectors = (() => {
       button.className = 'aba';
       button.append(BookIcons.svg('users', 'nav-icon'), document.createTextNode('Setores'));
       button.addEventListener('click', () => mostrarAba('setores'));
+      // Mesma regra de Usuários: só quem gerencia a equipe vê Setores.
+      button.hidden = el('abaUsuarios').hidden;
       el('abaUsuarios').after(button);
     }
     const note = document.querySelector('#visaoSetores .eq-nota');
