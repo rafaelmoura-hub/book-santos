@@ -563,6 +563,73 @@ function createSupabase({ url, key, secretKey, fetchImpl = fetch }) {
     counts(token) {
       return request('/rest/v1/rpc/book_counts', { token, method: 'POST', body: {} });
     },
+    /* ---------- P8: financeiro por quem paga e proprietário no card ----------
+       Funções das migrações 033 (aprovação), 036 e 038 (adiantamento) e 042 (por pagador).
+       Quem marcou e quando vêm sempre do banco. */
+    financePayers(token, start, end) {
+      return request('/rest/v1/rpc/book_finance_payers', {
+        token,
+        method: 'POST',
+        body: { start_date: start || null, end_date: end || null },
+      });
+    },
+    // Regra da 033: finaliza o mestre e quem está no Administrativo ou na Supervisão.
+    async canFinalize(token, user) {
+      if (user?.mestre) return true;
+      return request('/rest/v1/rpc/book_in_sector', {
+        token,
+        method: 'POST',
+        body: { kinds: ['administrativo', 'supervisao'] },
+      });
+    },
+    ownerLimit(token, hotel, apartment) {
+      return request('/rest/v1/rpc/book_owner_limit_for', {
+        token,
+        method: 'POST',
+        body: { site: hotel, unit: apartment },
+      });
+    },
+    async ownerState(token, id) {
+      const query = `record_id=eq.${encodeURIComponent(id)}&limit=1`;
+      const [approval, advance] = await Promise.all([
+        request(`/rest/v1/book_owner_approvals?select=*&${query}`, { token }),
+        request(`/rest/v1/book_owner_advances?select=*&${query}`, { token }),
+      ]);
+      return { approval: approval?.[0] || null, advance: advance?.[0] || null };
+    },
+    ownerApprovalMark(token, input) {
+      return request('/rest/v1/rpc/book_owner_approval_mark', {
+        token,
+        method: 'POST',
+        body: {
+          target_id: input.id,
+          expected_version: input.version,
+          amount: input.amount,
+          file_ref: input.fileRef,
+          file_name: input.fileName,
+        },
+      });
+    },
+    ownerAdvanceSave(token, input) {
+      return request('/rest/v1/rpc/book_owner_advance_save', {
+        token,
+        method: 'POST',
+        body: {
+          target_id: input.id,
+          expected_version: input.version,
+          amount: input.amount ?? null,
+          new_status: input.status,
+        },
+      });
+    },
+    ownerAdvanceCancel(token, input) {
+      return request('/rest/v1/rpc/book_owner_advance_cancel', {
+        token,
+        method: 'POST',
+        body: { target_id: input.id, expected_version: input.version, reason: input.reason },
+      });
+    },
+    /* ---------- fim do bloco P8 ---------- */
     canCreateUsers: !!secretKey?.startsWith('sb_secret_'),
     async managedUsers(token) {
       await ensureMaster(token);

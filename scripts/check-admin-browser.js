@@ -53,6 +53,58 @@ async function main() {
   let notificationState = { chat: { count: 0 }, support: { count: 0 } },
     dueReminderQueue = [],
     refuseCardCommit = null;
+  // Proprietário no card (P8): limite por apartamento, aprovação, adiantamento e quem finaliza.
+  const ownerLimits = new Map(),
+    ownerApprovals = new Map(),
+    ownerAdvances = new Map();
+  let finalizeAllowed = true;
+  const centsOf = (value) => Math.round(Number(value || 0) * 100);
+  const ownerCost = (doc) => {
+    const f = doc?.fechamento || {};
+    return Math.max(centsOf(f.custoTotal), centsOf(f.valorServico) + centsOf(f.valorMaterial));
+  };
+  // Mesmos lançamentos do financeiro simulado: a lista de cards e a tabela por quem paga.
+  const financeRows = [
+    {
+      id: '1',
+      date: '2026-10-22',
+      hotel: 'Unlimited',
+      apartment: '1111',
+      title: 'Conserto',
+      description: 'Troca de torneira',
+      status: 'Finalizada',
+      payer: 'Book Santos',
+      service: '0.10',
+      material: '0.20',
+      total: '0.30',
+    },
+    {
+      id: '2',
+      date: '2026-09-14',
+      hotel: 'Unique Residence',
+      apartment: '1111',
+      title: 'Limpeza',
+      description: 'Limpeza geral',
+      status: 'Em andamento',
+      payer: 'Airbnb',
+      service: '2.50',
+      material: '0.00',
+      total: '2.50',
+    },
+    {
+      id: '3',
+      date: '2026-10-05',
+      hotel: 'Unlimited',
+      apartment: '1111',
+      title: 'Troca do chuveiro',
+      description: 'Chuveiro queimado',
+      status: 'Finalizada',
+      payer: 'Proprietário',
+      service: '180.00',
+      material: '95.40',
+      total: '275.40',
+    },
+  ];
   const identity = (token) =>
     token === 'client-token' ? client : token === 'limited-token' ? users[1] : master;
   records.set('chamados/101', {
@@ -676,43 +728,121 @@ async function main() {
       return users;
     },
     async finance(token, payer, cursor, start, end) {
-      const records = [
-        {
-          id: '1',
-          date: '2026-10-22',
-          hotel: 'Unlimited',
-          apartment: '1111',
-          title: 'Conserto',
-          description: 'Troca de torneira',
-          status: 'Finalizada',
-          payer: 'Book Santos',
-          service: '0.10',
-          material: '0.20',
-          total: '0.30',
-        },
-        {
-          id: '2',
-          date: '2026-09-14',
-          hotel: 'Unique Residence',
-          apartment: '1111',
-          title: 'Limpeza',
-          description: 'Limpeza geral',
-          status: 'Em andamento',
-          payer: 'Airbnb',
-          service: '2.50',
-          material: '0.00',
-          total: '2.50',
-        },
-      ].filter((row) => !start || (row.date >= start && row.date < end));
-      const groups = [
-        { payer: 'Book Santos', count: 1, total: '0.30', finalized: '0.30', pending: '0.00' },
-        { payer: 'Airbnb', count: 1, total: '2.50', finalized: '0.00', pending: '2.50' },
-      ].filter((group) => records.some((row) => row.payer === group.payer));
+      const records = financeRows.filter((row) => !start || (row.date >= start && row.date < end));
+      const sum = (list) => (list.reduce((n, r) => n + centsOf(r.total), 0) / 100).toFixed(2);
+      const groups = [...new Set(records.map((row) => row.payer))].map((name) => {
+        const rows = records.filter((row) => row.payer === name);
+        return {
+          payer: name,
+          count: rows.length,
+          total: sum(rows),
+          finalized: sum(rows.filter((r) => r.status === 'Finalizada')),
+          pending: sum(rows.filter((r) => r.status !== 'Finalizada')),
+        };
+      });
       return {
         groups,
         records: payer ? records.filter((row) => row.payer === payer) : records,
         next: null,
       };
+    },
+    // Migração 042 simulada: cards, serviço, material e total por quem paga, com a linha Total.
+    async financePayers(token, start, end) {
+      const records = financeRows.filter((row) => !start || (row.date >= start && row.date < end));
+      const money = (list, key) => (list.reduce((n, r) => n + centsOf(r[key]), 0) / 100).toFixed(2);
+      const summary = (rows) => ({
+        cards: rows.length,
+        service: money(rows, 'service'),
+        material: money(rows, 'material'),
+        total: money(rows, 'total'),
+        finalized: money(
+          rows.filter((r) => r.status === 'Finalizada'),
+          'total',
+        ),
+      });
+      return {
+        payers: [...new Set(records.map((row) => row.payer))].map((name) => ({
+          payer: name,
+          ...summary(records.filter((row) => row.payer === name)),
+        })),
+        total: summary(records),
+      };
+    },
+    async record(token, collection, id) {
+      const row = records.get(collection + '/' + id);
+      return row ? { ...row, hotel: row.data.hotel } : null;
+    },
+    async canFinalize() {
+      return finalizeAllowed;
+    },
+    async ownerLimit(token, hotel, apartment) {
+      return ownerLimits.get(hotel + '/' + apartment) ?? null;
+    },
+    async ownerState(token, id) {
+      return { approval: ownerApprovals.get(id) || null, advance: ownerAdvances.get(id) || null };
+    },
+    async ownerApprovalMark(token, input) {
+      const previous = ownerApprovals.get(input.id);
+      if ((previous?.version || 0) !== input.version)
+        throw Object.assign(new Error('Aprovação alterada por outra pessoa.'), { status: 409 });
+      if (!uploaded.has(input.fileRef.slice('/api/files/'.length)))
+        throw Object.assign(new Error('Anexe o print.'), { status: 400 });
+      ownerApprovals.set(input.id, {
+        record_id: input.id,
+        approved_amount: input.amount,
+        attachment: { dados: input.fileRef, nome: input.fileName },
+        approved_by_name: identity(token).nome,
+        approved_at: new Date().toISOString(),
+        version: (previous?.version || 0) + 1,
+      });
+    },
+    async ownerAdvanceSave(token, input) {
+      const previous = ownerAdvances.get(input.id),
+        now = new Date().toISOString(),
+        name = identity(token).nome;
+      const refuse = (message, status = 400) => {
+        throw Object.assign(new Error(message), { status });
+      };
+      if ((previous?.version || 0) !== input.version)
+        refuse('Adiantamento alterado por outra pessoa.', 409);
+      if (!previous || previous.status === 'cancelado') {
+        if (input.status !== 'a_cobrar') refuse('Registre primeiro o adiantamento (a cobrar).');
+        const doc = records.get('ordensServico/' + input.id).data;
+        if (doc.fechamento?.responsavelPagamento !== 'Proprietário')
+          refuse('Adiantamento só em serviço pago pelo proprietário.');
+        if (centsOf(input.amount) > ownerCost(doc))
+          refuse('O valor a cobrar não pode passar do custo do card.');
+        ownerAdvances.set(input.id, {
+          record_id: input.id,
+          amount: input.amount,
+          status: 'a_cobrar',
+          advanced_by_name: name,
+          advanced_at: now,
+          version: (previous?.version || 0) + 1,
+        });
+        return;
+      }
+      const next = { ...previous, version: previous.version + 1 };
+      if (previous.status === 'a_cobrar' && input.status === 'a_cobrar') next.amount = input.amount;
+      else if (previous.status === 'a_cobrar' && input.status === 'cobrado')
+        Object.assign(next, { status: 'cobrado', charged_by_name: name, charged_at: now });
+      else if (previous.status === 'cobrado' && input.status === 'recebido')
+        Object.assign(next, { status: 'recebido', received_by_name: name, received_at: now });
+      else refuse('Siga a ordem: a cobrar, cobrado, recebido.');
+      ownerAdvances.set(input.id, next);
+    },
+    async ownerAdvanceCancel(token, input) {
+      const previous = ownerAdvances.get(input.id);
+      if (!previous || previous.version !== input.version || previous.status === 'recebido')
+        throw Object.assign(new Error('Adiantamento não pode ser cancelado.'), { status: 400 });
+      ownerAdvances.set(input.id, {
+        ...previous,
+        status: 'cancelado',
+        cancelled_by_name: identity(token).nome,
+        cancelled_at: new Date().toISOString(),
+        cancel_reason: input.reason,
+        version: previous.version + 1,
+      });
     },
     async saveUser(token, input) {
       writes++;
@@ -835,6 +965,33 @@ async function main() {
       if (refuseCardCommit && changes.some((change) => change.id === refuseCardCommit)) {
         refuseCardCommit = null;
         throw Object.assign(new Error('Recusado pelo servidor no teste'), { status: 422 });
+      }
+      // Gatilho da migração 033 simulado: quem finaliza e custo acima do limite sem aprovação.
+      for (const change of changes) {
+        if (change.collection !== 'ordensServico') continue;
+        const old = records.get('ordensServico/' + change.id)?.data,
+          doc = change.data,
+          moved = old?.status !== doc.status,
+          limit = ownerLimits.get(doc.hotel + '/' + doc.apartamento);
+        if (doc.status === 'Finalizada' && moved && !finalizeAllowed)
+          throw Object.assign(
+            new Error('Somente assistentes administrativos e supervisão finalizam cards.'),
+            { status: 403 },
+          );
+        if (
+          ['Em andamento', 'Finalizada'].includes(doc.status) &&
+          old?.status !== 'Finalizada' &&
+          limit != null &&
+          (moved || ownerCost(doc) > ownerCost(old)) &&
+          ownerCost(doc) > centsOf(limit) &&
+          !(centsOf(ownerApprovals.get(change.id)?.approved_amount) >= ownerCost(doc))
+        )
+          throw Object.assign(
+            new Error(
+              'Custo acima do limite do proprietário: marque a aprovação antes de avançar.',
+            ),
+            { status: 400 },
+          );
       }
       for (const change of changes) {
         const key = change.collection + '/' + change.id,
@@ -2201,6 +2358,219 @@ async function main() {
         '!quadroOS.carregando && !document.querySelector(\'#listaOS .kb-card[data-id^="9031"]\')',
       );
     };
+    // Proprietário no card (migrações 033, 036 e 038): acima do limite o card não avança e a tela
+    // explica; marcada a aprovação com o print, avança. Adiantamento: a cobrar, cobrado, recebido e
+    // cancelado (com motivo, liberando um novo). Finalizado indisponível para quem não finaliza.
+    const proprietarioNoCard = async () => {
+      const ownerCard = (id, titulo, cost) =>
+        records.set('ordensServico/' + id, {
+          id,
+          version: 1,
+          owner_id: master.id,
+          data: {
+            id,
+            hotel: 'Be Urban',
+            apartamento: '214',
+            titulo,
+            descricao: 'Card do teste do proprietário',
+            status: 'Aberta',
+            prioridade: 'Alta',
+            vencimento: '2099-01-01',
+            fechamento: {
+              responsavelPagamento: 'Proprietário',
+              valorServico: cost,
+              valorMaterial: '0.00',
+              custoTotal: cost,
+            },
+          },
+        });
+      ownerCard('903201', 'Dono aprova chuveiro', '150.00');
+      ownerCard('903202', 'Dono adiantamento', '80.00');
+      ownerLimits.set('Be Urban/214', '100.00');
+      await evaluate(
+        "document.getElementById('filtroApartamento').value='Dono';BookRoutine.filterServicesFromList()",
+      );
+      await wait(cardIn('903201', 'Aberta'));
+      await wait(cardIn('903202', 'Aberta'));
+      const openOwner = async (id, state) => {
+        await evaluate(`incluirOS(linhaOS('${id}'));abrirOS('${id}')`);
+        await wait(
+          `document.getElementById('osDetalhesModal').style.display==='block' && !!document.querySelector('#osProprietario[data-id="${id}"] ${state}')`,
+        );
+      };
+      const closeCard = async () => {
+        await evaluate("document.querySelector('#osDetalhesModal .fechar').click()");
+        await wait("document.getElementById('osDetalhesModal').style.display==='none'");
+      };
+      const ownerClick = (action) =>
+        evaluate(`document.querySelector('#osProprietario [data-dono="${action}"]').click()`);
+      const ownerSubmit = (field, value) =>
+        evaluate(
+          `(()=>{const f=document.querySelector('#osProprietario [data-dono-form] form');f.elements.${field}.value=${JSON.stringify(value)};f.requestSubmit();})()`,
+        );
+      // 1. Sem aprovação: arrastar para Andamento não grava, o card volta e o aviso explica.
+      await send('Emulation.setEmulatedMedia', {
+        features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }],
+      });
+      await dragCard('903201', 'Em andamento');
+      await wait(
+        "document.getElementById('donoAviso')?.open && document.getElementById('donoAvisoTexto').textContent.includes('passa do limite do proprietário') && document.getElementById('avisoQuadroOS').textContent.includes('Aprovado pelo proprietário')",
+      );
+      await wait(cardIn('903201', 'Aberta'));
+      if (records.get('ordensServico/903201').data.status !== 'Aberta')
+        throw Error('Card acima do limite avançou sem aprovação');
+      await captureStill('aprovacao-pendente-aviso');
+      await evaluate("document.querySelector('#donoAviso [data-abrir]').click()");
+      await wait(
+        '!document.getElementById(\'donoAviso\').open && !!document.querySelector(\'#osProprietario[data-id="903201"] [data-dono-aprovacao="pendente"]\')',
+      );
+      await captureStill('card-aprovacao-pendente');
+      // 2. Marcar "Aprovado pelo proprietário" com o print (vai para o Storage antes da função).
+      await ownerClick('aprovar');
+      await evaluate(
+        "(()=>{const f=document.querySelector('#osProprietario [data-dono-form] form');const dt=new DataTransfer();dt.items.add(new File([new Uint8Array([137,80,78,71,13,10,26,10,0,0,0,13])],'print-whatsapp.png',{type:'image/png'}));f.elements.print.files=dt.files;f.elements.valor.value='150.00';f.requestSubmit();})()",
+      );
+      await wait(
+        "!!document.querySelector('#osProprietario [data-dono-aprovacao=\"aprovado\"]') && document.querySelector('#osProprietario').textContent.includes('print-whatsapp.png')",
+      );
+      const approval = ownerApprovals.get('903201');
+      if (
+        !approval ||
+        approval.approved_amount !== '150.00' ||
+        !approval.attachment.dados.startsWith(`/api/files/${master.id}/Be Urban/`) ||
+        !uploaded.has(approval.attachment.dados.slice('/api/files/'.length))
+      )
+        throw Error('Aprovação do proprietário não gravou o print');
+      for (const [width, height] of [
+        [1440, 1000],
+        [1366, 657],
+        [1280, 560],
+      ]) {
+        await send('Emulation.setDeviceMetricsOverride', {
+          width,
+          height,
+          deviceScaleFactor: 1,
+          mobile: false,
+        });
+        await evaluate(
+          `(()=>{const b=document.getElementById('osProprietario');if(b.scrollWidth>b.clientWidth+1)throw Error('Bloco do proprietário cortado em ${width}px');if(document.documentElement.scrollWidth>innerWidth+1)throw Error('Rolagem lateral em ${width}px')})()`,
+        );
+        await captureStill('card-aprovado-' + width + 'x' + height);
+      }
+      for (const width of [320, 390]) {
+        await send('Emulation.setDeviceMetricsOverride', {
+          width,
+          height: 800,
+          deviceScaleFactor: 1,
+          mobile: true,
+        });
+        await evaluate(
+          `(()=>{const b=document.getElementById('osProprietario');b.scrollIntoView({block:'start'});const r=b.getBoundingClientRect();if(r.left<-1||r.right>innerWidth+1||b.scrollWidth>b.clientWidth+1)throw Error('Bloco do proprietário fora da tela em ${width}px')})()`,
+        );
+        await captureStill('card-aprovado-mobile-' + width);
+      }
+      await send('Emulation.setDeviceMetricsOverride', {
+        width: 1440,
+        height: 1000,
+        deviceScaleFactor: 1,
+        mobile: false,
+      });
+      await closeCard();
+      // 3. Com a aprovação, o mesmo arrastar libera o card para Andamento.
+      await dragCard('903201', 'Em andamento');
+      await wait(cardIn('903201', 'Em andamento'));
+      if (records.get('ordensServico/903201').data.status !== 'Em andamento')
+        throw Error('Aprovação marcada não liberou o card');
+      // 4. Adiantamento: a cobrar, cobrado e recebido (recebido não muda mais).
+      await openOwner('903201', '[data-dono-adiantamento="nenhum"]');
+      await ownerClick('adiantar');
+      await ownerSubmit('valor', '120.00');
+      await wait(
+        '!!document.querySelector(\'#osProprietario [data-dono-adiantamento="a_cobrar"]\')',
+      );
+      await captureStill('adiantamento-a-cobrar');
+      await ownerClick('cobrado');
+      await wait(
+        '!!document.querySelector(\'#osProprietario [data-dono-adiantamento="cobrado"]\')',
+      );
+      await ownerClick('recebido');
+      await wait(
+        '!!document.querySelector(\'#osProprietario [data-dono-adiantamento="recebido"]\') && !document.querySelector(\'#osProprietario [data-dono="cancelar"]\')',
+      );
+      const advance = ownerAdvances.get('903201');
+      if (advance.status !== 'recebido' || advance.amount !== '120.00' || advance.version !== 3)
+        throw Error('Adiantamento não seguiu a cobrar, cobrado e recebido');
+      await captureStill('adiantamento-recebido');
+      await closeCard();
+      // 5. Cancelado com motivo: deixa registrar um novo adiantamento.
+      await openOwner('903202', '[data-dono-adiantamento="nenhum"]');
+      await ownerClick('adiantar');
+      await ownerSubmit('valor', '80.00');
+      await wait(
+        '!!document.querySelector(\'#osProprietario [data-dono-adiantamento="a_cobrar"]\')',
+      );
+      await ownerClick('cobrado');
+      await wait(
+        '!!document.querySelector(\'#osProprietario [data-dono-adiantamento="cobrado"]\')',
+      );
+      await ownerClick('cancelar');
+      await ownerSubmit('motivo', 'Lançado no card errado');
+      await wait(
+        "!!document.querySelector('#osProprietario [data-dono-adiantamento=\"cancelado\"]') && document.getElementById('osProprietario').textContent.includes('Lançado no card errado') && !!document.querySelector('#osProprietario [data-dono=\"adiantar\"]')",
+      );
+      await captureStill('adiantamento-cancelado');
+      await ownerClick('adiantar');
+      await ownerSubmit('valor', '60.00');
+      await wait(
+        '!!document.querySelector(\'#osProprietario [data-dono-adiantamento="a_cobrar"]\')',
+      );
+      if (ownerAdvances.get('903202').amount !== '60.00')
+        throw Error('Novo adiantamento depois do cancelado não gravou');
+      await closeCard();
+      // 6. Quem não está no Administrativo nem na Supervisão: Finalizado indisponível.
+      finalizeAllowed = false;
+      await evaluate('BookOwner.carregarPermissao(true)');
+      await wait(
+        'BookOwner.podeFinalizar()===false && !!document.querySelector(\'[data-kb-status="903202"] option[value="Finalizada"][disabled]\')',
+      );
+      await dragCard('903202', 'Finalizada', false);
+      await wait(
+        "!!arrastoOS && document.querySelector('#listaOS .kb-phase[data-fase=\"Finalizada\"]').classList.contains('kb-off') && document.querySelector('#listaOS .kb-phase[data-fase=\"Finalizada\"] .kb-deny')?.textContent.includes('Somente assistentes administrativos e supervisão')",
+      );
+      await captureStill('finalizado-indisponivel');
+      await send('Input.dispatchMouseEvent', {
+        type: 'mouseReleased',
+        x: 10,
+        y: 10,
+        button: 'left',
+        buttons: 0,
+        clickCount: 1,
+      });
+      await wait(cardIn('903202', 'Aberta'));
+      await openOwner('903202', '[data-dono-adiantamento]');
+      await wait(
+        "document.getElementById('botaoFinalizarOS').textContent==='Preencher informações do serviço'",
+      );
+      await closeCard();
+      finalizeAllowed = true;
+      await evaluate('BookOwner.carregarPermissao(true)');
+      await wait('BookOwner.podeFinalizar()===true');
+      await send('Emulation.setEmulatedMedia', {
+        features: [{ name: 'prefers-reduced-motion', value: 'reduce' }],
+      });
+      for (const id of ['903201', '903202']) {
+        records.delete('ordensServico/' + id);
+        ownerApprovals.delete(id);
+        ownerAdvances.delete(id);
+      }
+      ownerLimits.clear();
+      await evaluate(
+        "document.getElementById('filtroApartamento').value='';BookRoutine.filterServicesFromList()",
+      );
+      await wait(
+        '!quadroOS.carregando && !document.querySelector(\'#listaOS .kb-card[data-id^="9032"]\')',
+      );
+    };
     const openCardByKeyboard = async () => {
       await evaluate(
         "(()=>{const b=[...document.querySelectorAll('#listaOS .kb-open')].find(b=>b.textContent==='Card de teste');window.__cardFocusId=b.dataset.focusId;b.focus();})()",
@@ -2345,6 +2715,7 @@ async function main() {
       mobile: false,
     });
     await quadroUnicoEArrastar();
+    await proprietarioNoCard();
     await evaluate('abrirOS(window.testOrderId)');
     await wait("!!document.querySelector('#cardActivity form textarea')");
     await evaluate(
@@ -2407,32 +2778,98 @@ async function main() {
     if (!inspected.service_id) throw Error('Vistoria não vinculou serviço');
     await evaluate("document.getElementById('flowClose').click()");
     await evaluate(
-      "if(document.querySelectorAll('.financeiro-card').length!==2)throw Error('finance records');if(!document.getElementById('financeiroLista').textContent.includes('0,30'))throw Error('money display');document.getElementById('fechamentoValorServico').value='0.10';document.getElementById('fechamentoValorMaterial').value='0.20';atualizarCustoTotal();if(document.getElementById('fechamentoCustoTotal').value!=='0.30')throw Error('money sum');",
+      "document.getElementById('fechamentoValorServico').value='0.10';document.getElementById('fechamentoValorMaterial').value='0.20';atualizarCustoTotal();if(document.getElementById('fechamentoCustoTotal').value!=='0.30')throw Error('money sum');",
     );
+    // Financeiro do protótipo: tabela por quem paga (Cards, Serviço, Material, Total e a linha
+    // Total), seletor de período e de mês no topo e, ao clicar em quem paga, os cards dele.
+    const finFoot =
+      "document.querySelector('#financeiroTabela tfoot td:nth-child(2)')?.textContent";
+    const finRef = (kind, value, label) =>
+      evaluate(
+        `(()=>{const p=document.getElementById('financeiroPeriodo');p.value=${JSON.stringify(kind)};p.dispatchEvent(new Event('change'));const s=document.getElementById('financeiroRef');if(${JSON.stringify(value)}){if(![...s.options].some(o=>o.value===${JSON.stringify(value)}))s.append(new Option(${JSON.stringify(label)},${JSON.stringify(value)}));s.value=${JSON.stringify(value)};s.dispatchEvent(new Event('change'));}})()`,
+      );
+    const finReady = (cards) =>
+      wait(
+        `!document.getElementById('financeiroTabela').hasAttribute('aria-busy') && ${finFoot}===${JSON.stringify(String(cards))}`,
+      );
+    await send('Emulation.setDeviceMetricsOverride', {
+      width: 1440,
+      height: 1000,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
+    await evaluate("mostrarAba('financeiro')");
+    await finRef('all');
+    await finReady(3);
+    await evaluate(`(()=>{
+      const text=(r)=>[...r.cells].map(c=>c.textContent.replace(/\\s+/g,' ').trim()).join('|');
+      const heads=[...document.querySelectorAll('#financeiroTabela thead th')].map(t=>t.textContent).join('|');
+      if(heads!=='Quem paga|Cards|Serviço|Material|Total')throw Error('Colunas: '+heads);
+      const rows=[...document.querySelectorAll('#financeiroTabela tbody tr')];
+      const names=rows.map(r=>r.dataset.payer).join('|');
+      if(names!=='Proprietário|Hóspede|Book Santos|Airbnb|Governança')throw Error('Ordem: '+names);
+      const row=(p)=>text(rows.find(r=>r.dataset.payer===p));
+      if(row('Proprietário')!=='Proprietário|1|R$ 180,00|R$ 95,40|R$ 275,40')throw Error('Linha: '+row('Proprietário'));
+      if(row('Hóspede')!=='Hóspede|0|R$ 0,00|R$ 0,00|R$ 0,00')throw Error('Linha: '+row('Hóspede'));
+      if(row('Book Santos')!=='Book Santos|1|R$ 0,10|R$ 0,20|R$ 0,30')throw Error('Linha: '+row('Book Santos'));
+      const total=text(document.querySelector('#financeiroTabela tfoot tr'));
+      if(total!=='Total|3|R$ 182,60|R$ 95,60|R$ 278,20')throw Error('Total: '+total);
+      if(!rows.every(r=>r.querySelector('.fin-pi img, .fin-pi svg')))throw Error('Ícone de quem paga');
+    })()`);
+    // Mês: outubro tem o conserto e o chuveiro; setembro só a limpeza; o ano tem os três.
+    await finRef('mes', '2026-10-01', 'Outubro 2026');
+    await finReady(2);
+    for (const [width, height] of [
+      [1440, 1000],
+      [1366, 657],
+      [1280, 560],
+    ]) {
+      await send('Emulation.setDeviceMetricsOverride', {
+        width,
+        height,
+        deviceScaleFactor: 1,
+        mobile: false,
+      });
+      await evaluate(
+        `(()=>{if(document.documentElement.scrollWidth>innerWidth+1)throw Error('Rolagem lateral no financeiro em ${width}px');for(const n of document.querySelectorAll('#visaoFinanceiro .fin-topo > *, #financeiroTabela td, #financeiroTabela th')){if(n.scrollWidth>n.clientWidth+1)throw Error('Texto cortado no financeiro em ${width}px: '+n.textContent)}})()`,
+      );
+      await capture('financeiro-' + width + 'x' + height);
+    }
     await evaluate(
-      "[...document.querySelectorAll('#financeiroAbas button')].find(button=>button.textContent.startsWith('Book Santos')).click()",
+      "[...document.querySelectorAll('#financeiroTabela [data-pagador]')].find(b=>b.dataset.pagador==='Book Santos').click()",
     );
     await wait(
-      "document.querySelectorAll('.financeiro-card').length === 1 && document.getElementById('financeiroLista').textContent.includes('Conserto')",
+      "!document.getElementById('financeiroDetalhe').hidden && document.querySelectorAll('.financeiro-card').length === 1 && document.getElementById('financeiroLista').textContent.includes('Conserto') && document.getElementById('financeiroDetalheTitulo').textContent.includes('Outubro 2026')",
     );
-    await evaluate(
-      "document.getElementById('financeiroPeriodo').value='dia';document.getElementById('financeiroData').value='2026-10-22';BookFinance.changePeriod()",
+    await capture('financeiro-detalhe-pagador');
+    await finRef('mes', '2026-09-01', 'Setembro 2026');
+    await finReady(1);
+    await wait(
+      "document.querySelectorAll('.financeiro-card').length === 0 && document.getElementById('financeiroLista').textContent.includes('Nenhum card')",
     );
-    await evaluate(
-      "if(document.querySelectorAll('.financeiro-card').length!==1)throw Error('daily records');if(document.getElementById('financeiroIntervalo').textContent!=='22/10/2026')throw Error('daily label');document.getElementById('financeiroPeriodo').value='semana';BookFinance.changePeriod()",
-    );
-    await evaluate(
-      "if(document.getElementById('financeiroIntervalo').textContent!=='19/10/2026 a 25/10/2026')throw Error('week label');document.getElementById('financeiroPeriodo').value='mes';BookFinance.changePeriod()",
-    );
-    await evaluate(
-      "if(document.getElementById('financeiroIntervalo').textContent!=='01/10/2026 a 31/10/2026')throw Error('month label');BookFinance.move(-1)",
-    );
-    await evaluate(
-      "if(document.querySelectorAll('.financeiro-card').length!==0)throw Error('previous month records');if(document.getElementById('financeiroIntervalo').textContent!=='01/09/2026 a 30/09/2026')throw Error('previous month label');document.getElementById('financeiroPeriodo').value='ano';BookFinance.changePeriod()",
-    );
-    await evaluate(
-      "if(document.querySelectorAll('.financeiro-card').length!==1)throw Error('year records');if(document.getElementById('financeiroIntervalo').textContent!=='01/01/2026 a 31/12/2026')throw Error('year label');",
-    );
+    await finRef('ano', '2026-01-01', '2026');
+    await finReady(3);
+    await wait("document.querySelectorAll('.financeiro-card').length === 1");
+    await evaluate("document.getElementById('financeiroFecharDetalhe').click()");
+    await wait("document.getElementById('financeiroDetalhe').hidden");
+    for (const width of [320, 390, 430]) {
+      await send('Emulation.setDeviceMetricsOverride', {
+        width,
+        height: 800,
+        deviceScaleFactor: 1,
+        mobile: true,
+      });
+      await evaluate(
+        `(()=>{if(document.documentElement.scrollWidth>innerWidth+1)throw Error('Rolagem lateral no financeiro em ${width}px');for(const n of document.querySelectorAll('#financeiroTabela td')){const r=n.getBoundingClientRect();if(r.width&&(r.left<-1||r.right>innerWidth+1))throw Error('Fora da tela no financeiro em ${width}px')}})()`,
+      );
+      if (width !== 430) await capture('financeiro-mobile-' + width);
+    }
+    await send('Emulation.setDeviceMetricsOverride', {
+      width: 1440,
+      height: 1000,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
     await evaluate(
       "document.getElementById('fechamentoValorMaterial').value='12.34';renderizarMateriaisOS([]);if(document.getElementById('fechamentoValorMaterial').value!=='12.34')throw Error('manual material erased');document.getElementById('materiaisOS').dataset.hadMaterials='true';atualizarMateriaisOS();if(document.getElementById('fechamentoValorMaterial').value!=='0.00')throw Error('material reset');",
     );
@@ -2957,6 +3394,8 @@ async function main() {
         cardBoardByPhase: true,
         singleCardBoard: true,
         dragBetweenPhases: true,
+        ownerApprovalAndAdvance: true,
+        financeByPayer: true,
         cardWindowLowLaptop: ['1366x657', '1280x560'],
         cardWindowKeyboard: true,
         chatNoPageScroll: ['1440x1000', '1366x657', '1280x560', 320, 360, 390, 430],

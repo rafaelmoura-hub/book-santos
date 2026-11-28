@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="/assets/layout.css?v=20261107-ready8" />
     <link rel="stylesheet" href="/assets/mobile.css?v=20261107-ready8" />
     <link rel="stylesheet" href="/assets/chat.css?v=20261107-ready8" />
+    <link rel="stylesheet" href="financeiro.css?v=20261128-p8" />
     <script src="../assets/accessibility.js?v=20261107-ready8" defer></script>
     <noscript
       ><style>
@@ -761,88 +762,43 @@
           <p>Selecione um condomínio e um apartamento para visualizar chamados e cards.</p>
         </section>
       </section>
-      <section id="visaoFinanceiro" hidden>
-        <div class="titulo-secao">
-          <div>
-            <h2>Financeiro</h2>
-            <p>Serviços e valores por responsável.</p>
-          </div>
-          <button class="botao-secundario" type="button" data-on-click="BookFinance.load()">
-            Atualizar financeiro
-          </button>
-        </div>
-
-        <div class="financeiro-periodo">
-          <label
-            >Histórico por<select
-              id="financeiroPeriodo"
-              data-on-change="BookFinance.changePeriod()"
-            >
-              <option value="all">Todo o histórico</option>
-              <option value="dia">Dia</option>
+      <section id="visaoFinanceiro" class="fin-tela" hidden>
+        <div class="fin-topo">
+          <h2>Financeiro</h2>
+          <span class="fin-grow"></span>
+          <label class="fin-sel"
+            ><span class="kb-sr">Agrupar por</span
+            ><select id="financeiroPeriodo">
               <option value="semana">Semana</option>
-              <option value="mes">Mês</option>
+              <option value="mes" selected>Mês</option>
               <option value="ano">Ano</option>
+              <option value="all">Todo o histórico</option>
             </select></label
           >
-          <label
-            >Data de referência<input
-              id="financeiroData"
-              type="date"
-              data-on-change="BookFinance.changePeriod()"
-              disabled
-          /></label>
-          <button
-            id="financeiroAnterior"
-            class="botao-secundario"
-            type="button"
-            data-on-click="BookFinance.move(-1)"
-            disabled
-            aria-label="Período anterior"
-          >
-            Anterior
-          </button>
-          <button
-            id="financeiroProximo"
-            class="botao-secundario"
-            type="button"
-            data-on-click="BookFinance.move(1)"
-            disabled
-            aria-label="Próximo período"
-          >
-            Próximo
-          </button>
+          <label class="fin-sel" id="financeiroRefCampo"
+            ><span class="kb-sr" id="financeiroRefRotulo">Mês</span
+            ><select id="financeiroRef"></select
+          ></label>
         </div>
-        <p id="financeiroIntervalo" class="financeiro-intervalo">Todo o histórico</p>
-        <details class="help-panel">
-          <summary>Sobre os valores e períodos</summary>
-          <p>
-            Os totais incluem todos os cards dos condomínios autorizados. Valores em andamento são
-            provisórios; esta tela não confirma recebimentos.
-          </p>
-          <p>
-            A data considerada é a do fechamento informado; na ausência dela, a data de abertura. A
-            semana vai de segunda a domingo, no horário de São Paulo.
-          </p>
-        </details>
-        <div
-          id="financeiroAbas"
-          class="financeiro-abas"
-          role="tablist"
-          aria-label="Responsável pelo pagamento"
-        ></div>
-        <p id="financeiroStatus" role="status" aria-live="polite"></p>
-        <div id="financeiroTotais" class="cards"></div>
-        <div id="financeiroLista"></div>
-        <button
-          id="financeiroMais"
-          class="botao-secundario"
-          type="button"
-          data-on-click="BookFinance.more()"
+        <p id="financeiroStatus" class="fin-status" role="status" aria-live="polite"></p>
+        <div id="financeiroTabela" class="fin-area"></div>
+        <section
+          id="financeiroDetalhe"
+          class="fin-detalhe"
+          aria-labelledby="financeiroDetalheTitulo"
           hidden
         >
-          Carregar mais cards
-        </button>
+          <div class="fin-detalhe-topo">
+            <h3 id="financeiroDetalheTitulo">Cards</h3>
+            <button id="financeiroFecharDetalhe" type="button" class="botao-secundario">
+              Fechar
+            </button>
+          </div>
+          <div id="financeiroLista"></div>
+          <button id="financeiroMais" class="botao-secundario" type="button" hidden>
+            Carregar mais cards
+          </button>
+        </section>
       </section>
       <section id="visaoUsuarios" hidden>
         <div class="titulo-secao">
@@ -1307,6 +1263,7 @@
     <script src="chamados.js?v=20261107-ready8"></script>
     <script src="cards.js?v=20261107-ready8"></script>
     <script src="fechamento.js?v=20261107-ready8"></script>
+    <script src="proprietario.js?v=20261128-p8"></script>
     <script src="vistorias.js?v=20261107-ready8"></script>
     <script src="graficos.js?v=20261107-ready8"></script>
     <script src="chat.js?v=20261107-ready8"></script>

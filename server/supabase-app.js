@@ -21,6 +21,7 @@ const { handleAI } = require('./routes/ai');
 const { handleWorkspace } = require('./routes/workspace');
 const { handleBackup } = require('./routes/backup');
 const { handleFinance } = require('./routes/finance');
+const { handleOwner } = require('./routes/owner');
 const { handleUsers } = require('./routes/users');
 const { handleCatalog, handleCatalogScript } = require('./routes/catalog');
 const { handleData } = require('./routes/data');
@@ -39,6 +40,7 @@ const API_ROUTES = [
   handleWorkspace,
   handleBackup,
   handleFinance,
+  handleOwner,
   handleUsers,
   handleCatalog,
   handleData,

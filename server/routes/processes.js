@@ -10,6 +10,7 @@ const { fail, readBody } = require('../app/http');
 const ROUTES = [
   '/api/processes',
   '/api/processes/services',
+  '/api/processes/services/board',
   '/api/processes/flow',
   '/api/processes/comment',
   '/api/processes/service',
@@ -42,8 +43,13 @@ async function handleProcesses({ app, req, url, route, user, session, read, quot
       if (!flowAllowed(source)) throw fail(403, 'Sem acesso ao acompanhamento.');
       return json(200, await provider.flowDetails(session.accessToken, source, id, before));
     }
-    if (!['/api/processes', '/api/processes/services'].includes(route))
+    if (
+      !['/api/processes', '/api/processes/services', '/api/processes/services/board'].includes(
+        route,
+      )
+    )
       throw fail(405, 'Método inválido.');
+    const services = route.startsWith('/api/processes/services');
     const kind = url.searchParams.get('kind'),
       offset = Number(url.searchParams.get('offset') || 0);
     let filters;
@@ -71,18 +77,39 @@ async function handleProcesses({ app, req, url, route, user, session, read, quot
         (k) => !['search', 'phase', 'assignee', 'hotel', 'period', 'label', 'urgency'].includes(k),
       ) ||
       Object.values(filters).some((v) => typeof v !== 'string' || v.length > 200) ||
-      (filters.label && (!route.endsWith('/services') || !uuid(filters.label))) ||
+      (filters.label && (!services || !uuid(filters.label))) ||
       (filters.urgency &&
-        (!route.endsWith('/services') ||
-          !['Normal', 'Alta', 'Urgente', 'unknown'].includes(filters.urgency))) ||
+        (!services || !['Normal', 'Alta', 'Urgente', 'unknown'].includes(filters.urgency))) ||
       (filters.assignee && !uuid(filters.assignee)) ||
       (filters.period && !['all', 'today', 'week', 'late'].includes(filters.period))
     )
       throw fail(400, 'Filtros inválidos.');
-    const tab = route.endsWith('/services') ? 'os' : processDefinitions[kind]?.tab || kind;
+    const tab = services ? 'os' : processDefinitions[kind]?.tab || kind;
     if (route === '/api/processes' && !Object.hasOwn(processDefinitions, kind))
       throw fail(400, 'Processo inválido.');
     if (!canTab(user, tab)) throw fail(403, 'Sem acesso a esta aba.');
+    // Quadro de cards numa consulta só: os 50 primeiros de cada fase e os totais. Usa a mesma
+    // book_service_page de sempre, uma vez por fase, aqui no servidor (sem migração nova).
+    if (route === '/api/processes/services/board') {
+      const phases = ['Novo', 'Em andamento', 'Recusa proprietário', 'Resolvido'];
+      const pages = await Promise.all(
+        phases.map((phase) =>
+          filters.phase && filters.phase !== phase
+            ? null
+            : read('services:0' + JSON.stringify({ ...filters, phase }), () =>
+                provider.servicePage(session.accessToken, 0, { ...filters, phase }),
+              ),
+        ),
+      );
+      return json(200, {
+        phases: Object.fromEntries(
+          phases.map((phase, i) => [
+            phase,
+            pages[i] ? { rows: pages[i].rows || [], total: Number(pages[i].total) || 0 } : null,
+          ]),
+        ),
+      });
+    }
     return json(
       200,
       route.endsWith('/services')

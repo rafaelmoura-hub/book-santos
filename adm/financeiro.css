@@ -1,0 +1,453 @@
+/* Pacote P8: tela Financeiro no padrão do protótipo (tabela por quem paga) e o bloco do
+   proprietário no card (aprovação e pagamento adiantado). Usa os tokens de assets/brand.css. */
+
+/* ---------- Financeiro ---------- */
+#visaoFinanceiro.fin-tela {
+  font-variant-numeric: tabular-nums;
+}
+.fin-topo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0 0 16px;
+}
+.fin-topo h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--n1000);
+}
+.fin-grow {
+  flex: 1 1 auto;
+}
+.fin-sel {
+  position: relative;
+  display: inline-flex;
+  margin: 0;
+}
+.fin-sel[hidden] {
+  display: none;
+}
+.fin-sel select {
+  height: 34px;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  padding: 0 30px 0 10px;
+  border: 1px solid var(--n400);
+  border-radius: var(--r);
+  background-color: var(--n100);
+  color: var(--n1000);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.fin-sel select:hover {
+  background-color: var(--n200);
+}
+.fin-sel select:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+}
+.fin-status:empty {
+  display: none;
+}
+.fin-status {
+  margin: 0 0 12px;
+  color: var(--n900);
+}
+.fin-tbl {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  background: var(--n100);
+  border: 1px solid var(--n400);
+  border-radius: var(--r);
+  overflow: hidden;
+  font-size: 13px;
+}
+.fin-tbl th {
+  text-align: left;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--n900);
+  background: var(--n200);
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--n400);
+  white-space: nowrap;
+}
+.fin-tbl td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--n300);
+  vertical-align: middle;
+  color: var(--n1000);
+}
+.fin-tbl tbody tr:last-child td {
+  border-bottom: 0;
+}
+.fin-tbl tbody tr:hover td,
+.fin-tbl tbody tr.fin-on td {
+  background: var(--n200);
+}
+.fin-tbl .n {
+  text-align: right;
+  white-space: nowrap;
+}
+.fin-tbl tfoot td {
+  font-weight: 700;
+  background: var(--n200);
+  border-top: 1px solid var(--n400);
+  border-bottom: 0;
+}
+.fin-tbl small {
+  display: block;
+  margin-top: 2px;
+  color: var(--n900);
+  font-size: 12px;
+}
+.fin-pc {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 24px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+.fin-pc:hover {
+  color: var(--brand-link);
+  text-decoration: underline;
+}
+.fin-pc:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+  border-radius: var(--r);
+}
+.fin-pi {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  display: grid;
+  place-items: center;
+}
+.fin-pi img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  border-radius: 50%;
+}
+.fin-pi img.fin-pad3 {
+  width: 20px;
+  height: 20px;
+  border-radius: 0;
+}
+.fin-ico {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.fin-dono {
+  color: #005efc;
+}
+.fin-hospede {
+  color: #c25a00;
+}
+.fin-gov {
+  color: #1e8a5a;
+}
+:root[data-theme='dark'] .fin-dono {
+  color: #6ea2ff;
+}
+:root[data-theme='dark'] .fin-hospede {
+  color: #f0a060;
+}
+:root[data-theme='dark'] .fin-gov {
+  color: #5cc99a;
+}
+.fin-nota {
+  margin: 10px 0 0;
+  color: var(--n900);
+}
+.fin-detalhe {
+  margin-top: 20px;
+}
+.fin-detalhe[hidden] {
+  display: none;
+}
+.fin-detalhe-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.fin-detalhe-topo h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--n900);
+}
+.fin-detalhe-topo .botao-secundario,
+#financeiroMais {
+  width: auto;
+  margin: 0;
+}
+#financeiroMais {
+  margin-top: 10px;
+}
+
+/* Celular: cada linha vira um cartão com rótulo à esquerda e valor à direita (como no protótipo). */
+@media (max-width: 760px) {
+  .fin-topo h2 {
+    font-size: 16px;
+  }
+  .fin-topo .fin-grow {
+    display: none;
+  }
+  .fin-topo h2 {
+    flex: 1 1 100%;
+  }
+  .fin-sel {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .fin-sel select {
+    width: 100%;
+  }
+  .fin-tbl thead {
+    display: none;
+  }
+  .fin-tbl,
+  .fin-tbl tbody,
+  .fin-tbl tr,
+  .fin-tbl td,
+  .fin-tbl tfoot {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .fin-tbl {
+    border: 0;
+    background: transparent;
+    overflow: visible;
+  }
+  .fin-tbl tr {
+    background: var(--n100);
+    border: 1px solid var(--n400);
+    border-radius: var(--r);
+    margin-bottom: 8px;
+    padding: 8px 12px;
+  }
+  .fin-tbl td,
+  .fin-tbl tfoot td {
+    border: 0;
+    padding: 3px 0;
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    background: transparent;
+  }
+  .fin-tbl tbody tr:hover td,
+  .fin-tbl tbody tr.fin-on td {
+    background: transparent;
+  }
+  .fin-tbl tbody tr.fin-on {
+    border-color: var(--brand);
+  }
+  .fin-tbl td::before {
+    content: attr(data-l);
+    color: var(--n900);
+    font-weight: 500;
+  }
+  .fin-tbl td:first-child {
+    font-weight: 600;
+    font-size: 14px;
+  }
+  .fin-tbl td:first-child::before {
+    display: none;
+  }
+  .fin-tbl tfoot tr {
+    background: var(--n200);
+  }
+  .fin-tbl td > small {
+    display: inline;
+    margin-left: 6px;
+  }
+  .fin-cards td:first-child {
+    display: block;
+  }
+}
+
+/* ---------- Proprietário no card (aprovação e adiantamento) ---------- */
+#osDetalhesModal .dono-box {
+  display: grid;
+  gap: 10px;
+}
+#osDetalhesModal .dono-box h4 {
+  margin: 4px 0 6px;
+}
+.dono-dados {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+.dono-dados div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.dono-dados dt {
+  color: var(--n900);
+}
+.dono-dados dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}
+.dono-situacao {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+.dono-linha {
+  margin: 0;
+  line-height: 1.45;
+}
+.dono-muted {
+  color: var(--n900);
+  margin: 0;
+}
+.dono-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: var(--r);
+  font-size: 12px;
+  font-weight: 600;
+}
+.dono-green {
+  color: var(--green);
+  background: var(--green-bg);
+}
+.dono-orange {
+  color: var(--orange);
+  background: var(--orange-bg);
+}
+.dono-blue {
+  color: var(--brand-ink);
+  background: var(--brand-soft);
+}
+.dono-gray {
+  color: var(--n900);
+  background: var(--gray-bg);
+}
+.dono-adiantamento {
+  display: grid;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--n300);
+}
+#osDetalhesModal .dono-passos {
+  margin: 0 0 4px;
+}
+.dono-botoes {
+  display: grid;
+  gap: 6px;
+}
+#osDetalhesModal .dono-box button {
+  width: 100%;
+  margin: 0;
+  min-height: 36px;
+  white-space: normal;
+}
+#osDetalhesModal .dono-box .dono-perigo {
+  color: var(--red);
+}
+.dono-form form {
+  display: grid;
+  gap: 8px;
+}
+.dono-form[hidden] {
+  display: none;
+}
+.dono-form label {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  color: var(--n900);
+  font-size: 13px;
+}
+.dono-form input,
+.dono-form textarea {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  margin: 0;
+}
+.dono-status:empty {
+  display: none;
+}
+.dono-status {
+  margin: 0;
+  color: var(--n900);
+}
+dialog.dono-aviso {
+  box-sizing: border-box;
+  width: min(440px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  margin: auto;
+  padding: 20px 22px;
+  border: 1px solid var(--n400);
+  border-radius: var(--r-lg);
+  background: var(--n100);
+  color: var(--n1000);
+  box-shadow: var(--sh2);
+}
+dialog.dono-aviso::backdrop {
+  background: var(--scrim);
+}
+.dono-aviso h2 {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.dono-aviso p {
+  margin: 0 0 12px;
+  line-height: 1.5;
+}
+.dono-aviso-card {
+  color: var(--n900);
+}
+.dono-aviso-botoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.dono-aviso-botoes button {
+  width: auto;
+  margin: 0;
+}
+.dono-aviso-fechamento {
+  margin: 8px 0;
+  padding: 8px 10px;
+  border-radius: var(--r);
+  color: var(--orange);
+  background: var(--orange-bg);
+  font-weight: 500;
+}
+.dono-aviso-fechamento[hidden] {
+  display: none;
+}

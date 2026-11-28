@@ -19,6 +19,36 @@ function atualizarCustoTotal() {
     document.getElementById('fechamentoCustoTotal').value = '';
   }
 }
+// Aviso do fechamento: o card não avança e o motivo fica no próprio formulário.
+function avisoFechamentoOS(texto) {
+  const form = document.getElementById('formFechamentoOS');
+  let aviso = document.getElementById('fechamentoAviso');
+  if (!aviso) {
+    aviso = document.createElement('p');
+    aviso.id = 'fechamentoAviso';
+    aviso.className = 'dono-aviso-fechamento';
+    aviso.setAttribute('role', 'alert');
+    form.querySelector('[type=submit]').before(aviso);
+  }
+  aviso.textContent = texto;
+  aviso.hidden = !texto;
+}
+// Custo acima do limite do proprietário sem aprovação, ou finalizar sem ser do setor (migração 033).
+async function conferirFechamentoOS(order, finalizar) {
+  if (!window.BookOwner) return true;
+  let custo;
+  try {
+    custo = BookMoney.sum([
+      document.getElementById('fechamentoValorServico').value || '0.00',
+      document.getElementById('fechamentoValorMaterial').value || '0.00',
+    ]);
+  } catch {
+    return true;
+  }
+  const motivo = await BookOwner.conferirFechamento(order, custo, finalizar);
+  avisoFechamentoOS(motivo);
+  return !motivo;
+}
 function abrirFechamentoOS(id) {
   if (osList().find((o) => o.id == id)?.importacao?.parcial) {
     alert('Histórico parcial: dados de fechamento não foram fornecidos.');
@@ -47,6 +77,9 @@ function abrirFechamentoOS(id) {
   document.getElementById('fechamentoCustoTotal').value = BookMoney.decimal(dados.custoTotal);
   renderizarMateriaisOS(dados.materiais || []);
   atualizarCamposMaterial();
+  const semFinalizar = window.BookOwner?.podeFinalizar() === false && o.status !== 'Finalizada';
+  formulario.querySelector('[type=submit]').disabled = semFinalizar;
+  avisoFechamentoOS(semFinalizar ? BookOwner.FINALIZA + ' Você pode salvar as informações.' : '');
   document.getElementById('osDetalhesModal').style.display = 'none';
   document.getElementById('fechamentoModal').style.display = 'block';
 }
@@ -123,6 +156,7 @@ async function salvarRascunhoFechamentoOS() {
   const items = osList(),
     order = items.find((o) => o.id == document.getElementById('fechamentoIdOS').value);
   if (!order) return;
+  if (!(await conferirFechamentoOS(order, false))) return;
   const arquivos = [...document.getElementById('fechamentoFotos').files];
   BookStore.validateFiles(arquivos);
   order.__bookVersion = Number(document.getElementById('formFechamentoOS').dataset.version);
@@ -187,6 +221,7 @@ async function salvarFechamentoOS(event) {
   const items = osList(),
     order = items.find((o) => o.id == document.getElementById('fechamentoIdOS').value);
   if (!order) return;
+  if (!(await conferirFechamentoOS(order, true))) return;
   const arquivos = [...document.getElementById('fechamentoFotos').files];
   BookStore.validateFiles(arquivos);
   order.__bookVersion = Number(document.getElementById('formFechamentoOS').dataset.version);

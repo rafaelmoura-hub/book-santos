@@ -181,10 +181,12 @@ function cartaoOS(o) {
   return `<article class="card-os kb-card${status === 'Finalizada' ? ' kb-done' : ''}${parcial ? '' : ' kb-drag'}" data-id="${escapar(id)}" data-urgency="${urgencia || 'none'}" data-status="${escapar(status)}"><div class="kb-lbls"><span class="kb-urg"><span class="kb-sr">Urgência </span>${escapar(textoUrgencia)}</span><div class="label-chips" data-label-card="${escapar(id)}"></div></div><h3 class="kb-title"><button type="button" class="kb-open" data-kb-open="${escapar(id)}" data-focus-id="os-${escapar(id)}" aria-label="${escapar(`Abrir card #${id}: ${titulo}`)}">${escapar(titulo)}</button></h3><p class="kb-apt">${escapar(o.hotel)} · Apto ${escapar(o.apartamento)}</p><div class="kb-foot"><span class="kb-due${prazo === 'late' ? ' kb-late' : ''}">${iconeOS('cal')}<span class="kb-sr">Vencimento </span>${escapar(textoPrazo)}</span>${anexos ? `<span class="kb-files">${iconeOS('clip')}<span class="kb-sr">Anexos </span>${anexos}</span>` : ''}<span class="kb-av" title="${escapar(responsavel ? 'Responsável: ' + responsavel : 'Responsável a definir')}"><span class="kb-sr">${escapar(responsavel ? 'Responsável: ' + responsavel : 'Responsável a definir')}</span><span aria-hidden="true">${escapar(responsavel ? iniciaisOS(responsavel) : '?')}</span></span></div><label class="status-os kb-move"><span>Fase</span><select ${parcial ? 'disabled' : ''} aria-label="${escapar(`Fase do card #${id}`)}" data-kb-status="${escapar(id)}">${opcoesStatusOS(status)}</select></label></article>`;
 }
 function opcoesStatusOS(status) {
+  // Quem não está no Administrativo nem na Supervisão (migração 033) não vê Finalizado liberado.
+  const semFinalizar = status !== 'Finalizada' && window.BookOwner?.podeFinalizar() === false;
   return ['Aberta', 'Em andamento', 'Recusada', 'Finalizada']
     .map(
       (value) =>
-        `<option value="${value}" ${status === value ? 'selected' : ''}>${BookProcesses.orderStatusLabel(value)}</option>`,
+        `<option value="${value}" ${status === value ? 'selected' : ''}${value === 'Finalizada' && semFinalizar ? ' disabled' : ''}>${BookProcesses.orderStatusLabel(value)}${value === 'Finalizada' && semFinalizar ? ' (indisponível)' : ''}</option>`,
     )
     .join('');
 }
@@ -227,6 +229,26 @@ async function buscarPaginasOS(filtros, jaCarregados, reiniciar) {
   }
   return { rows, total };
 }
+// Quadro numa consulta só (50 primeiros de cada fase e os totais). Se alguma fase já tem mais de
+// uma página na tela, recarrega fase a fase para não perder o que foi carregado.
+async function buscarQuadroOS(filtros, reiniciar) {
+  if (!reiniciar && FASES_OS.some(([s]) => quadroOS.fases[s].rows.length > PAGINA_OS))
+    return Promise.all(
+      FASES_OS.map(([status]) =>
+        filtros.phase && filtros.phase !== ETAPA_OS[status]
+          ? null
+          : buscarPaginasOS(
+              { ...filtros, phase: ETAPA_OS[status] },
+              quadroOS.fases[status].rows.length,
+              false,
+            ),
+      ),
+    );
+  const resposta = await BookAPI.request(
+    '/api/processes/services/board?filters=' + encodeURIComponent(JSON.stringify(filtros)),
+  );
+  return FASES_OS.map(([status]) => resposta.phases?.[ETAPA_OS[status]] || null);
+}
 async function carregarQuadroOS(reiniciar = false) {
   if (!window.BookWorkspace?.can('os')) return;
   const geracao = ++quadroOS.geracao,
@@ -237,17 +259,7 @@ async function carregarQuadroOS(reiniciar = false) {
   document.getElementById('listaOS')?.setAttribute('aria-busy', 'true');
   try {
     if (quadroOS.view === 'board') {
-      const resultados = await Promise.all(
-        FASES_OS.map(([status]) =>
-          filtros.phase && filtros.phase !== ETAPA_OS[status]
-            ? null
-            : buscarPaginasOS(
-                { ...filtros, phase: ETAPA_OS[status] },
-                quadroOS.fases[status].rows.length,
-                reiniciar,
-              ),
-        ),
-      );
+      const resultados = await buscarQuadroOS(filtros, reiniciar);
       if (geracao !== quadroOS.geracao) return;
       FASES_OS.forEach(([status], i) => {
         quadroOS.fases[status] = resultados[i]
@@ -293,6 +305,7 @@ async function carregarMaisOS(chave) {
 // Chamado por atualizarPainel() e ao entrar na aba: desenha o que já tem e busca de novo.
 function mostrarOS() {
   ligarQuadroOS();
+  window.BookOwner?.carregarPermissao();
   desenharQuadroOS();
   if (!window.BookWorkspace?.can('os')) return;
   quadroOS.carregando = true;
@@ -689,6 +702,8 @@ function motivoBloqueioOS(o, para) {
     return 'Histórico parcial: os dados do imóvel ainda precisam de conferência.';
   if (o.status === 'Finalizada' && para !== 'Em andamento')
     return 'Reabra o card como Andamento para corrigir o fechamento.';
+  if (para === 'Finalizada' && window.BookOwner?.podeFinalizar() === false)
+    return 'Somente assistentes administrativos e supervisão finalizam cards.';
   return '';
 }
 function ancoraFinalOS(coluna) {
@@ -1030,6 +1045,7 @@ function abrirOS(id) {
     o.status === 'Em andamento' || o.fechamento
       ? 'Preencher/editar informações do serviço'
       : 'Registrar informações e finalizar o card';
+  window.BookOwner?.montar(o);
   document.getElementById('osDetalhesModal').style.display = 'block';
   window.BookRoutine?.orderOpened(String(o.id));
 }
@@ -1084,6 +1100,16 @@ async function alterarStatusOS(id, status) {
     mostrarOS();
     if (wasOpen) abrirOS(id);
     return;
+  }
+  // Proprietário e setor (migração 033): explica o motivo antes de tentar; o card não sai do lugar.
+  if (window.BookOwner) {
+    const motivo = await BookOwner.conferirMovimento(order, status);
+    if (motivo) {
+      BookOwner.explicar(order, motivo);
+      mostrarOS();
+      if (wasOpen) abrirOS(id);
+      return;
+    }
   }
   if (status === 'Finalizada') {
     abrirFechamentoOS(id);
