@@ -41,12 +41,15 @@ async function main() {
   const noteRows = new Map(),
     supportRows = new Map(),
     ticketChatRows = new Map(),
+    ticketParticipants = new Map(),
     reminderRows = new Map(),
     feedbackRows = new Map(),
     evaluationRows = [],
     processRows = new Map(),
     flowMetas = new Map(),
     flowRows = [];
+  // A conversa do chamado tem id próprio (uuid), como book_support_tickets.
+  const ticketUuid = (id) => '00000000-0000-4000-8000-' + String(id).padStart(12, '0').slice(-12);
   let notificationState = { chat: { count: 0 }, support: { count: 0 } },
     dueReminderQueue = [];
   const identity = (token) =>
@@ -365,7 +368,7 @@ async function main() {
             (m) => me.funcao !== 'cliente' || !m.nota,
           );
           return {
-            id: String(row.id),
+            id: ticketUuid(row.id),
             chamadoId: String(row.id),
             assunto: row.data.assunto,
             clienteNome: row.data.criadaPor,
@@ -380,22 +383,77 @@ async function main() {
     async sendTicketChat(token, input) {
       const me = identity(token);
       const list = ticketChatRows.get(String(input.chamadoId)) || [];
+      if (input.tipo === 'nota' && me.funcao === 'cliente') throw Error('Nota só da equipe');
       list.push({
         id: input.id,
         autorId: me.id,
         autorTipo: me.funcao === 'cliente' ? 'cliente' : 'admin',
         autorNome: me.nome,
-        tipo: 'texto',
+        tipo: input.tipo === 'nota' ? 'nota' : 'texto',
         texto: input.texto,
         criadaEm: new Date(Date.now() + list.length).toISOString(),
         editadaEm: null,
         apagada: false,
-        respostaA: null,
-        nota: false,
+        respostaA: input.respostaA || null,
+        nota: input.tipo === 'nota',
         lidoAdmin: me.funcao !== 'cliente',
         lidoCliente: me.funcao === 'cliente',
       });
       ticketChatRows.set(String(input.chamadoId), list);
+    },
+    // Editar e apagar (migração 31): só o autor; editar até 1 minuto.
+    async editTicketChat(token, input) {
+      const me = identity(token);
+      const m = [...ticketChatRows.values()].flat().find((x) => x.id === input.id);
+      if (!m || m.autorId !== me.id || Date.now() - Date.parse(m.criadaEm) > 60000)
+        throw Object.assign(Error('Prazo de edição encerrado.'), { status: 403 });
+      m.texto = input.texto;
+      m.editadaEm = new Date().toISOString();
+    },
+    async deleteTicketChat(token, input) {
+      const me = identity(token);
+      const m = [...ticketChatRows.values()].flat().find((x) => x.id === input.id);
+      if (!m || m.autorId !== me.id)
+        throw Object.assign(Error('Somente o autor apaga a própria mensagem.'), { status: 403 });
+      m.texto = 'Mensagem apagada.';
+      m.apagada = true;
+    },
+    async ticketPeople(token, ticket) {
+      return {
+        participants: ticketParticipants.get(ticket) || [],
+        people: users.filter((u) => u.funcao === 'adm').map((u) => ({ id: u.id, nome: u.nome })),
+        sectors: [{ id: '99999999-9999-4999-8999-999999999999', name: 'Manutenção' }],
+      };
+    },
+    async inviteTicketChat(token, input) {
+      const me = identity(token);
+      const list = ticketParticipants.get(input.ticket) || [];
+      list.push({
+        user_id: input.usuario,
+        sector_id: input.setor,
+        added_by: me.id,
+        added_at: new Date().toISOString(),
+      });
+      ticketParticipants.set(input.ticket, list);
+      const chamadoId = [...records.values()].find((r) => ticketUuid(r.id) === input.ticket)?.id;
+      const msgs = ticketChatRows.get(String(chamadoId)) || [];
+      msgs.push({
+        id: crypto.randomUUID(),
+        autorId: me.id,
+        autorTipo: 'admin',
+        autorNome: me.nome,
+        tipo: 'sistema',
+        texto: `${me.nome} chamou ${input.setor ? 'setor Manutenção' : users.find((u) => u.id === input.usuario)?.nome} para a conversa.`,
+        criadaEm: new Date().toISOString(),
+        editadaEm: null,
+        apagada: false,
+        respostaA: null,
+        nota: true,
+        lidoAdmin: true,
+        lidoCliente: true,
+      });
+      ticketChatRows.set(String(chamadoId), msgs);
+      return { ticket: input.ticket, added: true };
     },
     async readTicketChat(token, input) {
       const me = identity(token);
@@ -2311,6 +2369,195 @@ async function main() {
       `(async()=>{mostrarAba('chat');await abrirConversaChat('cliente@example.com',${JSON.stringify(String(ticketId))});document.getElementById('textoAdmin').value='Resposta do administrador';await enviarMensagemAdmin({preventDefault(){}});if(!document.getElementById('mensagensAdmin').textContent.includes('Resposta do administrador'))throw Error('Resposta do chat');abrirChamado(${ticketId});document.getElementById('modal').style.display='none';})()`,
     );
     await capture('chat-admin-com-mensagem');
+    // Chat (etapa 4): página sem rolagem, lista e conversa rolando por dentro, rodapé de envio
+    // visível e sem nada por cima; no celular, acima do menu de baixo.
+    const pressKey = async (key, code, keyCode, text) => {
+      await send('Input.dispatchKeyEvent', {
+        type: 'keyDown',
+        key,
+        code,
+        windowsVirtualKeyCode: keyCode,
+        ...(text ? { text } : {}),
+      });
+      await send('Input.dispatchKeyEvent', {
+        type: 'keyUp',
+        key,
+        code,
+        windowsVirtualKeyCode: keyCode,
+      });
+    };
+    const checkChatLayout = (label) =>
+      evaluate(`(()=>{
+        const d=document.documentElement;
+        if(d.scrollHeight>innerHeight+1||d.scrollWidth>innerWidth+1)throw Error('Página do chat rola em ${label}: '+d.scrollWidth+'x'+d.scrollHeight);
+        if(document.scrollingElement.scrollTop>0)throw Error('Página do chat desceu em ${label}');
+        for(const sel of ['#textoAdmin','#enviarAdmin']){
+          const e=document.querySelector(sel),r=e.getBoundingClientRect();
+          if(!r.width||!r.height||r.top<-0.5||r.left<-0.5||r.bottom>innerHeight+0.5||r.right>innerWidth+0.5)throw Error('Rodapé de envio fora da tela em ${label}: '+sel+' '+JSON.stringify(r));
+          for(const [x,y] of [[r.left+10,r.top+r.height/2],[r.right-10,r.top+r.height/2],[r.left+r.width/2,r.top+4],[r.left+r.width/2,r.bottom-4]]){const hit=document.elementFromPoint(x,y);if(!hit||!e.contains(hit))throw Error('Rodapé de envio coberto em ${label}: '+sel+' por '+(hit?.id||String(hit?.className?.baseVal??hit?.className??'')||hit?.tagName));}
+        }
+        const menu=document.querySelector('body > nav.mobile-bottom');
+        if(menu&&menu.getClientRects().length&&document.getElementById('chatCompositor').getBoundingClientRect().bottom>menu.getBoundingClientRect().top+0.5)throw Error('Rodapé de envio atrás do menu de baixo em ${label}');
+        for(const sel of ['#listaConversasChat','#mensagensAdmin'])if(!['auto','scroll'].includes(getComputedStyle(document.querySelector(sel)).overflowY))throw Error('Sem rolagem interna em ${label}: '+sel);
+        for(const n of document.querySelectorAll('#visaoChat *')){if(!n.getClientRects().length||n.closest('.sr-only')||n.matches('input,textarea'))continue;const s=getComputedStyle(n);if(['hidden','clip'].includes(s.overflowX)&&n.scrollWidth>n.clientWidth+2&&!n.matches('.feed,.cl-list,.iscroll,.cl-groups,.cx,.info,.th,.cl,.chips'))throw Error('Texto cortado no chat em ${label}: '+n.className+' '+n.textContent.trim().slice(0,40));}
+      })()`);
+    // Mensagens suficientes para a conversa rolar por dentro.
+    await evaluate(
+      `(async()=>{for(let i=1;i<=14;i++)await BookStore.sendChat(${JSON.stringify(String(ticketId))},'Linha de teste '+i+' com texto para ocupar a conversa');mostrarConversasChat();const f=document.getElementById('mensagensAdmin');if(f.scrollHeight<=f.clientHeight)throw Error('Conversa não rola por dentro');if(Math.abs(f.scrollTop+f.clientHeight-f.scrollHeight)>2)throw Error('Conversa não abriu no fim');})()`,
+    );
+    for (const [width, height] of [
+      [1440, 1000],
+      [1366, 657],
+      [1280, 560],
+    ]) {
+      await send('Emulation.setDeviceMetricsOverride', {
+        width,
+        height,
+        deviceScaleFactor: 1,
+        mobile: false,
+      });
+      await evaluate('mostrarConversasChat()');
+      await checkChatLayout(width + 'x' + height);
+      if (width === 1366) await capture('chat-admin-1366x657');
+      if (width === 1280) await capture('chat-admin-1280x560');
+    }
+    await send('Emulation.setDeviceMetricsOverride', {
+      width: 1440,
+      height: 1000,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
+    // Lista de conversas pelo teclado: foco na conversa, Enter abre, foco continua visível.
+    await evaluate(
+      "conversaSelecionada='';chamadoSelecionado='';document.getElementById('chatCx').classList.remove('open');mostrarConversasChat();if(!document.getElementById('textoAdmin').disabled)throw Error('Campo de mensagem ativo sem conversa');document.querySelector('#listaConversasChat .cv').focus();",
+    );
+    await pressKey('Enter', 'Enter', 13, '\r');
+    await wait(
+      "!document.getElementById('textoAdmin').disabled && document.querySelector('#listaConversasChat .cv.on')?.getAttribute('aria-current')==='true' && document.querySelector('#cabecalhoConversaChat .t b')?.textContent==='Chamado pelo cliente'",
+    );
+    await evaluate(
+      "(()=>{const a=document.activeElement;if(!a.matches('#listaConversasChat .cv'))throw Error('Foco saiu da lista ao abrir a conversa');if(getComputedStyle(a).outlineStyle==='none')throw Error('Foco da lista sem contorno visível');if(!document.querySelector('label[for=textoAdmin]')?.textContent.trim())throw Error('Campo de mensagem sem rótulo')})()",
+    );
+    // Nota interna: só a equipe vê; Enter envia e Shift+Enter não envia.
+    await tap('#chatCompositor [data-chat-modo="nota"]');
+    await evaluate(
+      "(()=>{const c=document.getElementById('textoAdmin');if(!document.getElementById('chatCompositor').classList.contains('notemode'))throw Error('Modo nota');c.focus();c.value='Nota da equipe';})()",
+    );
+    await send('Input.dispatchKeyEvent', {
+      type: 'keyDown',
+      key: 'Enter',
+      code: 'Enter',
+      windowsVirtualKeyCode: 13,
+      modifiers: 8,
+    });
+    await send('Input.dispatchKeyEvent', {
+      type: 'keyUp',
+      key: 'Enter',
+      code: 'Enter',
+      windowsVirtualKeyCode: 13,
+      modifiers: 8,
+    });
+    await evaluate(
+      "if(document.querySelector('#mensagensAdmin .mg.note'))throw Error('Shift+Enter enviou a nota')",
+    );
+    await pressKey('Enter', 'Enter', 13, '\r');
+    await wait(
+      "!!document.querySelector('#mensagensAdmin .mg.note .nlabel') && document.getElementById('textoAdmin').value===''",
+    );
+    // Responder à mensagem do cliente.
+    await tap('#chatCompositor [data-chat-modo="texto"]');
+    await evaluate(
+      "(()=>{const m=[...document.querySelectorAll('#mensagensAdmin .mg:not(.me)')].at(-1);m.querySelector('[data-acao-msg=responder]').click();if(document.getElementById('chatBarra').hidden)throw Error('Barra de resposta');const c=document.getElementById('textoAdmin');c.value='Respondendo ao cliente';})()",
+    );
+    await pressKey('Enter', 'Enter', 13, '\r');
+    await wait(
+      "[...document.querySelectorAll('#mensagensAdmin .mg.me .quote')].some(q=>q.textContent.includes('Mensagem do cliente')) && document.getElementById('chatBarra').hidden",
+    );
+    // Editar (até 1 minuto) e apagar a própria mensagem.
+    await evaluate(
+      "(()=>{const m=[...document.querySelectorAll('#mensagensAdmin .mg.me')].at(-1);m.querySelector('[data-acao-msg=editar]').click();const c=document.getElementById('textoAdmin');if(c.value!=='Respondendo ao cliente')throw Error('Edição sem o texto');c.value='Resposta corrigida';})()",
+    );
+    await pressKey('Enter', 'Enter', 13, '\r');
+    await wait(
+      "[...document.querySelectorAll('#mensagensAdmin .mg.me')].at(-1).textContent.includes('Resposta corrigida') && [...document.querySelectorAll('#mensagensAdmin .mg.me')].at(-1).querySelector('.meta').textContent.includes('editada')",
+    );
+    await evaluate(
+      "window.__confirm=window.confirm;window.confirm=()=>true;[...document.querySelectorAll('#mensagensAdmin .mg.me')].at(-1).querySelector('[data-acao-msg=apagar]').click();",
+    );
+    await wait(
+      "[...document.querySelectorAll('#mensagensAdmin .mg')].at(-1).classList.contains('deleted')",
+    );
+    await evaluate('window.confirm=window.__confirm');
+    // Chamar alguém: a pessoa entra nos participantes e a conversa registra o aviso.
+    await wait("!!document.querySelector('#chatInfo .pts')");
+    await tap('#cabecalhoConversaChat [data-chat-acao="chamar"]');
+    await wait(
+      "document.getElementById('chatChamarDialog').open && !!document.querySelector('#chatChamarLista .callp')",
+    );
+    await capture('chat-chamar');
+    await tap('#chatChamarLista .callp');
+    await wait(
+      "!document.getElementById('chatChamarDialog').open && document.querySelectorAll('#chatInfo .pt').length===2 && !!document.querySelector('#mensagensAdmin .sys')",
+    );
+    await capture('chat-admin-funcoes');
+    // Detalhes abre e fecha; fundo da conversa muda e fica guardado.
+    await tap('#cabecalhoConversaChat [data-chat-acao="detalhes"]');
+    await wait("document.getElementById('chatCx').classList.contains('noinfo')");
+    await tap('#cabecalhoConversaChat [data-chat-acao="detalhes"]');
+    await wait("!document.getElementById('chatCx').classList.contains('noinfo')");
+    await tap('#chatInfo [data-fundo="liso"]');
+    await wait(
+      "document.getElementById('chatCx').classList.contains('wp-liso') && document.querySelector('#chatInfo [data-fundo=liso]').getAttribute('aria-pressed')==='true'",
+    );
+    await tap('#chatInfo [data-fundo="padrao"]');
+    // Finalizar deixa a conversa só para leitura; Reabrir devolve o rodapé de envio.
+    await tap('#cabecalhoConversaChat [data-chat-acao="finalizar"]');
+    await wait(
+      "!document.getElementById('chatFechado').hidden && document.getElementById('textoAdmin').disabled && !document.querySelector('#mensagensAdmin .acts')",
+    );
+    await capture('chat-admin-finalizado');
+    await tap('#chatFechadoReabrir');
+    await wait(
+      "document.getElementById('chatFechado').hidden && !document.getElementById('textoAdmin').disabled",
+    );
+    // Celular: lista, conversa com voltar e Detalhes em tela cheia.
+    for (const width of [320, 360, 390, 430]) {
+      await send('Emulation.setDeviceMetricsOverride', {
+        width,
+        height: width === 320 ? 568 : 844,
+        deviceScaleFactor: 1,
+        mobile: true,
+      });
+      await evaluate(
+        "document.getElementById('chatCx').classList.add('open');mostrarConversasChat();window.scrollTo(0,0)",
+      );
+      await checkChatLayout('celular ' + width);
+      if (width === 390) {
+        await capture('chat-conversa-mobile');
+        await tap('#cabecalhoConversaChat [data-chat-acao="detalhes"]');
+        await wait(
+          "(()=>{const r=document.getElementById('chatInfo').getBoundingClientRect();return r.top<=0.5&&r.height>=innerHeight-1&&r.width>=innerWidth-1})()",
+        );
+        await capture('chat-detalhes-mobile');
+        await tap('#chatInfo [data-chat-acao="fecharDetalhes"]');
+        await wait("!document.getElementById('chatCx').classList.contains('showinfo')");
+        await tap('#cabecalhoConversaChat [data-chat-acao="voltar"]');
+        await wait(
+          "!document.getElementById('chatCx').classList.contains('open') && document.querySelector('#chatCx .cl').getClientRects().length>0",
+        );
+        await capture('chat-lista-mobile');
+        await tap('#listaConversasChat .cv');
+        await wait(
+          "document.getElementById('chatCx').classList.contains('open') && !document.getElementById('textoAdmin').disabled",
+        );
+      }
+    }
+    await send('Emulation.setDeviceMetricsOverride', {
+      width: 1440,
+      height: 1000,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
     await evaluate(
       "BookAPI.request('/api/login',{method:'POST',body:JSON.stringify({login:'cliente@example.com',senha:'senha'})})",
     );
@@ -2464,6 +2711,10 @@ async function main() {
         cardBoardByPhase: true,
         cardWindowLowLaptop: ['1366x657', '1280x560'],
         cardWindowKeyboard: true,
+        chatNoPageScroll: ['1440x1000', '1366x657', '1280x560', 320, 360, 390, 430],
+        chatComposerVisible: true,
+        chatListKeyboard: true,
+        chatFunctions: ['nota', 'responder', 'editar', 'apagar', 'chamar', 'finalizar', 'fundo'],
         interFont: true,
         mobileBottomNavigation: true,
         mobileMoreMenu: true,

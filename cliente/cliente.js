@@ -179,10 +179,12 @@ async function renderizarConversaCliente() {
   const msgs = conv?.mensagens || [];
   area.innerHTML = msgs.length
     ? msgs
-        .map(
-          (m) =>
-            `<div class="mensagem-chat ${m.autorTipo === 'cliente' ? 'minha-mensagem' : ''}"><strong>${escaparHTML(m.autorNome)}</strong><p>${escaparHTML(m.texto)}</p><small>${new Date(m.criadaEm).toLocaleString('pt-BR')}</small></div>`,
-        )
+        .map((m) => {
+          // Mesmas bolhas do chat da equipe: as suas à direita, as da equipe à esquerda com o nome.
+          const minha = m.autorTipo === 'cliente',
+            quando = new Date(m.criadaEm);
+          return `<div class="mg${minha ? ' me' : ''}"><div class="bub">${minha ? '' : `<div class="who2">${escaparHTML(m.autorNome)}</div>`}<p>${escaparHTML(m.apagada ? 'Mensagem apagada' : m.texto)}</p><div class="meta">${m.editadaEm && !m.apagada ? 'editada · ' : ''}<time datetime="${escaparHTML(m.criadaEm)}" title="${escaparHTML(quando.toLocaleString('pt-BR'))}">${escaparHTML(quando.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))}</time></div></div></div>`;
+        })
         .join('')
     : '<p class="chat-vazio">Envie uma mensagem para iniciar a conversa.</p>';
   area.scrollTop = area.scrollHeight;

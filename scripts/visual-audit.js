@@ -78,8 +78,12 @@ function auditVisualState() {
     }
     if (e.tagName === 'IMG' && e.complete && (!e.naturalWidth || !e.naturalHeight))
       images.push(e.getAttribute('src'));
-    // .kb-sr: texto só para leitor de tela, escondido de propósito (não é texto cortado).
-    if (!label || control || e.matches('.theme-label,.skip-link,.kb-sr,option,script,style'))
+    // .kb-sr e .sr-only: texto só para leitor de tela, escondido de propósito (não é texto cortado).
+    if (
+      !label ||
+      control ||
+      e.matches('.theme-label,.skip-link,.kb-sr,.sr-only,.sr-only *,option,script,style')
+    )
       continue;
     if (
       ['hidden', 'clip'].includes(style.overflowX) &&

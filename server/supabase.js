@@ -348,8 +348,51 @@ function createSupabase({ url, key, secretKey, fetchImpl = fetch }) {
         body: {
           message_id: input.id,
           chamado: input.chamadoId,
-          message_kind: 'texto',
+          message_kind: input.tipo === 'nota' ? 'nota' : 'texto',
           message_body: input.texto,
+          ...(input.respostaA ? { reply: input.respostaA } : {}),
+        },
+      });
+    },
+    // Editar e apagar (migração 31): o banco confere autor, prazo de 1 minuto, leitura e fechado.
+    editTicketChat(token, input) {
+      return request('/rest/v1/rpc/book_support_edit', {
+        token,
+        method: 'POST',
+        body: { target: input.id, new_body: input.texto },
+      });
+    },
+    deleteTicketChat(token, input) {
+      return request('/rest/v1/rpc/book_support_delete', {
+        token,
+        method: 'POST',
+        body: { target: input.id },
+      });
+    },
+    // Quem participa da conversa e quem pode ser chamado (só a equipe lê; RLS das migrações 1, 30 e 35).
+    async ticketPeople(token, ticket) {
+      const id = encodeURIComponent(ticket);
+      const [participants, people, sectors] = await Promise.all([
+        request(
+          `/rest/v1/book_support_participants?select=user_id,sector_id,added_by,added_at&ticket_id=eq.${id}&order=added_at`,
+          { token },
+        ),
+        request('/rest/v1/book_profiles?select=id,nome&funcao=eq.adm&order=nome', { token }),
+        request(
+          '/rest/v1/book_sectors?select=id,name&archived_at=is.null&kind=neq.governanca&order=name',
+          { token },
+        ),
+      ]);
+      return { participants, people, sectors };
+    },
+    inviteTicketChat(token, input) {
+      return request('/rest/v1/rpc/book_support_invite', {
+        token,
+        method: 'POST',
+        body: {
+          ticket: input.ticket,
+          target_user: input.usuario || null,
+          target_sector: input.setor || null,
         },
       });
     },

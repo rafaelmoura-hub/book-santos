@@ -816,10 +816,6 @@ main > section > h2,
 .usuario-hoteis label {
   line-height: 1.5;
 }
-.painel-chat {
-  border-radius: var(--r);
-  box-shadow: none;
-}
 body[data-screen='cliente.js'] > main {
   display: grid;
   grid-template-columns: 1.05fr 0.95fr;
@@ -886,12 +882,6 @@ body[data-screen='cliente.js'] > main {
   border-radius: var(--r-lg);
   box-shadow: var(--sh2);
 }
-.conversa-chat .chat-mensagens {
-  flex: 1;
-  overflow-y: auto;
-  padding: 16px;
-  background: var(--surface-soft);
-}
 .mensagem-chat {
   max-width: 85%;
   margin: 8px 0;
@@ -918,10 +908,6 @@ body[data-screen='cliente.js'] > main {
 }
 .mensagem-chat.minha-mensagem small {
   color: var(--suave);
-}
-.item-conversa-chat.selecionada {
-  background: var(--brand-soft);
-  box-shadow: inset 3px 0 var(--azul);
 }
 .acao-principal:hover,
 #formChamado button[type='submit']:hover,

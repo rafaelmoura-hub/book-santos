@@ -1,0 +1,1703 @@
+/* BOOK TASK: chat (etapa 4 do visual), igual a artifacts/sistema/chat2.part.html e mobile.part.html.
+   Admin: #visaoChat. Portal do cliente: só bolhas e rodapé de envio (#chatCliente).
+   Cores dos tokens de assets/brand.css; as poucas cores próprias do chat ficam nas variáveis abaixo. */
+:root {
+  --chat-mono: Consolas, 'Cascadia Mono', ui-monospace, monospace;
+  --chat-feed: #eef1f5;
+  --chat-feed-azul: #e6eefb;
+  --chat-on: #f2f6ff;
+  --chat-av-border: #c7daff;
+  --chat-chip-on: #a8c9ff;
+  --chat-note-bg: #fff6d6;
+  --chat-note-border: #f2d98a;
+  --chat-note-ink: #6d5600;
+  --chat-note-box: #fffbea;
+  --chat-note-accent: #d69000;
+  --chat-st-bg: #fff6e5;
+  --chat-st-border: #ffdd99;
+  --chat-st-ink: #6b4800;
+  --chat-bubble-shadow: 0 1px 2px rgba(16, 24, 32, 0.08);
+}
+html[data-theme='dark'] {
+  --chat-feed: #0e1217;
+  --chat-feed-azul: #0d1a30;
+  --chat-on: #15223a;
+  --chat-av-border: var(--n500);
+  --chat-chip-on: var(--n500);
+  --chat-note-bg: #3a3112;
+  --chat-note-border: #5c4d16;
+  --chat-note-ink: #f5d36b;
+  --chat-note-box: #221e0c;
+  --chat-st-bg: #332a0b;
+  --chat-st-border: #5c4d16;
+  --chat-st-ink: #f5d36b;
+  --chat-bubble-shadow: none;
+}
+.sr-only {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ===== Página: no chat a página não rola; a lista, a conversa e os detalhes rolam por dentro ===== */
+body[data-screen='admin.js']:has(#visaoChat:not([hidden])) {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+body[data-screen='admin.js']:has(#visaoChat:not([hidden])) > header,
+body[data-screen='admin.js']:has(#visaoChat:not([hidden])) > .sync-toolbar,
+body[data-screen='admin.js']:has(#visaoChat:not([hidden])) > .legal-footer {
+  flex: none;
+}
+body[data-screen='admin.js']:has(#visaoChat:not([hidden])) > main {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0;
+}
+body[data-screen='admin.js']:has(#visaoChat:not([hidden])) > .legal-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 18px;
+  margin: 0 0 0 var(--layout-sidebar);
+  padding: 6px 16px;
+  border-top: 1px solid var(--borda);
+  background: var(--surface);
+  font-size: 12px;
+  line-height: 1.4;
+}
+body[data-screen='admin.js']:has(#visaoChat:not([hidden])) > .legal-footer nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+}
+body[data-screen='admin.js']:has(#visaoChat:not([hidden])) > .legal-footer p {
+  margin: 0;
+}
+#visaoChat {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* ===== Estrutura: lista | conversa | detalhes ===== */
+#visaoChat .cx {
+  position: relative;
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr) 300px;
+  min-height: 0;
+  height: 100%;
+  background: var(--n100);
+  color: var(--n1000);
+  font-size: 14px;
+}
+#visaoChat .cx.noinfo {
+  grid-template-columns: 340px minmax(0, 1fr);
+}
+#visaoChat .cx.noinfo .info {
+  display: none;
+}
+#visaoChat button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+#visaoChat .book-icon {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+#visaoChat .ico.flip {
+  transform: scaleX(-1);
+}
+#visaoChat .av,
+#chatChamarDialog .av {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--n300);
+  color: var(--n900);
+  display: inline-grid;
+  place-items: center;
+  font-size: 10px;
+  font-weight: 700;
+  flex: none;
+}
+#visaoChat .ib {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  border: 0;
+  background: transparent;
+  color: var(--n900);
+  display: grid;
+  place-items: center;
+  flex: none;
+  padding: 0;
+}
+#visaoChat .ib.send {
+  background: var(--brand);
+  color: #fff;
+}
+#visaoChat .ib:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+#visaoChat .btn,
+#chatChamarDialog .btn {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: var(--r);
+  border: 1px solid var(--n400);
+  background: var(--n100);
+  color: var(--n1000);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+#visaoChat .btn .book-icon {
+  width: 16px;
+  height: 16px;
+}
+#visaoChat .btn.p {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+}
+#visaoChat .only-m {
+  display: none;
+}
+
+/* ===== Lista de conversas ===== */
+#visaoChat .cl {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  border-right: 1px solid var(--n400);
+}
+#visaoChat .cl-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 14px 6px;
+}
+#visaoChat .cl-head h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+#visaoChat .ch-acts {
+  display: flex;
+  gap: 2px;
+}
+#visaoChat .cl-groups {
+  display: grid;
+  padding: 0 8px 8px;
+}
+#visaoChat .cl-groups button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--n900);
+  font-weight: 500;
+  text-align: left;
+}
+#visaoChat .cl-groups button .gl {
+  flex: 1;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+#visaoChat .cl-groups button .ico {
+  width: 18px;
+  height: 18px;
+  color: var(--n800);
+}
+#visaoChat .cl-groups button.on {
+  background: var(--brand-soft);
+  color: var(--brand-ink);
+  font-weight: 600;
+}
+#visaoChat .cl-groups button.on .ico {
+  color: var(--brand);
+}
+#visaoChat .cl-groups button.on::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 7px;
+  bottom: 7px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--brand);
+}
+#visaoChat .cl-groups em {
+  font: 500 11px/1 var(--chat-mono);
+  font-style: normal;
+  color: var(--n900);
+}
+#visaoChat .cl-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 12px 10px;
+  border-bottom: 1px solid var(--n400);
+}
+#visaoChat .cl-search {
+  flex: 1 1 150px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 28px;
+  margin: 0;
+  padding: 0 9px;
+  border: 1px solid var(--n400);
+  border-radius: 6px;
+  color: var(--n800);
+}
+#visaoChat .cl-search .book-icon {
+  width: 14px;
+  height: 14px;
+}
+#visaoChat .cl-search:focus-within {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+#visaoChat .cl-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--n1000);
+  font-size: 12px;
+  box-shadow: none;
+}
+#visaoChat .chip {
+  height: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--n400);
+  border-radius: 6px;
+  background: var(--n100);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--n900);
+}
+#visaoChat .chip.on {
+  border-color: var(--chat-chip-on);
+  background: var(--brand-soft);
+  color: var(--brand-ink);
+}
+#visaoChat .chip b {
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--brand);
+  color: #fff;
+  font-size: 10px;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+}
+#visaoChat .cl-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+#visaoChat .cv {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 1px 10px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 0;
+  border-bottom: 1px solid var(--n300);
+  background: transparent;
+  color: var(--n1000);
+  text-align: left;
+}
+#visaoChat .cv.on {
+  background: var(--chat-on);
+}
+#visaoChat .cv.on::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--brand);
+}
+#visaoChat .cv .av {
+  grid-row: 1 / 4;
+  width: 40px;
+  height: 40px;
+  font-size: 12px;
+  background: var(--brand-soft);
+  color: var(--brand-ink);
+  border: 1px solid var(--chat-av-border);
+  box-sizing: border-box;
+}
+#visaoChat .cv b {
+  min-width: 0;
+  font-weight: 600;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+#visaoChat .cv.unread b {
+  font-weight: 700;
+}
+#visaoChat .cv time {
+  font: 500 11px/1.6 var(--chat-mono);
+  color: var(--n900);
+  text-align: right;
+  white-space: nowrap;
+}
+#visaoChat .cv small {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  color: var(--n900);
+  font-size: 12.5px;
+}
+#visaoChat .cv small .txt {
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+#visaoChat .cv small .book-icon {
+  width: 14px;
+  height: 14px;
+}
+#visaoChat .cv .tick {
+  display: inline-flex;
+  color: var(--brand);
+}
+#visaoChat .cv .un {
+  justify-self: end;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border: 1.5px solid var(--brand);
+  border-radius: 10px;
+  color: var(--brand);
+  font-size: 11px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+}
+html[data-theme='dark'] #visaoChat .cv .un,
+html[data-theme='dark'] #visaoChat .cv .tick {
+  color: var(--brand-ink);
+  border-color: var(--brand-ink);
+}
+#visaoChat .cv .foot2 {
+  grid-column: 1 / 4;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--n900);
+}
+#visaoChat .cv .foot2 span {
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+#visaoChat .chat-vazio {
+  margin: 0;
+  padding: 24px;
+  color: var(--n900);
+  text-align: center;
+}
+
+/* Lista encolhida (computador): só os ícones dos grupos e os avatares */
+#visaoChat .cx.col {
+  grid-template-columns: 72px minmax(0, 1fr) 300px;
+}
+#visaoChat .cx.col.noinfo {
+  grid-template-columns: 72px minmax(0, 1fr);
+}
+#visaoChat .cx.col .cl-head {
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 0 8px;
+}
+#visaoChat .cx.col .cl-head h3,
+#visaoChat .cx.col .cl-filters,
+#visaoChat .cx.col [data-chat-acao='notificacoes'] {
+  display: none;
+}
+#visaoChat .cx.col .ib-col .book-icon {
+  transform: scaleX(-1);
+}
+#visaoChat .cx.col .cl-groups {
+  gap: 4px;
+}
+#visaoChat .cx.col .cl-groups button {
+  flex-direction: column;
+  justify-content: center;
+  height: auto;
+  padding: 7px 0 5px;
+  gap: 2px;
+}
+#visaoChat .cx.col .cl-groups .gl,
+#visaoChat .cx.col .cl-groups button::before {
+  display: none;
+}
+#visaoChat .cx.col .cl-groups em {
+  font-size: 10px;
+}
+#visaoChat .cx.col .cv {
+  grid-template-columns: 1fr;
+  justify-items: center;
+  padding: 10px 0;
+  border-bottom: 0;
+}
+#visaoChat .cx.col .cv > :not(.av):not(.un) {
+  display: none;
+}
+#visaoChat .cx.col .cv .av {
+  grid-row: auto;
+}
+#visaoChat .cx.col .cv .un {
+  position: absolute;
+  top: 6px;
+  right: 10px;
+  min-width: 18px;
+  height: 18px;
+  font-size: 10px;
+  background: var(--n100);
+}
+
+/* ===== Conversa ===== */
+#visaoChat .th {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  background: var(--chat-feed);
+}
+#visaoChat .th-top {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 64px;
+  padding: 0 14px;
+  box-sizing: border-box;
+  background: var(--n100);
+  border-bottom: 1px solid var(--n400);
+}
+#visaoChat .th-top .th-back {
+  display: none;
+}
+#visaoChat .th-top .av {
+  width: 38px;
+  height: 38px;
+  font-size: 12px;
+  background: var(--brand-soft);
+  color: var(--brand-ink);
+  border: 1px solid var(--chat-av-border);
+  box-sizing: border-box;
+}
+#visaoChat .th-top .t {
+  min-width: 0;
+}
+#visaoChat .th-top .t b {
+  display: block;
+  font-weight: 600;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+#visaoChat .th-top .t small {
+  display: block;
+  color: var(--n900);
+  font: 500 11.5px var(--chat-mono);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+#visaoChat .th-top .chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 8px;
+  overflow: hidden;
+}
+#visaoChat .st {
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--n400);
+  border-radius: 6px;
+  background: var(--n100);
+  color: var(--n900);
+  display: inline-flex;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+#visaoChat .st.a {
+  background: var(--chat-st-bg);
+  border-color: var(--chat-st-border);
+  color: var(--chat-st-ink);
+}
+#visaoChat .th-top .grow {
+  flex: 1;
+}
+#visaoChat .th {
+  container-type: inline-size;
+}
+@container (max-width: 760px) {
+  #visaoChat .th-top .btn:has(.hide-m) {
+    width: 36px;
+    padding: 0;
+  }
+  #visaoChat .th-top .hide-m {
+    display: none;
+  }
+}
+
+/* Fundo da conversa: padrão com os ícones do BOOK TASK, liso ou azul */
+#visaoChat .feed {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px 24px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background-color: var(--chat-feed);
+  background-image: url('/assets/chat-fundo.svg');
+  background-size: 290px 300px;
+  background-attachment: local;
+}
+#visaoChat .cx.wp-liso .feed {
+  background-image: none;
+}
+#visaoChat .cx.wp-azul .th,
+#visaoChat .cx.wp-azul .feed {
+  background-color: var(--chat-feed-azul);
+}
+#visaoChat .day {
+  align-self: center;
+  margin: 12px 0 4px;
+  padding: 4px 12px;
+  border: 1px solid var(--n400);
+  border-radius: 999px;
+  background: var(--n100);
+  color: var(--n900);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.025em;
+  text-transform: uppercase;
+}
+#visaoChat .sys {
+  align-self: center;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 4px 12px;
+  border: 1px solid var(--n400);
+  border-radius: 999px;
+  background: var(--n100);
+  color: var(--n900);
+  font-size: 11.5px;
+  box-sizing: border-box;
+}
+#visaoChat .sys .ico {
+  width: 13px;
+  height: 13px;
+}
+#visaoChat .sys time {
+  font-family: var(--chat-mono);
+}
+#visaoChat .mg {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  max-width: min(560px, 74%);
+}
+#visaoChat .mg.me {
+  align-self: flex-end;
+  flex-direction: row-reverse;
+}
+#visaoChat .bub,
+#chatCliente .bub {
+  min-width: 92px;
+  padding: 10px 14px 7px;
+  border: 1px solid var(--n400);
+  border-radius: 14px;
+  border-top-left-radius: 2px;
+  background: var(--n100);
+  color: var(--n1000);
+  box-shadow: var(--chat-bubble-shadow);
+  font-size: 14px;
+  line-height: 20px;
+  box-sizing: border-box;
+}
+#visaoChat .me .bub,
+#chatCliente .me .bub {
+  border-color: var(--brand);
+  border-radius: 14px;
+  border-top-right-radius: 2px;
+  background: var(--brand);
+  color: #fff;
+}
+#visaoChat .note .bub {
+  border-color: var(--chat-note-border);
+  background: var(--chat-note-bg);
+  color: var(--n1000);
+}
+#visaoChat .who2,
+#chatCliente .who2 {
+  margin-bottom: 2px;
+  color: var(--brand-ink);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+#visaoChat .me .who2 {
+  color: #fff;
+}
+#visaoChat .note .who2 {
+  color: var(--chat-note-ink);
+}
+#visaoChat .nlabel {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 3px;
+  color: var(--chat-note-ink);
+  font-size: 11px;
+  font-weight: 600;
+}
+#visaoChat .nlabel .ico {
+  width: 13px;
+  height: 13px;
+}
+#visaoChat .bub p,
+#chatCliente .bub p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#visaoChat .meta,
+#chatCliente .meta {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  color: var(--n900);
+  font: 500 11px var(--chat-mono);
+}
+#visaoChat .me .meta,
+#chatCliente .me .meta {
+  color: #fff;
+}
+#visaoChat .note .meta {
+  color: var(--chat-note-ink);
+}
+#visaoChat .meta .ico {
+  width: 14px;
+  height: 14px;
+}
+#visaoChat .quote {
+  display: block;
+  width: 100%;
+  margin: 0 0 6px;
+  padding: 5px 9px;
+  border: 0;
+  border-left: 3px solid var(--brand);
+  border-radius: 6px;
+  background: rgba(0, 94, 252, 0.06);
+  color: var(--n900);
+  font-size: 12.5px;
+  line-height: 17px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+#visaoChat .quote b {
+  display: block;
+  color: var(--brand-ink);
+  font-size: 11.5px;
+}
+#visaoChat .me .quote {
+  background: rgba(255, 255, 255, 0.16);
+  border-left-color: #fff;
+  color: #fff;
+}
+#visaoChat .me .quote b {
+  color: #fff;
+}
+#visaoChat .deleted .bub {
+  border: 1px dashed var(--n500);
+  background: transparent;
+  color: var(--n900);
+  box-shadow: none;
+}
+#visaoChat .deleted p {
+  font-style: italic;
+}
+#visaoChat .deleted .meta {
+  color: var(--n900);
+}
+#visaoChat .mg.flash .bub {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+#visaoChat .mg .acts {
+  display: flex;
+  align-self: center;
+  gap: 2px;
+  opacity: 0;
+}
+#visaoChat .mg:hover .acts,
+#visaoChat .mg.show .acts,
+#visaoChat .mg:focus-within .acts {
+  opacity: 1;
+}
+#visaoChat .mg .acts button {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--n400);
+  border-radius: 6px;
+  background: var(--n100);
+  color: var(--n900);
+  display: grid;
+  place-items: center;
+}
+#visaoChat .mg .acts .ico {
+  width: 15px;
+  height: 15px;
+}
+
+/* ===== Rodapé de envio ===== */
+#visaoChat .cmp {
+  flex: none;
+  margin: 0;
+  padding: 8px 14px 12px;
+  border-top: 1px solid var(--n400);
+  background: var(--n100);
+}
+#visaoChat .cmp-mode {
+  display: flex;
+  gap: 16px;
+  margin: 0 2px 8px;
+}
+#visaoChat .cmp-mode button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 0 4px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--n900);
+  font-size: 12px;
+  font-weight: 600;
+}
+#visaoChat .cmp-mode .ico {
+  width: 13px;
+  height: 13px;
+}
+#visaoChat .cmp-mode button.on {
+  color: var(--n1000);
+  border-bottom-color: var(--n1000);
+}
+#visaoChat .cmp-mode button.on.n {
+  color: var(--chat-note-ink);
+  border-bottom-color: var(--chat-note-accent);
+}
+#visaoChat .cmp-mode button:disabled {
+  cursor: default;
+}
+#visaoChat .rbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 6px 8px;
+  border-left: 3px solid var(--brand);
+  border-radius: 6px;
+  background: var(--brand-soft);
+  font-size: 12px;
+}
+#visaoChat .rbar[hidden],
+#visaoChat .cmp-fechado[hidden],
+#visaoChat .cmp [hidden] {
+  display: none;
+}
+#visaoChat .rbar .t {
+  flex: 1;
+  min-width: 0;
+}
+#visaoChat .rbar .t b {
+  display: block;
+  color: var(--brand-ink);
+  font-size: 11px;
+}
+#visaoChat .rbar .t span {
+  display: block;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+#visaoChat .rbar.edit {
+  border-color: var(--chat-note-accent);
+  background: var(--chat-note-bg);
+}
+#visaoChat .rbar.edit .t b {
+  color: var(--chat-note-ink);
+}
+#visaoChat .rbar button {
+  width: 28px;
+  height: 28px;
+  padding: 2px;
+  border: 0;
+  background: transparent;
+  color: var(--n800);
+  display: grid;
+  place-items: center;
+}
+#visaoChat .cmp-fechado {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--n900);
+}
+#visaoChat .cmp .row {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+}
+#visaoChat .box {
+  flex: 1;
+  min-width: 0;
+  min-height: 42px;
+  max-height: 140px;
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--n500);
+  border-radius: 10px;
+  background: var(--n100);
+  color: var(--n1000);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.4;
+  resize: none;
+  outline: none;
+  box-sizing: border-box;
+  box-shadow: none;
+}
+#visaoChat .box:focus {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+#visaoChat .box:disabled {
+  background: var(--n200);
+  cursor: not-allowed;
+}
+#visaoChat .notemode .box {
+  background: var(--chat-note-box);
+  border-color: var(--chat-note-border);
+}
+/* assets/brand.css força fundo e borda de todo campo (!important); aqui vale o desenho do chat.
+   A borda continua a do sistema (--control-border, contraste 3:1), mais visível que a do protótipo. */
+#visaoChat .cl-search input {
+  background: transparent !important;
+  border-color: transparent !important;
+}
+#visaoChat .box,
+#chatCliente .chat-enviar input {
+  background: var(--n100) !important;
+}
+#visaoChat .box:focus,
+#chatCliente .chat-enviar input:focus {
+  border-color: var(--brand) !important;
+}
+#visaoChat .box:disabled {
+  background: var(--n200) !important;
+}
+#visaoChat .notemode .box {
+  background: var(--chat-note-box) !important;
+  border-color: var(--chat-note-accent) !important;
+}
+/* O microfone do ditado (assets/dictation.js) entra ao lado do campo, no formato dos botões do protótipo. */
+#visaoChat .cmp .dictation-button {
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--n900);
+  display: grid;
+  place-items: center;
+  box-shadow: none;
+}
+#visaoChat .hint {
+  margin: 6px 2px 0;
+  color: var(--n900);
+  font-size: 11px;
+}
+
+/* ===== Detalhes ===== */
+#visaoChat .info {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  border-left: 1px solid var(--n400);
+  background: var(--n100);
+}
+#visaoChat .ihead {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 52px;
+  padding: 0 8px 0 16px;
+  border-bottom: 1px solid var(--n400);
+}
+#visaoChat .ihead b {
+  font-size: 14px;
+  font-weight: 600;
+}
+#visaoChat .iscroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+#visaoChat .info .prof {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+}
+#visaoChat .info .prof .av {
+  width: 44px;
+  height: 44px;
+  font-size: 14px;
+  background: var(--brand-soft);
+  color: var(--brand-ink);
+  border: 1px solid var(--chat-av-border);
+  box-sizing: border-box;
+}
+#visaoChat .info .pt2 {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+#visaoChat .info .pt2 b {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+#visaoChat .info .pt2 small {
+  color: var(--n900);
+  font: 500 11.5px var(--chat-mono);
+}
+#visaoChat .info .pt2 .st {
+  justify-self: start;
+  margin-top: 4px;
+}
+#visaoChat .iq {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 0 16px 16px;
+  border-bottom: 1px solid var(--n400);
+}
+#visaoChat .iq .btn {
+  height: 34px;
+  padding: 0 8px;
+  font-size: 12.5px;
+}
+#visaoChat .info section {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--n400);
+}
+#visaoChat .info h4 {
+  display: flex;
+  align-items: center;
+  margin: 0 0 10px;
+  color: var(--n900);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+#visaoChat .info h4 .grow {
+  flex: 1;
+}
+#visaoChat .irow {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  font-size: 13px;
+}
+#visaoChat .irow > .ico {
+  width: 16px;
+  height: 16px;
+  color: var(--n800);
+}
+#visaoChat .irow .ik {
+  color: var(--n900);
+}
+#visaoChat .irow .iv {
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  text-align: right;
+  font-weight: 500;
+}
+#visaoChat .lb {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: var(--r);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+#visaoChat .lb.red {
+  color: var(--red);
+  background: var(--red-bg);
+}
+#visaoChat .lb.gray {
+  color: var(--n900);
+  background: var(--gray-bg);
+}
+#visaoChat .ilink {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: var(--r);
+  background: none;
+  color: var(--brand-link);
+  font-size: 12px;
+  font-weight: 600;
+}
+#visaoChat .ilink .ico {
+  width: 14px;
+  height: 14px;
+}
+#visaoChat .iempty {
+  margin: 0;
+  color: var(--n900);
+  font-size: 12.5px;
+}
+#visaoChat .iempty.pad {
+  padding: 16px;
+}
+#visaoChat .pts {
+  display: grid;
+  gap: 8px;
+}
+#visaoChat .pt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#visaoChat .pt .av {
+  width: 30px;
+  height: 30px;
+  font-size: 11px;
+}
+#visaoChat .pt .pn {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+#visaoChat .pt .pn small {
+  color: var(--n900);
+  font-size: 11px;
+  font-weight: 400;
+}
+#visaoChat .pt-note {
+  margin: 4px 0 0;
+  color: var(--n900);
+  font-size: 12px;
+}
+#visaoChat .wps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+#visaoChat .wps button {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--n900);
+  font-size: 12px;
+  font-weight: 500;
+}
+#visaoChat .wps i {
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  border: 1px solid var(--n400);
+  border-radius: 6px;
+  background-color: var(--chat-feed);
+  background-size: 145px 150px;
+  box-sizing: border-box;
+}
+#visaoChat .wps .wpv-padrao {
+  background-image: url('/assets/chat-fundo.svg');
+}
+#visaoChat .wps .wpv-azul {
+  background-color: var(--chat-feed-azul);
+  background-image: url('/assets/chat-fundo.svg');
+}
+#visaoChat .wps button.on {
+  color: var(--brand-ink);
+  font-weight: 600;
+}
+#visaoChat .wps button.on i {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+/* ===== Chamar alguém ===== */
+#chatChamarDialog {
+  width: min(420px, calc(100vw - 32px));
+  max-height: min(560px, calc(100dvh - 32px));
+  padding: 0;
+  border: 1px solid var(--n400);
+  border-radius: var(--r-lg);
+  background: var(--n100);
+  color: var(--n1000);
+  box-shadow: var(--sh2);
+  overflow: auto;
+}
+#chatChamarDialog::backdrop {
+  background: var(--scrim);
+}
+#chatChamarDialog .chamar-topo {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 16px 8px;
+}
+#chatChamarDialog .chamar-topo small {
+  color: var(--n900);
+  font-size: 12px;
+}
+#chatChamarDialog h2 {
+  margin: 2px 0 0;
+  font-size: 18px;
+  letter-spacing: 0;
+}
+#chatChamarDialog .ib {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--n900);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+#chatChamarDialog .call-hint {
+  margin: 0 16px 12px;
+  color: var(--n900);
+}
+#chatChamarDialog .callbox {
+  display: grid;
+  gap: 8px;
+  padding: 0 16px 16px;
+}
+#chatChamarDialog .callp {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 1px solid var(--n400);
+  border-radius: var(--r);
+  background: var(--n100);
+  color: var(--n1000);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+#chatChamarDialog .callp b {
+  flex: 1;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+#chatChamarDialog .callp .book-icon {
+  width: 18px;
+  height: 18px;
+  color: var(--brand-link);
+}
+#chatChamarDialog .iempty {
+  margin: 0;
+  color: var(--n900);
+}
+
+/* ===== Foco visível ===== */
+#visaoChat :focus-visible,
+#chatChamarDialog :focus-visible,
+#chatCliente :focus-visible {
+  outline: 3px solid var(--brand-focus);
+  outline-offset: 2px;
+}
+#visaoChat .cv:focus-visible {
+  outline-offset: -3px;
+}
+#visaoChat .cl-search input:focus-visible,
+#visaoChat .box:focus-visible {
+  outline: none;
+}
+
+/* ===== Passar o mouse: só em quem tem mouse (no toque não fica efeito preso) ===== */
+@media (hover: hover) {
+  #visaoChat .ib:not(:disabled):hover {
+    background: var(--n300);
+  }
+  #visaoChat .ib.send:not(:disabled):hover {
+    background: var(--brand-h);
+  }
+  #visaoChat .btn:hover,
+  #visaoChat .chip:hover,
+  #visaoChat .cl-groups button:not(.on):hover,
+  #visaoChat .cv:not(.on):hover,
+  #chatChamarDialog .callp:hover {
+    background: var(--n200);
+  }
+  #visaoChat .btn.p:hover {
+    background: var(--brand-h);
+  }
+  #visaoChat .mg .acts button:hover {
+    background: var(--n300);
+  }
+  #visaoChat .ilink:hover {
+    background: var(--brand-soft);
+  }
+}
+
+/* ===== Movimento: só para quem não pediu menos movimento ===== */
+@media (prefers-reduced-motion: no-preference) {
+  #visaoChat .cx {
+    transition: grid-template-columns 0.25s cubic-bezier(0.2, 0.9, 0.25, 1);
+  }
+  #visaoChat .mg .acts {
+    transform: translateY(2px);
+    transition:
+      opacity 0.15s ease,
+      transform 0.15s ease;
+  }
+  #visaoChat .mg:hover .acts,
+  #visaoChat .mg.show .acts,
+  #visaoChat .mg:focus-within .acts {
+    transform: none;
+  }
+  #visaoChat .btn {
+    transition:
+      transform 0.1s ease,
+      background-color 0.2s ease;
+  }
+  #visaoChat .btn:active {
+    transform: scale(0.98);
+  }
+  #visaoChat .cx.showinfo .info {
+    animation: chat-info-in 0.2s cubic-bezier(0, 0, 0.2, 1);
+  }
+}
+@keyframes chat-info-in {
+  from {
+    transform: translateX(16px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+/* ===== Computador até 1280 px: lista menor e Detalhes por cima da conversa ===== */
+@media (max-width: 1280px) {
+  #visaoChat .cx,
+  #visaoChat .cx.noinfo {
+    grid-template-columns: 320px minmax(0, 1fr);
+  }
+  #visaoChat .cx.col,
+  #visaoChat .cx.col.noinfo {
+    grid-template-columns: 72px minmax(0, 1fr);
+  }
+  #visaoChat .cx .info {
+    display: none;
+  }
+  #visaoChat .cx.showinfo .info {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 6;
+    display: flex;
+    width: 300px;
+    box-shadow: -12px 0 32px rgba(16, 24, 32, 0.14);
+  }
+}
+/* Computador baixo: menos espaço vertical gasto em volta da conversa */
+@media (min-width: 761px) and (max-height: 700px) {
+  #visaoChat .cl-head {
+    padding-top: 8px;
+  }
+  #visaoChat .feed {
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+  #visaoChat .hint {
+    display: none;
+  }
+}
+
+/* ===== Celular ===== */
+@media (max-width: 760px) {
+  body[data-screen='admin.js']:has(#visaoChat:not([hidden])) > .legal-footer {
+    display: none;
+  }
+  body[data-screen='admin.js']:has(#visaoChat:not([hidden])) > main {
+    padding: 0;
+  }
+  #visaoChat .cx,
+  #visaoChat .cx.noinfo,
+  #visaoChat .cx.col,
+  #visaoChat .cx.showinfo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #visaoChat .ib-col {
+    display: none;
+  }
+  #visaoChat .cx .th,
+  #visaoChat .cx .info {
+    display: none;
+  }
+  #visaoChat .cx.open .cl {
+    display: none;
+  }
+  #visaoChat .cx.open .th {
+    display: flex;
+  }
+  #visaoChat .cl {
+    border-right: 0;
+  }
+  /* Lista: grupos numa linha deslizável e conversa em 2 linhas */
+  #visaoChat .cl-head {
+    padding: 10px 12px 4px;
+  }
+  #visaoChat .cl-head h3 {
+    font-size: 15px;
+  }
+  #visaoChat .cl-groups {
+    display: flex;
+    gap: 0;
+    padding: 0 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    border-bottom: 1px solid var(--n400);
+  }
+  #visaoChat .cl-groups::-webkit-scrollbar {
+    display: none;
+  }
+  #visaoChat .cl-groups button {
+    flex: none;
+    height: 40px;
+    padding: 0 12px;
+    gap: 6px;
+    border-radius: 0;
+    border-bottom: 2px solid transparent;
+    background: none;
+  }
+  #visaoChat .cl-groups button.on {
+    background: none;
+    color: var(--n1000);
+    border-bottom-color: var(--n1000);
+  }
+  #visaoChat .cl-groups button.on::before,
+  #visaoChat .cl-groups button .ico {
+    display: none;
+  }
+  #visaoChat .cl-filters {
+    padding-top: 8px;
+  }
+  #visaoChat .cl-search {
+    height: 36px;
+  }
+  #visaoChat .cl-search input {
+    font-size: 16px;
+  }
+  #visaoChat .chip {
+    height: 36px;
+  }
+  #visaoChat .cv {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 2px 10px;
+    padding: 11px 12px;
+  }
+  #visaoChat .cv .av {
+    grid-row: 1 / 3;
+    width: 38px;
+    height: 38px;
+  }
+  #visaoChat .cv .foot2 {
+    display: none;
+  }
+  #visaoChat .cv small {
+    font-size: 13px;
+  }
+  /* Conversa: voltar, nome e "⋮" (as ações ficam nos Detalhes) */
+  #visaoChat .th-top {
+    gap: 8px;
+    height: 58px;
+    padding: 0 6px 0 4px;
+  }
+  #visaoChat .th-top .th-back {
+    display: grid;
+  }
+  #visaoChat .th-top [data-chat-acao='chamar'],
+  #visaoChat .th-top [data-chat-acao='finalizar'],
+  #visaoChat .th-top [data-chat-acao='reabrir'],
+  #visaoChat .th-top [data-chat-acao='card'],
+  #visaoChat .th-top .grow,
+  #visaoChat .th-top .chips {
+    display: none;
+  }
+  #visaoChat .th-top .t {
+    flex: 1;
+  }
+  #visaoChat .th-top .av {
+    width: 34px;
+    height: 34px;
+    font-size: 11px;
+  }
+  #visaoChat .mg {
+    max-width: 86%;
+  }
+  #visaoChat .feed {
+    padding: 12px;
+  }
+  #visaoChat .mg .acts {
+    display: none;
+  }
+  #visaoChat .mg.show .acts,
+  #visaoChat .mg:focus-within .acts {
+    position: absolute;
+    top: -34px;
+    right: 0;
+    z-index: 3;
+    display: flex;
+    padding: 3px;
+    border: 1px solid var(--n400);
+    border-radius: 8px;
+    background: var(--n100);
+    box-shadow: 0 8px 20px rgba(16, 24, 32, 0.14);
+  }
+  #visaoChat .mg:not(.me).show .acts,
+  #visaoChat .mg:not(.me):focus-within .acts {
+    right: auto;
+    left: 0;
+  }
+  #visaoChat .cmp {
+    padding: 8px 10px 10px;
+  }
+  #visaoChat .box {
+    font-size: 16px;
+  }
+  #visaoChat .hint {
+    display: none;
+  }
+  /* Detalhes no celular: tela cheia por cima, com o X para fechar */
+  #visaoChat .cx.open.showinfo .info {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: flex;
+    width: auto;
+    border: 0;
+    box-shadow: none;
+  }
+  #visaoChat .only-m {
+    display: inline-flex;
+  }
+  #visaoChat .info .iq .only-m {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 760px) and (prefers-reduced-motion: no-preference) {
+  #visaoChat .cx.open.showinfo .info {
+    animation: chat-detalhes-in 0.2s cubic-bezier(0, 0, 0.2, 1);
+  }
+}
+@keyframes chat-detalhes-in {
+  from {
+    transform: translateY(12px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+/* ===== Portal do cliente: mesmas bolhas e mesmo rodapé de envio ===== */
+#chatCliente .chat-mensagens {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  background: var(--chat-feed);
+}
+#chatCliente .mg {
+  display: flex;
+  max-width: 86%;
+}
+#chatCliente .mg.me {
+  align-self: flex-end;
+}
+#chatCliente .chat-enviar {
+  align-items: flex-end;
+  gap: 6px;
+  margin: 0 -14px -14px;
+  padding: 8px 14px 12px;
+  border-top: 1px solid var(--n400);
+  background: var(--n100);
+}
+#chatCliente .chat-enviar input {
+  min-height: 42px;
+  padding: 10px 14px;
+  border: 1px solid var(--n500);
+  border-radius: 10px;
+  background: var(--n100);
+  color: var(--n1000);
+  box-sizing: border-box;
+  box-shadow: none;
+}
+#chatCliente .chat-enviar input:focus {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+  outline: none;
+}
+#chatCliente .chat-enviar .dictation-button {
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--n900);
+  display: grid;
+  place-items: center;
+  box-shadow: none;
+}
+#chatCliente .chat-enviar button[type='submit'] {
+  height: 42px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--brand);
+  color: #fff;
+  font-weight: 600;
+}
+@media (hover: hover) {
+  #chatCliente .chat-enviar button[type='submit']:hover {
+    background: var(--brand-h);
+  }
+}
+@media (max-width: 760px) {
+  #chatCliente .chat-enviar {
+    margin: 0 -12px -12px;
+    padding: 8px 12px 10px;
+  }
+}

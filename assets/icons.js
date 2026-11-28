@@ -95,6 +95,25 @@ window.BookIcons = (() => {
     clip: [
       'm19.2 11.4-7.4 7.4a4.6 4.6 0 0 1-6.5-6.5l7.6-7.6a3.1 3.1 0 0 1 4.4 4.4l-7.4 7.4a1.5 1.5 0 0 1-2.2-2.2l6.8-6.8',
     ],
+    // Chat (etapa 4): mesmos desenhos do protótipo (artifacts/sistema).
+    send: ['M4.5 11.6 19.5 4.5l-5.3 15-3-6.1Z', 'm11.2 13.4 8.3-8.9'],
+    chev: ['m10 7 5 5-5 5'],
+    reply: ['M10 7 5 12l5 5', 'M5.5 12H14a5.5 5.5 0 0 1 5.5 5.5V19'],
+    edit: ['M14.5 5.5l4 4L9 19H5v-4Z', 'm12.5 7.5 4 4'],
+    trash: [
+      'M4.5 7h15M10 4h4M6.5 7l.9 12a1.5 1.5 0 0 0 1.5 1.4h6.2a1.5 1.5 0 0 0 1.5-1.4L17.5 7',
+      'M10.2 11v5.5M13.8 11v5.5',
+    ],
+    checks: ['m3 12.5 3.8 3.8L14 9M10.5 15.6l.7.7L21 7.5'],
+    ok: ['m5 12.6 4.4 4.4L19 7.4'],
+    dotsV: [['path', { d: 'M12 5.5h.01M12 12h.01M12 18.5h.01', 'stroke-width': '2.8' }]],
+    panel: [
+      ['rect', { x: '3.5', y: '4.5', width: '17', height: '15', rx: '2.5' }],
+      'M9.5 4.5v15',
+      'm15.5 10-2 2 2 2',
+    ],
+    clock: [['circle', { cx: '12', cy: '12', r: '8.5' }], 'M12 7.5V12l3 2'],
+    filter: ['M4 6.5h16M7 12h10M10 17.5h4'],
   };
   const ns = 'http://www.w3.org/2000/svg';
   function svg(name, className = 'book-icon') {

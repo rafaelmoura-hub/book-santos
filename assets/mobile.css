@@ -764,22 +764,6 @@ body.login-page .account-recovery {
   .financeiro-periodo label:first-child {
     grid-column: 1/-1;
   }
-  body[data-screen='admin.js'] .painel-chat {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-  .lista-conversas-chat {
-    max-height: 200px;
-    overflow: auto;
-  }
-  .conversa-chat {
-    min-width: 0;
-    border-radius: var(--r);
-  }
-  .chat-mensagens {
-    max-height: 52dvh;
-  }
   .mensagem-chat {
     max-width: 90%;
     border-radius: var(--r);
@@ -1246,9 +1230,6 @@ body.login-page .account-recovery {
   body .login-box button[type='submit']:hover {
     background: var(--brand-action);
     border-color: var(--brand-action);
-  }
-  body[data-screen] .item-conversa-chat:not(.selecionada):hover {
-    background: transparent;
   }
   body[data-screen] .apartamento-opcao:hover,
   body[data-screen] .apartamentos-vistoria button:hover {

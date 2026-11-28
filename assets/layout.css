@@ -486,8 +486,7 @@ body[data-screen='admin.js'] .card {
 body[data-screen='admin.js'] .card p {
   font-variant-numeric: tabular-nums;
 }
-body[data-screen='admin.js'] .planilha-wrap,
-body[data-screen='admin.js'] .painel-chat {
+body[data-screen='admin.js'] .planilha-wrap {
   border-radius: var(--r);
   border: 1px solid var(--borda);
   box-shadow: none;

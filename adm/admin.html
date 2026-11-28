@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="/assets/brand.css?v=20261107-ready8" />
     <link rel="stylesheet" href="/assets/layout.css?v=20261107-ready8" />
     <link rel="stylesheet" href="/assets/mobile.css?v=20261107-ready8" />
+    <link rel="stylesheet" href="/assets/chat.css?v=20261107-ready8" />
     <script src="../assets/accessibility.js?v=20261107-ready8" defer></script>
     <noscript
       ><style>
@@ -213,35 +214,115 @@
         <div id="listaOS"></div>
       </section>
       <section id="visaoChat" hidden>
-        <div class="titulo-secao">
-          <div>
-            <h2>Conversas com clientes</h2>
-            <p id="resumoChat">Mensagens organizadas por cliente e chamado.</p>
-          </div>
-          <button type="button" class="botao-secundario" data-on-click="ativarNotificacoesChat()">
-            Ativar notificações
-          </button>
-        </div>
-        <div class="painel-chat">
-          <div id="listaConversasChat" class="lista-conversas-chat"></div>
-          <div class="conversa-chat">
-            <div id="cabecalhoConversaChat" class="cabecalho-conversa-chat">
-              Selecione uma conversa
+        <h2 class="sr-only">Conversas com clientes</h2>
+        <div id="chatCx" class="cx">
+          <div class="cl">
+            <div class="cl-head">
+              <h3>Conversas</h3>
+              <span class="ch-acts">
+                <button
+                  type="button"
+                  class="ib"
+                  data-chat-acao="notificacoes"
+                  aria-label="Ativar notificações"
+                  title="Ativar notificações"
+                >
+                  <span data-icone="bell"></span>
+                </button>
+                <button
+                  type="button"
+                  class="ib ib-col"
+                  data-chat-acao="encolher"
+                  aria-label="Encolher lista"
+                  title="Encolher lista"
+                  aria-expanded="true"
+                >
+                  <span data-icone="panel"></span>
+                </button>
+              </span>
             </div>
-            <div id="mensagensAdmin" class="chat-mensagens">
+            <div
+              id="gruposChat"
+              class="cl-groups"
+              role="group"
+              aria-label="Grupos de conversa"
+            ></div>
+            <div class="cl-filters">
+              <label class="cl-search">
+                <span data-icone="search"></span>
+                <input
+                  id="buscaConversaChat"
+                  type="search"
+                  placeholder="Buscar conversa"
+                  aria-label="Buscar conversa"
+                  autocomplete="off"
+                />
+              </label>
+              <button
+                id="filtroNaoLidasChat"
+                type="button"
+                class="chip"
+                data-chat-acao="naoLidas"
+                aria-pressed="false"
+              >
+                Não lidas<b>0</b>
+              </button>
+            </div>
+            <div id="listaConversasChat" class="cl-list" aria-label="Conversas"></div>
+          </div>
+          <div id="chatThread" class="th">
+            <div id="cabecalhoConversaChat" class="th-top"></div>
+            <div id="mensagensAdmin" class="feed" aria-label="Mensagens da conversa">
               <p class="chat-vazio">As mensagens aparecerão aqui.</p>
             </div>
-            <form class="chat-enviar" data-on-submit="enviarMensagemAdmin(event)">
-              <input
-                id="textoAdmin"
-                maxlength="2000"
-                placeholder="Escreva sua resposta..."
-                autocomplete="off"
-                required
-                disabled
-              /><button id="enviarAdmin" type="submit" disabled>Enviar</button>
+            <form id="chatCompositor" class="cmp" data-on-submit="enviarMensagemAdmin(event)">
+              <div class="cmp-mode" role="group" aria-label="Tipo de mensagem">
+                <button type="button" data-chat-modo="texto" class="on" aria-pressed="true">
+                  <span data-icone="message"></span>Mensagem
+                </button>
+                <button type="button" data-chat-modo="nota" class="n" aria-pressed="false">
+                  <span data-icone="lock"></span>Nota interna
+                </button>
+              </div>
+              <div id="chatBarra" class="rbar" hidden>
+                <div class="t"><b></b><span></span></div>
+                <button type="button" data-chat-acao="cancelar" aria-label="Cancelar">
+                  <span data-icone="x"></span>
+                </button>
+              </div>
+              <div id="chatFechado" class="cmp-fechado" hidden>
+                <span>Conversa finalizada.</span>
+                <button id="chatFechadoReabrir" class="btn" type="button" data-chat-acao="reabrir">
+                  Reabrir
+                </button>
+              </div>
+              <div class="row">
+                <label id="rotuloTextoAdmin" for="textoAdmin" class="sr-only">
+                  Mensagem para o cliente
+                </label>
+                <textarea
+                  id="textoAdmin"
+                  class="box"
+                  rows="1"
+                  maxlength="2000"
+                  placeholder="Escrever mensagem"
+                  autocomplete="off"
+                  required
+                  disabled
+                ></textarea>
+                <button
+                  id="enviarAdmin"
+                  class="ib send"
+                  type="submit"
+                  aria-label="Enviar mensagem"
+                  title="Enviar (Enter)"
+                  disabled
+                ></button>
+              </div>
+              <div id="chatDica" class="hint">Quem abriu o chamado vê esta conversa.</div>
             </form>
           </div>
+          <aside id="chatInfo" class="info" aria-label="Detalhes da conversa"></aside>
         </div>
       </section>
       <section id="visaoEstoque" hidden>
@@ -1124,6 +1205,19 @@
       </div>
     </div>
     <div id="avisoChat" class="aviso-chat" role="status" aria-live="polite" hidden></div>
+    <dialog id="chatChamarDialog" class="chat-chamar" aria-labelledby="chatChamarTitulo">
+      <div class="chamar-topo">
+        <div>
+          <small id="chatChamarSub"></small>
+          <h2 id="chatChamarTitulo">Chamar alguém</h2>
+        </div>
+        <button type="button" class="ib" data-fechar aria-label="Fechar">×</button>
+      </div>
+      <p class="call-hint">
+        A pessoa ou o setor passa a ver esta conversa, inclusive as notas internas.
+      </p>
+      <div id="chatChamarLista" class="callbox"></div>
+    </dialog>
     <script src="../assets/money.js?v=20261107-ready8"></script>
     <script src="../assets/periods.js?v=20261107-ready8"></script>
     <script src="financeiro.js?v=20261107-ready8"></script>

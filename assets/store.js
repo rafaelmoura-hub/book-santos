@@ -512,13 +512,38 @@ window.BookStore = (() => {
       message(event.reason?.message || 'Falha na operação.', true);
     });
   }
-  async function sendChat(chamadoId, texto) {
+  // opcoes: { tipo: 'nota' } para nota interna (só a equipe) e { respostaA: id } para responder.
+  async function sendChat(chamadoId, texto, opcoes = {}) {
     await BookAPI.request('/api/chats/send', {
       method: 'POST',
-      body: JSON.stringify({ chamadoId: String(chamadoId), id: crypto.randomUUID(), texto }),
+      body: JSON.stringify({
+        chamadoId: String(chamadoId),
+        id: crypto.randomUUID(),
+        texto,
+        ...(opcoes.tipo === 'nota' ? { tipo: 'nota' } : {}),
+        ...(opcoes.respostaA ? { respostaA: opcoes.respostaA } : {}),
+      }),
     });
     if (await loadChats().catch(() => false)) notify();
   }
+  async function chatAction(route, body) {
+    const result = await BookAPI.request(route, { method: 'POST', body: JSON.stringify(body) });
+    if (await loadChats().catch(() => false)) notify();
+    return result;
+  }
+  const editChat = (chamadoId, id, texto) =>
+    chatAction('/api/chats/edit', { chamadoId: String(chamadoId), id, texto });
+  const deleteChat = (chamadoId, id) =>
+    chatAction('/api/chats/delete', { chamadoId: String(chamadoId), id });
+  const inviteChat = (chamadoId, ticket, alvo) =>
+    chatAction('/api/chats/invite', {
+      chamadoId: String(chamadoId),
+      ticket,
+      usuario: alvo.usuario || null,
+      setor: alvo.setor || null,
+    });
+  const chatPeople = (ticket) =>
+    BookAPI.request('/api/chats/people?ticket=' + encodeURIComponent(ticket));
   // Marca como lido até a última mensagem já carregada (hora do servidor, não do aparelho).
   async function readChat(chamadoId) {
     const conversation = chats.find((c) => String(c.chamadoId) === String(chamadoId));
@@ -595,6 +620,10 @@ window.BookStore = (() => {
     chats: () => clone(chats),
     sendChat,
     readChat,
+    editChat,
+    deleteChat,
+    inviteChat,
+    chatPeople,
     totals: () => totals,
     id: () => Date.now() * 1000 + (crypto.getRandomValues(new Uint16Array(1))[0] % 1000),
   };

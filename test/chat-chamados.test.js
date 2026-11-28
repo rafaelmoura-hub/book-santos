@@ -808,3 +808,207 @@ test('chat do chamado: a ação do assistente de IA usa o chat novo e não grava
     (e) => e.status === 403,
   );
 });
+
+test('chat do chamado: nota, resposta, editar, apagar e chamar alguém pela API (etapa 4)', async (t) => {
+  const { once } = require('node:events');
+  const { createSupabaseApp } = require('../server/supabase-app');
+  const user = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const ticket = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  let profile = { id: user, funcao: 'adm', mestre: false, tabs: ['chat'] };
+  const calls = [];
+  const provider = {
+    async login() {
+      return { access_token: 'token' };
+    },
+    async profile() {
+      return profile;
+    },
+    async ticketChats() {
+      return [];
+    },
+    async sendTicketChat(token, input) {
+      calls.push(['send', input]);
+    },
+    async editTicketChat(token, input) {
+      calls.push(['edit', input]);
+    },
+    async deleteTicketChat(token, input) {
+      calls.push(['delete', input]);
+    },
+    async ticketPeople(token, id) {
+      calls.push(['people', id]);
+      return { participants: [], people: [], sectors: [] };
+    },
+    async inviteTicketChat(token, input) {
+      calls.push(['invite', input]);
+      return { added: true };
+    },
+  };
+  const app = createSupabaseApp(provider);
+  app.listen(0, '127.0.0.1');
+  await once(app, 'listening');
+  t.after(() => new Promise((r) => app.close(r)));
+  const base = 'http://127.0.0.1:' + app.address().port;
+  const login = await fetch(base + '/api/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ login: 'test@example.com', senha: 'test' }),
+  });
+  const cookie = login.headers.get('set-cookie').split(';')[0];
+  const call = (url, data) =>
+    fetch(base + url, {
+      headers: { Cookie: cookie, 'Content-Type': 'application/json' },
+      ...(data ? { method: 'POST', body: JSON.stringify(data) } : {}),
+    });
+  const id = randomUUID(),
+    reply = randomUUID();
+  // Nota interna e resposta seguem para o banco; tipo desconhecido e resposta inválida não.
+  for (const bad of [
+    { chamadoId: '701', id, texto: 'Oi', tipo: 'sistema' },
+    { chamadoId: '701', id, texto: 'Oi', respostaA: 'x' },
+  ])
+    assert.equal((await call('/api/chats/send', bad)).status, 400);
+  assert.equal(
+    (await call('/api/chats/send', { chamadoId: '701', id, texto: ' Nota ', tipo: 'nota' })).status,
+    200,
+  );
+  assert.equal(
+    (await call('/api/chats/send', { chamadoId: '701', id, texto: 'Oi', respostaA: reply })).status,
+    200,
+  );
+  // Editar e apagar: só a forma é conferida aqui (autor, prazo e leitura ficam no banco).
+  assert.equal((await call('/api/chats/edit', { chamadoId: '701', id, texto: ' ' })).status, 400);
+  assert.equal(
+    (await call('/api/chats/edit', { chamadoId: '701', id: 'x', texto: 'a' })).status,
+    400,
+  );
+  assert.equal(
+    (await call('/api/chats/edit', { chamadoId: '701', id, texto: ' Corrigida ' })).status,
+    200,
+  );
+  assert.equal((await call('/api/chats/delete', { chamadoId: '701', id: 'x' })).status, 400);
+  assert.equal((await call('/api/chats/delete', { chamadoId: '701', id })).status, 200);
+  // Chamar: uma pessoa ou um setor, nunca os dois nem nenhum.
+  assert.equal((await call('/api/chats/people?ticket=x')).status, 400);
+  assert.equal((await call('/api/chats/people?ticket=' + ticket)).status, 200);
+  for (const bad of [
+    { chamadoId: '701', ticket },
+    { chamadoId: '701', ticket, usuario: user, setor: user },
+    { chamadoId: '701', ticket: 'x', usuario: user },
+    { chamadoId: '701', ticket, usuario: 'x' },
+  ])
+    assert.equal((await call('/api/chats/invite', bad)).status, 400);
+  assert.equal(
+    (await call('/api/chats/invite', { chamadoId: '701', ticket, setor: user })).status,
+    200,
+  );
+  assert.deepEqual(calls, [
+    ['send', { id, chamadoId: '701', texto: 'Nota', tipo: 'nota' }],
+    ['send', { id, chamadoId: '701', texto: 'Oi', respostaA: reply }],
+    ['edit', { id, texto: 'Corrigida' }],
+    ['delete', { id }],
+    ['people', ticket],
+    ['invite', { ticket, usuario: null, setor: user }],
+  ]);
+  // Cliente e governança: sem nota interna, sem lista da equipe e sem chamar ninguém.
+  profile = { id: user, funcao: 'cliente', mestre: false, tabs: [] };
+  calls.length = 0;
+  assert.equal(
+    (await call('/api/chats/send', { chamadoId: '701', id, texto: 'Oi', tipo: 'nota' })).status,
+    403,
+  );
+  assert.equal((await call('/api/chats/people?ticket=' + ticket)).status, 403);
+  assert.equal(
+    (await call('/api/chats/invite', { chamadoId: '701', ticket, setor: user })).status,
+    403,
+  );
+  assert.deepEqual(calls, []);
+});
+
+test('chat do chamado: o servidor chama as funções do banco com os nomes certos (etapa 4)', async () => {
+  const { createSupabase } = require('../server/supabase');
+  const calls = [];
+  const client = createSupabase({
+    url: 'https://example.supabase.co',
+    key: 'sb_publishable_test',
+    fetchImpl: async (url, options) => {
+      calls.push([url.pathname + url.search, options.body ? JSON.parse(options.body) : null]);
+      return Response.json([]);
+    },
+  });
+  const id = randomUUID(),
+    ticket = randomUUID();
+  await client.sendTicketChat('t', { id, chamadoId: '701', texto: 'Oi' });
+  await client.sendTicketChat('t', {
+    id,
+    chamadoId: '701',
+    texto: 'Nota',
+    tipo: 'nota',
+    respostaA: ticket,
+  });
+  await client.editTicketChat('t', { id, texto: 'Novo' });
+  await client.deleteTicketChat('t', { id });
+  await client.inviteTicketChat('t', { ticket, usuario: id, setor: null });
+  await client.ticketPeople('t', ticket);
+  assert.deepEqual(calls.slice(0, 5), [
+    [
+      '/rest/v1/rpc/book_ticket_post',
+      { message_id: id, chamado: '701', message_kind: 'texto', message_body: 'Oi' },
+    ],
+    [
+      '/rest/v1/rpc/book_ticket_post',
+      { message_id: id, chamado: '701', message_kind: 'nota', message_body: 'Nota', reply: ticket },
+    ],
+    ['/rest/v1/rpc/book_support_edit', { target: id, new_body: 'Novo' }],
+    ['/rest/v1/rpc/book_support_delete', { target: id }],
+    ['/rest/v1/rpc/book_support_invite', { ticket, target_user: id, target_sector: null }],
+  ]);
+  const reads = calls.slice(5).map(([path]) => decodeURIComponent(path));
+  assert.ok(
+    reads.some(
+      (p) =>
+        p.startsWith('/rest/v1/book_support_participants?') && p.includes('ticket_id=eq.' + ticket),
+    ),
+  );
+  assert.ok(
+    reads.some((p) => p.startsWith('/rest/v1/book_profiles?') && p.includes('funcao=eq.adm')),
+  );
+  assert.ok(
+    reads.some((p) => p.startsWith('/rest/v1/book_sectors?') && p.includes('kind=neq.governanca')),
+  );
+});
+
+test('chat do chamado: participantes, equipe e setores que a tela lê para "Chamar" respeitam as permissões', async () => {
+  // Mesmas leituras de ticketPeople (server/supabase.js), feitas direto no banco.
+  await actor(ids.assistant);
+  const thread = (await chatOf(704)).id;
+  const people = await rows(
+    "select id,nome from public.book_profiles where funcao='adm' order by nome",
+  );
+  assert.ok(people.some((p) => p.id === ids.maintainer));
+  assert.ok(people.every((p) => p.id !== ids.client));
+  const sectors = await rows(
+    "select id,name from public.book_sectors where archived_at is null and kind<>'governanca' order by name",
+  );
+  assert.ok(sectors.some((s) => s.name === 'Manutenção'));
+  const participants = await rows(
+    'select user_id,sector_id,added_by,added_at from public.book_support_participants where ticket_id=$1 order by added_at',
+    [thread],
+  );
+  assert.ok(participants.length >= 1);
+  // Cliente e governança não veem a equipe nem os participantes.
+  await actor(ids.governance);
+  assert.equal(
+    (
+      await rows('select user_id from public.book_support_participants where ticket_id=$1', [
+        thread,
+      ])
+    ).length,
+    0,
+  );
+  assert.deepEqual(
+    (await rows("select id from public.book_profiles where funcao='adm'")).map((p) => p.id),
+    [],
+  );
+  await asOwner();
+});
